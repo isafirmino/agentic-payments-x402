@@ -29,3 +29,6 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0002](0002-medir-kpi-contra-duas-estrategias-fixas.md) | Medir o KPI contra duas estratégias fixas | aceita |
 | [0003](0003-usar-typescript-e-python-por-pacote.md) | Usar TypeScript e Python, com um pacote por parte | aceita |
 | [0004](0004-exigir-checks-sem-aprovacao-obrigatoria.md) | Exigir os checks na main, sem aprovação obrigatória no PR | aceita |
+| [0005](0005-servir-o-seller-com-hono-em-lambda.md) | Servir o seller com Hono em Lambda | aceita |
+| [0006](0006-fixar-dados-do-seller-em-grade-semanal.md) | Fixar os dados do seller em grade semanal relativa a hoje | aceita |
+| [0007](0007-receber-em-carteira-do-seller-fora-do-kms.md) | Receber numa carteira do seller fora do KMS | aceita |
