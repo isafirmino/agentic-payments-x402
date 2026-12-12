@@ -18,7 +18,7 @@ As três rotas ficam numa única API, protegida por x402 v2 na Base Sepolia (`ei
 |---|---:|---|---|
 | `GET /agenda/cotacoes` | 0,01 | Sessões e preços de atrações por data, com atualização diária. **Não inclui vagas.** | Comparar dias e preços quando há flexibilidade |
 | `GET /bilheteria/cotacoes` | 0,03 | Preço final, horário e vagas disponíveis por sessão, no momento da consulta | Grupo que precisa de lugares hoje |
-| `GET /mobilidade/tempo-de-trajeto` | 0,02 | Duração estimada do deslocamento entre duas atrações, por horário e meio de transporte | Saber se dá tempo de chegar a uma sessão |
+| `GET /mobilidade/tempo-de-trajeto` | 0,02 | Duração estimada do deslocamento entre dois lugares (atrações ou pontos de partida), por horário e meio de transporte | Saber se dá tempo de chegar a uma sessão |
 
 A agenda e a bilheteria são **fornecedores concorrentes**: um vende dado barato e com atraso, o outro vende dado caro e atual. A mobilidade vende informação **complementar**.
 
@@ -153,3 +153,5 @@ Os critérios completos ficam em cada issue de unidade no [GitHub Project](https
 
 - [ADR 0001](adr/0001-limitar-teto-a-um-usdc-por-tarefa.md): teto máximo de 1,00 USDC de teste por tarefa (o enunciado não define um máximo).
 - [ADR 0002](adr/0002-medir-kpi-contra-duas-estrategias-fixas.md): estratégias de comparação do KPI ("só agenda" e "sempre tudo").
+- [ADR 0006](adr/0006-fixar-dados-do-seller-em-grade-semanal.md): dados do seller fixos no código, em grade semanal relativa a hoje.
+- [ADR 0007](adr/0007-receber-em-carteira-do-seller-fora-do-kms.md): carteira de recebimento do seller criada pela usuária, fora do KMS.
