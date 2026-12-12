@@ -1,11 +1,26 @@
 ---
 name: pr-review
-description: Revisão de PR em três frentes independentes — convenções do repositório, correção e segurança do código, e fidelidade à spec da unidade — antes de abrir ou fazer merge do PR.
+description: Revisão de PR em quatro frentes independentes — convenções do repositório, arquitetura (agente revisor-arquitetura), correção e segurança do código (agente revisor-codigo) e fidelidade à spec da unidade — antes de abrir ou fazer merge do PR.
 ---
 
 Revisa as mudanças desde um ponto fixo (normalmente a `main`, ou um commit
-informado pelo usuário) em três frentes **independentes**. Não misture as
+informado pelo usuário) em quatro frentes **independentes**. Não misture as
 frentes nem deixe uma esconder os problemas da outra.
+
+Duas frentes são delegadas a agentes em `.claude/agents/`, que rodam com
+contexto limpo e por isso não herdam as suposições de quem escreveu o
+código:
+
+| Frente | Quem faz |
+|---|---|
+| Convenções | Esta skill |
+| Arquitetura | Agente `revisor-arquitetura` |
+| Correção e Segurança | Agente `revisor-codigo` |
+| Spec | Esta skill |
+
+Lance os dois agentes **em paralelo** logo depois de fixar o diff, passando
+a referência do diff, o número do PR ou da issue e o caminho da spec. Faça
+as frentes "Convenções" e "Spec" enquanto eles trabalham.
 
 ## 1. Fixar o diff
 
@@ -26,7 +41,16 @@ Sempre verifique, como base fixa:
   mesmo módulo (julgamento, não checklist automático).
 - **Documentação** atualizada (README ou `docs/`) se o comportamento mudou.
 
-## 3. Frente "Correção e Segurança"
+## 3. Frente "Arquitetura" (agente `revisor-arquitetura`)
+
+ADRs, fronteiras entre pacotes, contratos entre serviços, desenho de
+infraestrutura e necessidade de ADR novo. Critérios completos em
+`.claude/agents/revisor-arquitetura.md`.
+
+## 4. Frente "Correção e Segurança" (agente `revisor-codigo`)
+
+Critérios completos em `.claude/agents/revisor-codigo.md`; o resumo abaixo
+vale como referência.
 
 Leia o código de fato, não só o diff isolado, o suficiente para julgar se
 ele faz o que deveria. Reporte cada achado com o cenário concreto que
@@ -63,7 +87,7 @@ diff; permissões IAM com curinga sem justificativa; supressão do cdk-nag
 sem motivo; qualquer passo de deploy no CI; vulnerabilidades comuns do
 stack (injection, XSS, SSRF) em código exposto a entrada externa.
 
-## 4. Frente "Spec"
+## 5. Frente "Spec"
 
 Ache a spec da unidade: pela linha `Spec:` do corpo do PR, ou pela issue
 fechada pelo PR (`Closes #N`) → unidade pai → `specs/<NN>-<slug>/`. Se a
@@ -79,9 +103,13 @@ Com a spec em mãos, confira:
 - Divergências do `plan.md` são aceitáveis (é só um guia); divergências do
   `spec.md` precisam ser sinalizadas.
 
-## 5. Reportar
+## 6. Reportar
 
-Três seções separadas: "Convenções", "Correção e Segurança" e "Spec", cada
-uma com os seus achados, do mais grave para o menos grave. Não junte as
-listas. Sem spec associada: só as duas primeiras seções, com uma nota
-explicando por que a frente "Spec" foi pulada.
+Quatro seções separadas: "Convenções", "Arquitetura", "Correção e
+Segurança" e "Spec", cada uma com os seus achados, do mais grave para o
+menos grave. Traga os achados dos agentes como vieram, sem suavizar; se
+discordar de algum, diga por quê ao lado. Não junte as listas. Sem spec
+associada: pule a seção "Spec" com uma nota explicando o motivo.
+
+Achado **bloqueante** de qualquer frente impede abrir o PR até ser
+corrigido ou até a pessoa decidir aceitá-lo de forma explícita.

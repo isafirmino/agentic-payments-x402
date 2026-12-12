@@ -46,7 +46,7 @@ O AI-DLC é aplicado com instruções e fluxos dentro da própria ferramenta de 
 | **Mob Elaboration** (Inception) | Skill `grilling` (atalho `grill-me`): entrevista em rodadas, cada pergunta com uma resposta recomendada, até não sobrar decisão assumida em silêncio. Roda no início de cada unidade de trabalho. |
 | **Requisitos da unidade** (Inception) | Skill `to-spec`: transforma a entrevista em `specs/<unidade>/spec.md` (problema, solução, histórias, decisões, fora de escopo) e `plan.md` (abordagem técnica). As tasks ficam nas sub-issues da unidade. |
 | **Mob Construction** (Construction) | Ciclo da seção 1, um arquivo por vez. Decisões relevantes viram ADR em `docs/adr/`. |
-| **Qualidade** (Construction) | Skill `pr-review` antes de abrir o PR: convenções, correção e segurança, e fidelidade à spec. Depois, a pipeline do PR. |
+| **Qualidade** (Construction) | Skill `pr-review` antes de abrir o PR, em quatro frentes: convenções, arquitetura (agente `revisor-arquitetura`), correção e segurança (agente `revisor-codigo`) e fidelidade à spec. Os agentes rodam em paralelo com contexto limpo. Depois, a pipeline do PR. |
 | **Operations** | Deploy manual com CDK, sempre autorizado pelo humano |
 
 ## 3. Organização do trabalho
@@ -116,6 +116,7 @@ O agente não guarda memória entre sessões. Por isso, todo o contexto fica no 
 | `AGENTS.md` | Regras do projeto para qualquer agente de código: segurança, estilo, testes e fluxo de trabalho |
 | `CLAUDE.md` | Aponta para o `AGENTS.md` |
 | `.claude/skills/` | Skills `grilling`, `grill-me`, `to-spec` e `pr-review` |
+| `.claude/agents/` | Agentes revisores `revisor-arquitetura` e `revisor-codigo`, chamados pelo `pr-review` |
 | `docs/metodo.md` | Este documento |
 | `docs/requisitos.md` | Trilha, KPI, cenários e critérios de aceite |
 | `docs/adr/` | Um ADR por decisão: contexto, decisão, alternativas e consequências |
