@@ -10,7 +10,7 @@ Os dados do seller são fictícios. O KPI compara três estratégias nos mesmos 
 
 ## Decisão
 
-Os dados ficam **no código**, tipados e versionados, numa **grade semanal que se repete**: cada atração tem as mesmas sessões, preços e vagas em cada dia da semana, e as datas são calculadas a partir de hoje no fuso `America/Sao_Paulo`, com cobertura de 14 dias. A bilheteria **não filtra pelo relógio**: o horário relevante é o informado pelo viajante.
+Os dados ficam **no código**, tipados e versionados, numa **grade semanal que se repete**: cada dia da semana tem sempre as mesmas sessões, preços e vagas (por exemplo, todo sábado é igual a qualquer outro sábado), e as datas são calculadas a partir de hoje no fuso `America/Sao_Paulo`, com cobertura de 14 dias. A bilheteria **não filtra pelo relógio**: o horário relevante é o informado pelo viajante.
 
 ## Alternativas consideradas
 

@@ -24,3 +24,31 @@ curl localhost:3000/saude
 ```
 
 O mesmo app roda na Lambda pelo handler exportado em `src/lambda.ts`.
+
+## Dados simulados
+
+Todos os dados são fictícios ([ADR 0006](../docs/adr/0006-fixar-dados-do-seller-em-grade-semanal.md)): Florianópolis com atrações inventadas, numa grade semanal que se repete, com cobertura de hoje até 13 dias depois no fuso `America/Sao_Paulo`. Preços em centavos de real.
+
+| Atração                         | Tipo                 | Zona   | Preço base (semana / fim de semana) | Sessões (vagas)                                                           |
+| ------------------------------- | -------------------- | ------ | ----------------------------------- | ------------------------------------------------------------------------- |
+| Passeio de barco pela baía      | barco                | norte  | R$ 120 / R$ 145                     | 09:00 (0), 11:00 (2), 14:30 (6), 16:00 (8), 17:30 pôr do sol (12, +R$ 30) |
+| Passeio de barco na lagoa       | barco                | leste  | R$ 80 / R$ 95                       | 10:00 (3), 15:00 (10)                                                     |
+| Museu Histórico                 | museu                | centro | R$ 30                               | 10:00 (30), 13:00 (25), 15:00 visita guiada (0, +R$ 10)                   |
+| Museu de Arte                   | museu                | centro | R$ 25                               | 11:00 (15), 16:00 (1)                                                     |
+| Trilha do farol                 | trilha               | sul    | R$ 60 / R$ 70                       | 07:00 (10), 15:30 pôr do sol (4, +R$ 15)                                  |
+| Trilha das dunas                | trilha               | leste  | R$ 50 / R$ 60                       | 08:00 (0), 16:30 (6)                                                      |
+| City tour pelo centro histórico | city-tour            | centro | R$ 90 / R$ 100                      | 09:30 (20), 14:00 (5)                                                     |
+| Oficina de frutos do mar        | oficina-gastronomica | centro | R$ 150                              | 18:00 (8); só no fim de semana                                            |
+
+Pontos de partida: Centro (centro), Lagoa da Conceição (leste) e Aeroporto (sul). Mergulho não é coberto. Os museus abrem todos os dias, para que o cenário "saímos do museu às 14h" funcione em qualquer dia.
+
+Trajetos de carro entre zonas, fora do pico (ônibus = carro × 1,5, arredondado ao minuto; a pé só na mesma zona, 25 min):
+
+|            | centro | norte | leste | sul |
+| ---------- | -----: | ----: | ----: | --: |
+| **centro** |     10 |    45 |    25 |  30 |
+| **norte**  |     45 |    15 |    40 |  70 |
+| **leste**  |     25 |    40 |    10 |  35 |
+| **sul**    |     30 |    70 |    35 |  15 |
+
+O caso do enunciado está garantido em teste: barco pela baía com vagas para 4 às 14h30 e às 16h, 45 minutos de carro do Museu Histórico até o barco e, saindo do museu às 14h com 4 pessoas, nenhuma sessão de barco alcançável antes das 16h (o barco na lagoa às 15h tem só 3 vagas).
