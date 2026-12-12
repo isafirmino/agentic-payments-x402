@@ -2,11 +2,11 @@
 
 Pacote novo `seller/` em TypeScript ([ADR 0003](../../docs/adr/0003-usar-typescript-e-python-por-pacote.md)). A configuração de ferramentas (`package.json` com os scripts `format:check`, `lint`, `typecheck`, `test` e `check`; `.npmrc`; ESLint; Prettier; `tsconfig`; Vitest com cobertura ≥ 80%) é copiada de `infra/`, sem os scripts de CDK.
 
-Dependências previstas: `hono`, `@hono/node-server`, `@x402/hono`, `@x402/core`, `@x402/evm`, `@x402/extensions` e `zod` (validação de parâmetros e de configuração), todas em versão exata.
+Dependências previstas: `hono`, `@hono/node-server`, `@hono/aws-lambda` (o adaptador embutido `hono/aws-lambda` está obsoleto e sai no Hono v5), `@x402/hono`, `@x402/core`, `@x402/evm`, `@x402/extensions` e `zod` (validação de parâmetros e de configuração), todas em versão exata.
 
 | Ordem | Task | O que muda |
 |---|---|---|
-| 1 | #23 Esqueleto do pacote `seller/` | Configuração de ferramentas; `src/app.ts` com `createApp(dependencias)`; `src/server.ts` (`npm run dev`, porta 3000) e `src/lambda.ts` (`handle` de `hono/aws-lambda`); `src/config.ts` com `loadConfig` validando `SELLER_PAY_TO` e `FACILITATOR_URL`; `src/log.ts` com o log JSON por requisição; `GET /saude`; `seller` na matriz do `quality-node` em `.github/workflows/pr.yml` e em `.github/dependabot.yml` |
+| 1 | #23 Esqueleto do pacote `seller/` | Configuração de ferramentas; `src/app.ts` com `createApp(dependencias)`; `src/server.ts` (`npm run dev`, porta 3000) e `src/lambda.ts` (`handle` de `@hono/aws-lambda`); `src/config.ts` com `loadConfig` validando `SELLER_PAY_TO` e `FACILITATOR_URL`; `src/log.ts` com o log JSON por requisição; `GET /saude`; `seller` na matriz do `quality-node` em `.github/workflows/pr.yml` e em `.github/dependabot.yml` |
 | 2 | #17 Dados fictícios | `src/dados/lugares.ts` (8 atrações em 5 tipos e 3 pontos de partida), `src/dados/grade.ts` (grade semanal: sessões, preço base, vagas e ajuste por sessão), `src/dados/trajetos.ts` (tabela de durações por par e meio); `src/dados/calendario.ts` com `listDatasCobertas(hoje)` no fuso `America/Sao_Paulo`; teste do caso do enunciado |
 | 3 | #22 Catálogo gratuito | `src/rotas/catalogo.ts`: ofertas (rota, preço, atualização, cobertura, parâmetros, rede, ativo) e lugares; preços e rede lidos da mesma constante usada pelo x402 (`src/ofertas.ts`) |
 | 4 | #18 Agenda | `src/rotas/agenda.ts` e o schema de parâmetros; preço base; sem vagas |

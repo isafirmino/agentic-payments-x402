@@ -1,0 +1,28 @@
+import { Hono } from 'hono';
+import type { Config } from './config.js';
+import { respondErro } from './erro.js';
+import { logRequisicoes } from './log.js';
+import type { EscreverLog } from './log.js';
+
+export interface Dependencias {
+  config: Config;
+  escreverLog?: EscreverLog;
+}
+
+export function createApp(dependencias: Dependencias): Hono {
+  const app = new Hono();
+
+  const escreverLog = dependencias.escreverLog ?? console.log;
+
+  app.use(logRequisicoes(escreverLog));
+
+  app.get('/saude', (c) => c.json({ status: 'ok' }));
+
+  app.notFound((c) => respondErro(c, 404, 'rota_inexistente', 'Rota não encontrada.'));
+  app.onError((erro, c) => {
+    escreverLog(JSON.stringify({ rota: c.req.path, falha: erro.name, detalhe: erro.message }));
+    return respondErro(c, 500, 'erro_interno', 'Erro interno do seller.');
+  });
+
+  return app;
+}
