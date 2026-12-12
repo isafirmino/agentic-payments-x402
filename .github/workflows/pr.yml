@@ -94,13 +94,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: semgrep scan --metrics=off --config p/default --sarif-output=semgrep.sarif
+      - name: Testar regras próprias
+        run: |
+          for regra in .semgrep/*.yml; do
+            base="${regra%.yml}"
+            for alvo in "$base.ts" "$base.py"; do
+              if [ -f "$alvo" ]; then
+                semgrep --test --metrics=off --config "$regra" "$alvo"
+              fi
+            done
+          done
+      - run: semgrep scan --metrics=off --config p/default --config .semgrep/ --sarif-output=semgrep.sarif
       - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         if: always() && hashFiles('semgrep.sarif') != ''
         with:
           sarif_file: semgrep.sarif
           category: semgrep
-      - run: semgrep scan --metrics=off --config p/default --severity ERROR --error
+      - run: semgrep scan --metrics=off --config p/default --config .semgrep/ --severity ERROR --error
 
   secrets:
     name: secrets
