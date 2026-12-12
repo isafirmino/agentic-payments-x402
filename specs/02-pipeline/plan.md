@@ -5,7 +5,7 @@ Base: o repositório do workshop ([gabrielmissio/Workshops-Agentic-Payments-2026
 | Ordem | Task | O que muda |
 |---|---|---|
 | 1 | #9 Estrutura inicial | `.nvmrc` (Node 24), `.editorconfig`, `.gitignore` (inclui `.env*` exceto exemplos, `cdk.out`, `node_modules`, `.venv`, chaves) |
-| 2 | Esqueleto do `infra/` (task nova) | `infra/package.json` com os scripts `format:check`, `lint`, `typecheck`, `test`, `synth` e `check`; `.npmrc`; app CDK com cdk-nag `AwsSolutionsChecks` como Aspect; stack vazia; teste do cdk-nag; ESLint, Prettier e Vitest configurados como no workshop |
+| 2 | #81 Esqueleto do `infra/` | `infra/package.json` com os scripts `format:check`, `lint`, `typecheck`, `test`, `synth` e `check`; `.npmrc`; app CDK com cdk-nag `AwsSolutionsChecks` como Aspect; stack vazia; teste do cdk-nag; ESLint, Prettier e Vitest configurados como no workshop |
 | 3 | #10 Workflow de PR | `.github/workflows/pr.yml` do workshop, com `quality` em matriz por pacote (começa com `infra`) e espaço para o job Python |
 | 4 | #11 Higiene do PR | `.github/workflows/pr-hygiene.yml`, com os escopos `seller`, `buyer`, `agent`, `api`, `frontend`, `infra`, `ci`, `deps` e `docs` |
 | 5 | #12 CodeQL e Dependabot | `.github/workflows/codeql.yml` com `python` na matriz; `.github/dependabot.yml` com `infra` e `github-actions` (os demais pacotes entram quando forem criados) |
