@@ -31,11 +31,23 @@ flowchart LR
 
 | Fase | O que acontece | O que produz |
 |---|---|---|
-| **Inception** | O enunciado vira requisitos verificáveis: trilha, KPI, cenários, critérios de aceite e unidades de trabalho | `docs/requisitos.md`, `docs/decisoes.md`, `CLAUDE.md` |
-| **Construction** | Cada unidade é construída com base no contexto validado: código, testes e infraestrutura como código | Código, testes, PRs |
+| **Inception** | O enunciado vira requisitos verificáveis: trilha, KPI, cenários, critérios de aceite e unidades de trabalho | `docs/requisitos.md`, `docs/adr/`, `AGENTS.md` |
+| **Construction** | Cada unidade é construída com base no contexto validado: código, testes e infraestrutura como código | `specs/`, código, testes, PRs |
 | **Operations** | Deploy manual, evidências e entrega | Aplicação na AWS, README com evidências, viabilidade, apresentação |
 
 Cada fase deixa contexto para a próxima. Nada é construído sem critério de aceite definido antes.
+
+### Como cada etapa é executada
+
+O AI-DLC é aplicado com instruções e fluxos dentro da própria ferramenta de IA (no artigo da AWS, as *rules* do Amazon Q e os *workflows* do Kiro). Neste projeto, o equivalente são o `AGENTS.md` e as skills do Claude Code em `.claude/skills/`:
+
+| Etapa do AI-DLC | Como é executada |
+|---|---|
+| **Mob Elaboration** (Inception) | Skill `grilling` (atalho `grill-me`): entrevista em rodadas, cada pergunta com uma resposta recomendada, até não sobrar decisão assumida em silêncio. Roda no início de cada unidade de trabalho. |
+| **Requisitos da unidade** (Inception) | Skill `to-spec`: transforma a entrevista em `specs/<unidade>/spec.md` (problema, solução, histórias, decisões, fora de escopo) e `plan.md` (abordagem técnica). As tasks ficam nas sub-issues da unidade. |
+| **Mob Construction** (Construction) | Ciclo da seção 1, um arquivo por vez. Decisões relevantes viram ADR em `docs/adr/`. |
+| **Qualidade** (Construction) | Skill `pr-review` antes de abrir o PR: convenções, correção e segurança, e fidelidade à spec. Depois, a pipeline do PR. |
+| **Operations** | Deploy manual com CDK, sempre autorizado pelo humano |
 
 ## 3. Organização do trabalho
 
@@ -72,7 +84,7 @@ O acompanhamento fica no [GitHub Project](https://github.com/users/isafirmino/pr
 
 - **Branch:** `<tipo>/<numero-da-issue>-<descricao-curta>`. Exemplo: `feat/18-rota-agenda`.
 - **Commits e título do PR:** [Conventional Commits](https://www.conventionalcommits.org/). Exemplos: `feat(seller): rota de agenda`, `docs: método de trabalho`, `ci: workflow de PR`.
-- **Corpo do PR:** o que mudou, como foi testado e `Closes #N`.
+- **Corpo do PR:** segue `.github/pull_request_template.md`: o que mudou, como foi testado, link da spec e `Closes #N`.
 - **Um PR por task.** Uma unidade fecha quando todas as suas tasks e critérios de aceite estiverem concluídos.
 
 ### Pronto quando
@@ -90,7 +102,8 @@ Uma task só vai para `Done` quando:
 |---|---|
 | Requisitos | Trilha, KPI, cenários e critérios de aceite |
 | Plano de cada task | O que será feito e em quais arquivos |
-| Decisões de arquitetura | Serviços, custódia da chave, modelo de dados; registradas em `docs/decisoes.md` |
+| Spec da unidade | `spec.md` e `plan.md` gerados pelo `to-spec`, antes da primeira task |
+| Decisões de arquitetura | Serviços, custódia da chave, modelo de dados; registradas como ADR em `docs/adr/` |
 | Merge | Revisão do PR com a pipeline verde |
 | Comandos externos | Todo comando `git`, AWS ou de publicação é executado ou autorizado pelo humano |
 
@@ -100,10 +113,13 @@ O agente não guarda memória entre sessões. Por isso, todo o contexto fica no 
 
 | Arquivo | Conteúdo |
 |---|---|
-| `CLAUDE.md` | Regras do projeto para o agente de código: segurança, estilo, testes e fluxo de trabalho |
+| `AGENTS.md` | Regras do projeto para qualquer agente de código: segurança, estilo, testes e fluxo de trabalho |
+| `CLAUDE.md` | Aponta para o `AGENTS.md` |
+| `.claude/skills/` | Skills `grilling`, `grill-me`, `to-spec` e `pr-review` |
 | `docs/metodo.md` | Este documento |
 | `docs/requisitos.md` | Trilha, KPI, cenários e critérios de aceite |
-| `docs/decisoes.md` | Registro de decisões: contexto, decisão, alternativas e consequências |
+| `docs/adr/` | Um ADR por decisão: contexto, decisão, alternativas e consequências |
+| `specs/<unidade>/` | `spec.md` e `plan.md` de cada unidade de trabalho |
 | Issues e Project | Plano e andamento de cada unidade e task |
 
 ## 7. Regras de segurança do processo
