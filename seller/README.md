@@ -21,9 +21,22 @@ O seller se recusa a iniciar se a configuração for inválida. Rede, ativo e pr
 ```bash
 SELLER_PAY_TO=0x1111111111111111111111111111111111111111 npm run dev
 curl localhost:3000/saude
+curl localhost:3000/catalogo
 ```
 
 O mesmo app roda na Lambda pelo handler exportado em `src/lambda.ts`.
+
+## Catálogo
+
+`GET /catalogo` é gratuito e é por onde o agente descobre o que pode comprar. Para cada oferta, devolve rota, preço em USDC (texto e unidades inteiras de 6 casas), descrição, atualização, cobertura (tipos e período de datas), parâmetros, rede e ativo. Também devolve a lista de lugares (`id`, `nome`, `tipo`) que servem de parâmetro nas rotas pagas.
+
+| Oferta     | Rota                           | Preço     | Atualização   | Datas                   |
+| ---------- | ------------------------------ | --------- | ------------- | ----------------------- |
+| Agenda     | `/agenda/cotacoes`             | 0,01 USDC | diária, às 6h | hoje até 13 dias depois |
+| Bilheteria | `/bilheteria/cotacoes`         | 0,03 USDC | tempo real    | só hoje                 |
+| Mobilidade | `/mobilidade/tempo-de-trajeto` | 0,02 USDC | tempo real    | sem data                |
+
+Preços, rede (`eip155:84532`) e ativo (USDC na Base Sepolia) ficam em `src/ofertas.ts`, a mesma constante que o middleware x402 vai ler, para que o catálogo e o `402` nunca divirjam.
 
 ## Dados simulados
 
@@ -32,7 +45,7 @@ Todos os dados são fictícios ([ADR 0006](../docs/adr/0006-fixar-dados-do-selle
 | Atração                         | Tipo                 | Zona   | Preço base (semana / fim de semana) | Sessões (vagas)                                                           |
 | ------------------------------- | -------------------- | ------ | ----------------------------------- | ------------------------------------------------------------------------- |
 | Passeio de barco pela baía      | barco                | norte  | R$ 120 / R$ 145                     | 09:00 (0), 11:00 (2), 14:30 (6), 16:00 (8), 17:30 pôr do sol (12, +R$ 30) |
-| Passeio de barco na lagoa       | barco                | leste  | R$ 80 / R$ 95                       | 10:00 (3), 15:00 (10)                                                     |
+| Passeio de barco na lagoa       | barco                | leste  | R$ 80 / R$ 95                       | 10:00 (10), 15:00 (3)                                                     |
 | Museu Histórico                 | museu                | centro | R$ 30                               | 10:00 (30), 13:00 (25), 15:00 visita guiada (0, +R$ 10)                   |
 | Museu de Arte                   | museu                | centro | R$ 25                               | 11:00 (15), 16:00 (1)                                                     |
 | Trilha do farol                 | trilha               | sul    | R$ 60 / R$ 70                       | 07:00 (10), 15:30 pôr do sol (4, +R$ 15)                                  |
