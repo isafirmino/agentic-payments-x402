@@ -1,0 +1,29 @@
+# Registro de decisões (ADR)
+
+Um ADR (*Architecture Decision Record*) registra uma decisão e o porquê dela, para que ninguém precise adivinhar depois. Cada decisão fica num arquivo `NNNN-titulo-curto.md`, copiado de [`TEMPLATE.md`](TEMPLATE.md).
+
+## Quando abrir um ADR
+
+Abra um ADR quando a decisão:
+
+- muda um **contrato entre serviços** (formato de uma rota, payload entre o buyer e o agente, esquema de dados compartilhado);
+- introduz ou troca uma **dependência externa** (biblioteca relevante, facilitador x402, modelo, serviço AWS);
+- define uma **regra de negócio difícil de reverter** (teto, reservas, validação antes de assinar);
+- trata de **segurança ou custódia** (quem pode assinar, onde fica a chave, permissões);
+- escolhe entre **abordagens concorrentes** quando a escolha não é óbvia só de olhar o código;
+- **diverge do enunciado** ou preenche algo que ele não define.
+
+Não precisa de ADR: correção de bug, refatoração que não muda contrato nem comportamento, ou detalhe contido num único módulo. Na dúvida, escreva: é mais barato que perder o porquê daqui a duas semanas.
+
+## Ciclo de vida
+
+- **proposta:** escrita e ainda não aprovada pelo humano;
+- **aceita:** aprovada; vale até ser substituída;
+- **substituída por ADR-NNNN:** um ADR novo reverteu a decisão. O antigo não é apagado nem reescrito.
+
+## Índice
+
+| ADR | Título | Status |
+|---|---|---|
+| [0001](0001-limitar-teto-a-um-usdc-por-tarefa.md) | Limitar o teto a 1,00 USDC de teste por tarefa | aceita |
+| [0002](0002-medir-kpi-contra-duas-estrategias-fixas.md) | Medir o KPI contra duas estratégias fixas | aceita |

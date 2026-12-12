@@ -149,7 +149,7 @@ Os critérios completos ficam em cada issue de unidade no [GitHub Project](https
 - Pagamentos na Base Mainnet: a mainnet aparece só na simulação de viabilidade econômica.
 - Dados reais de atrações, preços ou trajetos.
 
-## 11. Decisões que viram ADR
+## 11. Decisões registradas
 
-- Teto máximo de 1,00 USDC de teste por tarefa (o enunciado não define um máximo).
-- Estratégias de comparação do KPI ("só agenda" e "sempre tudo").
+- [ADR 0001](adr/0001-limitar-teto-a-um-usdc-por-tarefa.md): teto máximo de 1,00 USDC de teste por tarefa (o enunciado não define um máximo).
+- [ADR 0002](adr/0002-medir-kpi-contra-duas-estrategias-fixas.md): estratégias de comparação do KPI ("só agenda" e "sempre tudo").
