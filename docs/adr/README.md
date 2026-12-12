@@ -27,3 +27,5 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 |---|---|---|
 | [0001](0001-limitar-teto-a-um-usdc-por-tarefa.md) | Limitar o teto a 1,00 USDC de teste por tarefa | aceita |
 | [0002](0002-medir-kpi-contra-duas-estrategias-fixas.md) | Medir o KPI contra duas estratégias fixas | aceita |
+| [0003](0003-usar-typescript-e-python-por-pacote.md) | Usar TypeScript e Python, com um pacote por parte | aceita |
+| [0004](0004-exigir-checks-sem-aprovacao-obrigatoria.md) | Exigir os checks na main, sem aprovação obrigatória no PR | aceita |

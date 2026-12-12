@@ -20,7 +20,18 @@ Leia antes de começar:
 - `specs/<NN>-<slug>/`: spec da unidade de trabalho em andamento;
 - a issue da task no [GitHub Project](https://github.com/users/isafirmino/projects/3).
 
-Enquanto as unidades de construção não começarem, a estrutura de pastas e a stack ainda não estão definidas. Elas serão registradas em ADR; não pressuponha nenhuma.
+Linguagens e pastas ([ADR 0003](docs/adr/0003-usar-typescript-e-python-por-pacote.md)): um pacote por parte, cada um com as próprias dependências.
+
+| Pasta | Linguagem | Conteúdo |
+|---|---|---|
+| `seller/` | TypeScript | API x402 com as três rotas e o catálogo gratuito |
+| `buyer/` | TypeScript | Teto, reservas, validação da oferta, signer KMS e cliente x402 |
+| `agent/` | Python | Agente Strands no Bedrock AgentCore |
+| `api/` | TypeScript | Rotas autenticadas: iniciar tarefa e configurar o teto |
+| `frontend/` | TypeScript | Login, chat e opções avançadas |
+| `infra/` | TypeScript | CDK com cdk-nag |
+
+As pastas são criadas pelas unidades de trabalho correspondentes.
 
 ## Fluxo obrigatório
 
