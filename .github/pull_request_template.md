@@ -33,7 +33,7 @@ Spec:
 - [ ] Título do PR em Conventional Commits (`feat:`, `fix:`, `docs:`...)
 - [ ] Self-review do diff feito
 - [ ] Testes cobrindo o caminho feliz e os casos de erro relevantes
-- [ ] `pr-review` rodado: convenções, correção e segurança, spec
+- [ ] `pr-review` rodado: convenções, arquitetura, correção e segurança, spec
 - [ ] Teto validado só no backend; nenhuma assinatura sem validar rede, ativo, destinatário e valor
 - [ ] Nenhuma chave, segredo ou credencial no diff ou nos logs
 - [ ] Decisão de arquitetura relevante registrada em `docs/adr/`, se aplicável
