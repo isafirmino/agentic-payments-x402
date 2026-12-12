@@ -1,0 +1,7 @@
+node_modules/
+cdk.out/
+coverage/
+.venv/
+*.min.js
+.semgrep/*.ts
+.semgrep/*.py

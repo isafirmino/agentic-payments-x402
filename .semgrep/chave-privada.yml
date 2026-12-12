@@ -1,0 +1,53 @@
+rules:
+  - id: chave-privada-em-env-ts
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Chave da carteira lida de variável de ambiente. A chave fica só no AWS KMS, e a assinatura
+      usa o signer KMS (AGENTS.md, Segurança).
+    metadata:
+      category: security
+      cwe: 'CWE-798: Use of Hard-coded Credentials'
+    pattern-either:
+      - patterns:
+          - pattern: process.env.$NOME
+          - metavariable-regex:
+              metavariable: $NOME
+              regex: (?i).*(private_?key|mnemonic|seed_?phrase).*
+      - patterns:
+          - pattern: process.env[$CHAVE]
+          - metavariable-regex:
+              metavariable: $CHAVE
+              regex: (?i).*(private_?key|mnemonic|seed_?phrase).*
+
+  - id: chave-privada-em-env-py
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Chave da carteira lida de variável de ambiente. A chave fica só no AWS KMS, e a assinatura
+      usa o signer KMS (AGENTS.md, Segurança).
+    metadata:
+      category: security
+      cwe: 'CWE-798: Use of Hard-coded Credentials'
+    patterns:
+      - pattern-either:
+          - pattern: os.environ[$CHAVE]
+          - pattern: os.environ.get($CHAVE, ...)
+          - pattern: os.getenv($CHAVE, ...)
+      - metavariable-regex:
+          metavariable: $CHAVE
+          regex: (?i).*(private_?key|mnemonic|seed_?phrase).*
+
+  - id: conta-local-viem
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Conta viem criada a partir de chave ou mnemônico local. O buyer assina só pelo signer KMS;
+      a chave nunca existe fora do KMS.
+    metadata:
+      category: security
+      cwe: 'CWE-321: Use of Hard-coded Cryptographic Key'
+    pattern-either:
+      - pattern: privateKeyToAccount(...)
+      - pattern: mnemonicToAccount(...)
+      - pattern: hdKeyToAccount(...)

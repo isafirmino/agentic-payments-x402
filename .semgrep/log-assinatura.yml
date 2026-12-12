@@ -1,0 +1,41 @@
+rules:
+  - id: log-dado-de-assinatura-ts
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Log com assinatura, payload de pagamento ou chave. Esses dados autorizam a transferência de
+      USDC e nunca vão para log; registre só o identificador da tarefa e o status.
+    metadata:
+      category: security
+      cwe: 'CWE-532: Insertion of Sensitive Information into Log File'
+    patterns:
+      - pattern-either:
+          - pattern: console.$METODO(..., $DADO, ...)
+          - pattern: $LOGGER.$METODO(..., $DADO, ...)
+      - metavariable-regex:
+          metavariable: $METODO
+          regex: ^(log|info|warn|error|debug|trace)$
+      - metavariable-regex:
+          metavariable: $DADO
+          regex: (?i).*(signature|assinatura|paymentpayload|payment_payload|payment-signature|privatekey|private_key|mnemonic).*
+
+  - id: log-dado-de-assinatura-py
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Log com assinatura, payload de pagamento ou chave. Esses dados autorizam a transferência de
+      USDC e nunca vão para log; registre só o identificador da tarefa e o status.
+    metadata:
+      category: security
+      cwe: 'CWE-532: Insertion of Sensitive Information into Log File'
+    patterns:
+      - pattern-either:
+          - pattern: print(..., $DADO, ...)
+          - patterns:
+              - pattern: $LOGGER.$METODO(..., $DADO, ...)
+              - metavariable-regex:
+                  metavariable: $METODO
+                  regex: ^(info|warning|error|debug|critical|exception)$
+      - metavariable-regex:
+          metavariable: $DADO
+          regex: (?i).*(signature|assinatura|payment_payload|private_key|mnemonic).*
