@@ -65,3 +65,19 @@ repos:
         language: system
         files: ^seller/.*\.ts$
         pass_filenames: false
+      - id: prettier-buyer
+        name: prettier (buyer)
+        entry: buyer/node_modules/.bin/prettier --write --ignore-unknown
+        language: system
+        files: ^buyer/
+      - id: eslint-buyer
+        name: eslint (buyer)
+        entry: bash -c 'cd buyer && node_modules/.bin/eslint --fix "${@#buyer/}"' --
+        language: system
+        files: ^buyer/.*\.ts$
+      - id: tsc-buyer
+        name: tsc --noEmit (buyer)
+        entry: bash -c 'cd buyer && npm run --silent typecheck'
+        language: system
+        files: ^buyer/.*\.ts$
+        pass_filenames: false

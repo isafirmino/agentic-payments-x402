@@ -65,7 +65,7 @@ Os comandos abaixo são executados por uma pessoa, no terminal, dentro de `infra
    npx cdk deploy -c pagadorLocal=<ARN-da-role>
    ```
 
-   As saídas `ChaveId` e `RolePagamentoArn` são usadas pelo buyer. Guarde-as fora do Git.
+   O buyer encontra a chave pelo alias e a role pelo nome, sem configuração. Guarde o `ChaveId` fora do Git: depois de um `cdk destroy`, é por ele que se recupera a carteira antiga.
 
 Implantar sem `-c pagadorLocal` não deixa ninguém assumir a role: a trust policy passa a ter só um `Deny`. Para voltar a comprar, implante de novo com o contexto.
 
