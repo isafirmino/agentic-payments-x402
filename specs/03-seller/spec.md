@@ -34,20 +34,20 @@ Cada rota paga responde `402` com a oferta x402 v2 na Base Sepolia e entrega o d
 
 ## Critérios de aceite
 
-- [ ] `GET /agenda/cotacoes`, `GET /bilheteria/cotacoes` e `GET /mobilidade/tempo-de-trajeto` respondem `402` com `PAYMENT-REQUIRED`: scheme `exact`, rede `eip155:84532`, USDC, preço fixo (0,01, 0,03 e 0,02) e `payTo` do seller.
-- [ ] O `402` de cada rota declara a extensão de descoberta com o schema dos parâmetros.
-- [ ] Depois de pagamento verificado e liquidado, a rota entrega o dado e o `PAYMENT-RESPONSE`.
-- [ ] Pedido inválido recebe `400` ou `404` com código de erro estável, sem `402` e sem cobrança.
-- [ ] Falha da rota depois da verificação não liquida o pagamento.
-- [ ] `GET /catalogo` responde sem pagamento, com preço, atualização, cobertura, parâmetros (JSON Schema), rede e ativo de cada oferta e a lista de lugares.
-- [ ] `GET /saude` responde sem pagamento.
-- [ ] Dados fictícios de Florianópolis: 8 atrações em 5 tipos, 3 pontos de partida, sessões lotadas ou com poucas vagas, pares distantes, um tipo não coberto e o caso do enunciado (barco com vagas para 4 às 14h30 e às 16h; 45 minutos a partir do museu fora do pico).
-- [ ] Preços de atrações em centavos de real; a bilheteria mostra o preço final (base + taxa de serviço + ajuste da sessão) e a agenda, o preço base.
-- [ ] Toda resposta paga traz `fonte`, `atualizadoEm` e `simulado: true`.
-- [ ] O seller recusa iniciar se `SELLER_PAY_TO` não for um endereço válido; rede e preços não vêm de configuração.
-- [ ] Logs em JSON por requisição, com rota, status, duração e hash da transação; nunca payload nem assinatura.
-- [ ] O mesmo app roda localmente e como handler de Lambda.
-- [ ] Pacote `seller` na matriz do `quality` e no Dependabot, com cobertura ≥ 80%.
+- [x] `GET /agenda/cotacoes`, `GET /bilheteria/cotacoes` e `GET /mobilidade/tempo-de-trajeto` respondem `402` com `PAYMENT-REQUIRED`: scheme `exact`, rede `eip155:84532`, USDC, preço fixo (0,01, 0,03 e 0,02) e `payTo` do seller.
+- [x] O `402` de cada rota declara a extensão de descoberta com o schema dos parâmetros.
+- [x] Depois de pagamento verificado e liquidado, a rota entrega o dado e o `PAYMENT-RESPONSE`.
+- [x] Pedido inválido recebe `400` ou `404` com código de erro estável, sem `402` e sem cobrança.
+- [x] Falha da rota depois da verificação não liquida o pagamento.
+- [x] `GET /catalogo` responde sem pagamento, com preço, atualização, cobertura, parâmetros (JSON Schema), rede e ativo de cada oferta e a lista de lugares.
+- [x] `GET /saude` responde sem pagamento.
+- [x] Dados fictícios de Florianópolis: 8 atrações em 5 tipos, 3 pontos de partida, sessões lotadas ou com poucas vagas, pares distantes, um tipo não coberto e o caso do enunciado (barco com vagas para 4 às 14h30 e às 16h; 45 minutos a partir do museu fora do pico).
+- [x] Preços de atrações em centavos de real; a bilheteria mostra o preço final (base + taxa de serviço + ajuste da sessão) e a agenda, o preço base.
+- [x] Toda resposta paga traz `fonte`, `atualizadoEm` e `simulado: true`.
+- [x] O seller recusa iniciar se `SELLER_PAY_TO` não for um endereço válido; rede e preços não vêm de configuração.
+- [x] Logs em JSON por requisição, com rota, status, duração e hash da transação; nunca payload nem assinatura.
+- [x] O mesmo app roda localmente e como handler de Lambda.
+- [x] Pacote `seller` na matriz do `quality` e no Dependabot, com cobertura ≥ 80%.
 
 ## Decisões de implementação
 
