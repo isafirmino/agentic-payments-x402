@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [infra, seller]
+        package: [infra, seller, buyer]
     defaults:
       run:
         working-directory: ${{ matrix.package }}
