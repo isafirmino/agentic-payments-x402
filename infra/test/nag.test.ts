@@ -1,13 +1,14 @@
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { describe, expect, it } from 'vitest';
-import { buildStack, withNag } from './helpers.js';
+import { PAGADOR, buildStack, withNag } from './helpers.js';
 
 describe('cdk-nag AwsSolutions', () => {
   it.each([
-    ['a concrete account/region', false],
-    ['an environment-agnostic stack', true],
-  ])('synthesizes with no unacknowledged findings for %s', (_label, envAgnostic) => {
-    const { app } = buildStack({ envAgnostic });
+    ['a concrete account/region', false, undefined],
+    ['an environment-agnostic stack', true, undefined],
+    ['a local payer', false, PAGADOR],
+  ])('synthesizes with no unacknowledged findings for %s', (_label, envAgnostic, pagadorLocal) => {
+    const { app } = buildStack({ envAgnostic, ...(pagadorLocal && { pagadorLocal }) });
     expect(() => withNag(app).synth()).not.toThrow();
   });
 

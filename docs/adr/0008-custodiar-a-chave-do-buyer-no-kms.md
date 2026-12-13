@@ -35,6 +35,8 @@ Nesta unidade o buyer ainda não existe na nuvem, e o seller só roda localmente
 ## Consequências
 
 - Nenhum vazamento de arquivo, log ou prompt expõe a chave. Uma pessoa só assina assumindo a role, e isso fica registrado.
+- O `Deny` bloqueia quem recebe `kms:Sign` por IAM, mas não quem administra a conta. Um administrador pode reescrever a key policy (`kms:PutKeyPolicy`) ou a trust policy da role (`iam:UpdateAssumeRolePolicy`) antes de assinar. A conta precisa manter `kms:PutKeyPolicy` para a chave continuar administrável. A defesa é a trilha: essas mudanças aparecem no CloudTrail, e a auditoria consulta `PutKeyPolicy` e `UpdateAssumeRolePolicy` além de `Sign` e `AssumeRole`.
+- A confiança vale para a role do conjunto de permissões do SSO, compartilhada por todas as pessoas com esse conjunto na conta. Na conta do desafio, é só a usuária.
 - A chave custa cerca de US$ 1 por mês enquanto existir; o custo entra na viabilidade econômica como custódia do buyer.
 - Chave assimétrica não tem rotação automática: trocar a chave muda o endereço da carteira, e o USDC precisa ser transferido antes.
 - O signer próprio precisa converter a assinatura DER, normalizar `s` e recuperar `v`. É código de segurança com teste dedicado.
