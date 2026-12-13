@@ -9,10 +9,9 @@ import {
 } from '../dados/calendario.js';
 import { getPrecoBaseCentavos, listSessoesDoDia } from '../dados/grade.js';
 import { ATRACOES } from '../dados/lugares.js';
-import { TIPOS_NAO_COBERTOS } from '../dados/tipos.js';
 import type { TipoAtracao } from '../dados/tipos.js';
 import { respondErro } from '../erro.js';
-import { esquemaAgenda, formatIssues, readQuery } from '../parametros.js';
+import { esquemaAgenda, formatIssues, isTipoNaoCoberto, readQuery } from '../parametros.js';
 
 const HORARIO_DE_ATUALIZACAO = '06:00';
 
@@ -47,10 +46,6 @@ export interface Agenda {
   datas: { data: string; atracoes: AtracaoAgenda[] }[];
 }
 
-function isTipoNaoCoberto(tipo: string | undefined): boolean {
-  return TIPOS_NAO_COBERTOS.some((naoCoberto) => naoCoberto === tipo);
-}
-
 export function validateAgenda(agora: () => Date): MiddlewareHandler<AmbienteAgenda> {
   return async (c, next) => {
     const leitura = readQuery(c.req.queries());
@@ -59,7 +54,7 @@ export function validateAgenda(agora: () => Date): MiddlewareHandler<AmbienteAge
     }
     const { query } = leitura;
     if (isTipoNaoCoberto(query.tipo)) {
-      return respondErro(c, 404, 'tipo_nao_coberto', `O tipo ${query.tipo ?? ''} não é coberto.`);
+      return respondErro(c, 404, 'tipo_nao_coberto', `O tipo ${query.tipo} não é coberto.`);
     }
     const resultado = esquemaAgenda.safeParse(query);
     if (!resultado.success) {

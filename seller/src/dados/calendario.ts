@@ -35,6 +35,18 @@ export function isDataExistente(dataIso: string): boolean {
   return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === dataIso;
 }
 
+const formatoInstante = new Intl.DateTimeFormat('en-GB', {
+  timeZone: FUSO,
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
+export function getInstanteLocal(instante: Date): string {
+  return `${getDataLocal(instante)}T${formatoInstante.format(instante)}${getDeslocamentoLocal(instante)}`;
+}
+
 export function getHorarioLocal(instante: Date): string {
   return formatoHorario.format(instante);
 }
