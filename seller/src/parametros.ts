@@ -4,6 +4,7 @@ import { MEIOS, TIPOS_DE_ATRACAO, TIPOS_NAO_COBERTOS } from './dados/tipos.js';
 
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 const FORMATO_HORARIO = /^([01]\d|2[0-3]):[0-5]\d$/;
+const FORMATO_ID = /^[a-z0-9-]{1,64}$/;
 const FORMATO_INTEIRO_POSITIVO = /^[1-9]\d{0,2}$/;
 
 function buildData(nome: string, descricao: string) {
@@ -48,7 +49,7 @@ export const esquemaBilheteria = z
   .strictObject({
     atracao: z
       .string({ error: 'atracao deve ser o id de uma atração.' })
-      .min(1, { error: 'atracao deve ser o id de uma atração.' })
+      .regex(FORMATO_ID, { error: 'atracao deve ser o id de uma atração.' })
       .describe('Id de uma atração (ver lugares no catálogo).')
       .optional(),
     tipo: tipo.optional(),
@@ -74,11 +75,11 @@ export const esquemaBilheteria = z
 export const esquemaMobilidade = z.strictObject({
   origem: z
     .string({ error: 'origem é obrigatória.' })
-    .min(1, { error: 'origem é obrigatória.' })
+    .regex(FORMATO_ID, { error: 'origem deve ser o id de um lugar.' })
     .describe('Id do lugar de saída: atração ou ponto de partida.'),
   destino: z
     .string({ error: 'destino é obrigatório.' })
-    .min(1, { error: 'destino é obrigatório.' })
+    .regex(FORMATO_ID, { error: 'destino deve ser o id de um lugar.' })
     .describe('Id do lugar de chegada: atração ou ponto de partida.'),
   saida: z
     .string({ error: 'saida deve ser um horário HH:MM.' })

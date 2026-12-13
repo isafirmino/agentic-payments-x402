@@ -128,6 +128,7 @@ describe('GET /bilheteria/cotacoes', () => {
     ['atracao=barco-baia&pessoas=1000', 'pessoas deve ser um inteiro de 1 a 999.'],
     ['atracao=barco-baia&pessoas=', 'pessoas deve ser um inteiro de 1 a 999.'],
     ['atracao=', 'atracao deve ser o id de uma atração.'],
+    [`atracao=${'x'.repeat(65)}`, 'atracao deve ser o id de uma atração.'],
     ['atracao=barco-baia&data=2026-12-13', 'Parâmetro desconhecido: data.'],
     ['atracao=barco-baia&pessoas=4&pessoas=2', 'Parâmetro repetido: pessoas.'],
     ['tipo=show', 'tipo deve ser um de: barco, museu, trilha, city-tour, oficina-gastronomica.'],
@@ -135,7 +136,7 @@ describe('GET /bilheteria/cotacoes', () => {
     expect(await getErro(query)).toEqual({ status: 400, codigo: 'parametros_invalidos', mensagem });
   });
 
-  it.each(['atracao=mergulho-ilha', 'atracao=aeroporto'])(
+  it.each(['atracao=mergulho-ilha', 'atracao=aeroporto', 'atracao=constructor'])(
     'responde 404 para atração inexistente: %s',
     async (query) => {
       expect(await getErro(query)).toMatchObject({ status: 404, codigo: 'atracao_inexistente' });

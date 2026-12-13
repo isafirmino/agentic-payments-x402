@@ -4,7 +4,8 @@ import { getPrecoBaseCentavos, listSessoesDoDia } from '../dados/grade.js';
 import { ATRACOES, findAtracao } from '../dados/lugares.js';
 import type { Atracao, TipoAtracao } from '../dados/tipos.js';
 import { respondErro } from '../erro.js';
-import { esquemaBilheteria, formatIssues, isTipoNaoCoberto, readQuery } from '../parametros.js';
+import { esquemaBilheteria } from '../parametros.js';
+import { parseQuery } from '../validacao.js';
 import { calculatePrecoFinal } from '../preco.js';
 import type { PrecoFinal } from '../preco.js';
 
@@ -42,19 +43,11 @@ export interface Bilheteria {
 
 export function validateBilheteria(): MiddlewareHandler<AmbienteBilheteria> {
   return async (c, next) => {
-    const leitura = readQuery(c.req.queries());
-    if (!leitura.ok) {
-      return respondErro(c, 400, 'parametros_invalidos', leitura.mensagem);
+    const resultado = parseQuery(c, esquemaBilheteria, { checarTipoNaoCoberto: true });
+    if (!resultado.ok) {
+      return resultado.resposta;
     }
-    const { query } = leitura;
-    if (isTipoNaoCoberto(query.tipo)) {
-      return respondErro(c, 404, 'tipo_nao_coberto', `O tipo ${query.tipo} não é coberto.`);
-    }
-    const resultado = esquemaBilheteria.safeParse(query);
-    if (!resultado.success) {
-      return respondErro(c, 400, 'parametros_invalidos', formatIssues(resultado.error.issues));
-    }
-    const { atracao: idAtracao, tipo, pessoas } = resultado.data;
+    const { atracao: idAtracao, tipo, pessoas } = resultado.dados;
     let atracoes: readonly Atracao[];
     if (idAtracao === undefined) {
       atracoes = ATRACOES.filter((atracao) => atracao.tipo === tipo);
