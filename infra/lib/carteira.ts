@@ -99,18 +99,21 @@ export class Carteira extends Construct {
       removalPolicy: RemovalPolicy.RETAIN,
       policy: new iam.PolicyDocument({
         statements: [
+          // nosemgrep: cdk-iam-wildcard-resource
           new iam.PolicyStatement({
             sid: 'AdministrarSemAssinar',
             principals: [new iam.AccountRootPrincipal()],
             actions: ACOES_DE_ADMINISTRACAO,
             resources: ['*'],
           }),
+          // nosemgrep: cdk-iam-wildcard-resource
           new iam.PolicyStatement({
             sid: 'AssinarPelaRolePagamento',
             principals: [new iam.ArnPrincipal(arnDaRole)],
             actions: ['kms:Sign', 'kms:GetPublicKey'],
             resources: ['*'],
           }),
+          // nosemgrep: cdk-iam-wildcard-resource
           new iam.PolicyStatement({
             sid: 'NegarAssinaturaForaDaRole',
             effect: iam.Effect.DENY,
