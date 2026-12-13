@@ -10,11 +10,40 @@ const formatoData = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
+const formatoHorario = new Intl.DateTimeFormat('en-GB', {
+  timeZone: FUSO,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
+const formatoDeslocamento = new Intl.DateTimeFormat('en-US', {
+  timeZone: FUSO,
+  timeZoneName: 'longOffset',
+});
+
+export function getDeslocamentoLocal(instante: Date): string {
+  const nome = formatoDeslocamento
+    .formatToParts(instante)
+    .find((parte) => parte.type === 'timeZoneName')?.value;
+  const deslocamento = (nome ?? 'GMT').replace('GMT', '');
+  return deslocamento === '' ? '+00:00' : deslocamento;
+}
+
+export function isDataExistente(dataIso: string): boolean {
+  const data = new Date(`${dataIso}T00:00:00Z`);
+  return !Number.isNaN(data.getTime()) && data.toISOString().slice(0, 10) === dataIso;
+}
+
+export function getHorarioLocal(instante: Date): string {
+  return formatoHorario.format(instante);
+}
+
 export function getDataLocal(instante: Date): string {
   return formatoData.format(instante);
 }
 
-function addDias(dataIso: string, dias: number): string {
+export function addDias(dataIso: string, dias: number): string {
   const data = new Date(`${dataIso}T00:00:00Z`);
   data.setUTCDate(data.getUTCDate() + dias);
   return data.toISOString().slice(0, 10);
