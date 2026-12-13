@@ -1,3 +1,4 @@
+import type { FacilitatorClient } from '@x402/core/server';
 import { Hono } from 'hono';
 import type { Config } from './config.js';
 import { respondErro } from './erro.js';
@@ -7,12 +8,14 @@ import { getAgenda, validateAgenda } from './rotas/agenda.js';
 import { getBilheteria, validateBilheteria } from './rotas/bilheteria.js';
 import { getCatalogo } from './rotas/catalogo.js';
 import { getMobilidade, validateMobilidade } from './rotas/mobilidade.js';
+import { buildPagamento } from './x402.js';
 import type { EscreverLog } from './log.js';
 
 export interface Dependencias {
   config: Config;
   escreverLog?: EscreverLog;
   agora?: () => Date;
+  facilitador: FacilitatorClient;
 }
 
 export function createApp(dependencias: Dependencias): Hono {
@@ -26,9 +29,11 @@ export function createApp(dependencias: Dependencias): Hono {
   const agora = dependencias.agora ?? (() => new Date());
 
   app.get('/catalogo', getCatalogo(agora));
-  app.get(OFERTAS.agenda.rota, validateAgenda(agora), getAgenda());
-  app.get(OFERTAS.bilheteria.rota, validateBilheteria(), getBilheteria(agora));
-  app.get(OFERTAS.mobilidade.rota, validateMobilidade(), getMobilidade(agora));
+  const pagamento = buildPagamento(dependencias.config, dependencias.facilitador, escreverLog);
+
+  app.get(OFERTAS.agenda.rota, validateAgenda(agora), pagamento, getAgenda());
+  app.get(OFERTAS.bilheteria.rota, validateBilheteria(), pagamento, getBilheteria(agora));
+  app.get(OFERTAS.mobilidade.rota, validateMobilidade(), pagamento, getMobilidade(agora));
 
   app.notFound((c) => respondErro(c, 404, 'rota_inexistente', 'Rota não encontrada.'));
   app.onError((erro, c) => {

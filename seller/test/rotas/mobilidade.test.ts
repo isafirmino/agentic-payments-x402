@@ -1,18 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.js';
+import { buildApp, requestPago } from '../apoio.js';
 import type { Mobilidade } from '../../src/rotas/mobilidade.js';
-
-const config = {
-  payTo: '0x1111111111111111111111111111111111111111' as const,
-  facilitatorUrl: 'https://x402.org/facilitator',
-  porta: 3000,
-};
 
 const agora = new Date('2026-12-12T15:00:00Z');
 
 async function getMobilidade(query: string) {
-  const app = createApp({ config, escreverLog: () => undefined, agora: () => agora });
-  const resposta = await app.request(`/mobilidade/tempo-de-trajeto?${query}`);
+  const { app } = buildApp(agora);
+  const resposta = await requestPago(app, `/mobilidade/tempo-de-trajeto?${query}`);
   return { resposta, corpo: await resposta.json() };
 }
 

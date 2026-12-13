@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
+import { createFacilitadorFalso } from './apoio.js';
 
 const config = {
   payTo: '0x1111111111111111111111111111111111111111' as const,
@@ -9,7 +10,11 @@ const config = {
 
 function buildApp() {
   const linhas: string[] = [];
-  const app = createApp({ config, escreverLog: (linha) => linhas.push(linha) });
+  const app = createApp({
+    config,
+    facilitador: createFacilitadorFalso(),
+    escreverLog: (linha) => linhas.push(linha),
+  });
   return { app, linhas };
 }
 
@@ -55,7 +60,7 @@ describe('app', () => {
   });
 
   it('usa console.log quando nenhum escritor de log é informado', async () => {
-    const app = createApp({ config });
+    const app = createApp({ config, facilitador: createFacilitadorFalso() });
     const resposta = await app.request('/saude');
     expect(resposta.status).toBe(200);
   });
