@@ -32,3 +32,5 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0005](0005-servir-o-seller-com-hono-em-lambda.md) | Servir o seller com Hono em Lambda | aceita |
 | [0006](0006-fixar-dados-do-seller-em-grade-semanal.md) | Fixar os dados do seller em grade semanal relativa a hoje | aceita |
 | [0007](0007-receber-em-carteira-do-seller-fora-do-kms.md) | Receber numa carteira do seller fora do KMS | aceita |
+| [0008](0008-custodiar-a-chave-do-buyer-no-kms.md) | Custodiar a chave do buyer no KMS com assinatura só pela role de pagamento | aceita |
+| [0009](0009-usar-us-east-1-na-conta-do-desafio-1.md) | Usar a região us-east-1 na mesma conta do Desafio 1 | aceita |
