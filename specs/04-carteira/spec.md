@@ -65,6 +65,8 @@ Um cliente simples, rodando localmente com a role de pagamento, faz a primeira c
   - o `payTo` não for o `SELLER_PAY_TO`;
   - o valor passar de 30000 unidades.
   Rede, ativo e valor máximo são constantes do `buyer`, e o `payTo` vem de configuração. Na Unidade 5, essa validação ganha teto e reserva.
+- **Prazo da autorização (decidido na #28):** o buyer só aceita `maxTimeoutSeconds` de 1 a 300 s, o mesmo valor que o seller anuncia explicitamente, e o signer recusa autorização com `validBefore` além de agora + 300 s + 60 s de folga de relógio. Um teste de consistência compara os dois lados. Motivo: o prazo é o tempo em que uma assinatura ainda pode ser liquidada; sem teto, um seller adulterado poderia pedir uma autorização válida por meses. Na Unidade 5 ele também limita quanto tempo uma reserva com resultado desconhecido fica presa antes de poder ser liberada.
+- **Segunda barreira no signer (#28):** além do gancho, o signer confere os dados tipados (EIP-3009, domínio do USDC, origem na carteira, destino no `payTo`, valor e prazo) e assina o hash de uma autorização que ele mesmo monta, nunca o objeto recebido. Mensagens de recusa são fixas e não repetem texto do seller.
 - **Primeira compra:** um script local:
   1. assume a role de pagamento via STS;
   2. paga `GET /agenda/cotacoes` no seller local, que aponta para o facilitador público;
