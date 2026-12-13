@@ -15,7 +15,7 @@ Um cliente simples, rodando localmente com a role de pagamento, faz a primeira c
 ## Histórias
 
 1. Como buyer, eu quero assinar pagamentos com uma chave que nunca sai do KMS, para que nenhum vazamento de arquivo, log ou prompt exponha a carteira.
-2. Como operadora, eu quero que só a role de pagamento possa assinar com a chave, mesmo que alguém tenha permissão ampla de KMS na conta, para que ninguém mais movimente a carteira.
+2. Como operadora, eu quero que só a role de pagamento possa assinar com a chave, mesmo que alguém receba `kms:Sign` por IAM, e que qualquer mudança nas políticas fique registrada, para que ninguém mais movimente a carteira sem deixar rastro.
 3. Como operadora, eu quero saber o endereço da carteira a partir da chave pública, para abastecê-la no faucet sem nunca ver a chave privada.
 4. Como buyer, eu quero recusar uma oferta com rede, ativo ou destinatário diferentes do esperado, antes de chegar ao KMS, para não pagar a quem não devo.
 5. Como buyer, eu quero recusar uma oferta com valor acima do maior preço do catálogo, antes de chegar ao KMS, para que um seller adulterado não drene a carteira.
@@ -48,10 +48,10 @@ Um cliente simples, rodando localmente com a role de pagamento, faz a primeira c
   - a conta (root) só administra a chave (descrever, habilitar, desabilitar, tags, agendar e cancelar exclusão) e lê a chave pública;
   - a role de pagamento recebe `kms:Sign` e `kms:GetPublicKey`;
   - um `Deny` de `kms:Sign` vale para todo principal cujo ARN não seja o da role.
-  O `Deny` garante o critério mesmo que alguém receba `kms:*` por IAM.
+  O `Deny` garante o critério mesmo que alguém receba `kms:Sign` ou `kms:*` por IAM. Quem administra a conta ainda pode reescrever a key policy ou a trust policy antes de assinar; isso fica no CloudTrail (`PutKeyPolicy`, `UpdateAssumeRolePolicy`), e a auditoria consulta esses eventos.
 - **Ciclo de vida:** a chave é retida num `cdk destroy`, com janela de exclusão de 7 dias. A exclusão é um passo manual no README, junto com o CDKToolkit. Custo de cerca de US$ 1 por mês, citado na viabilidade econômica.
 - **Role de pagamento** (`AgenticPayments-Pagamento`):
-  - nesta unidade, confia só no principal SSO da usuária, recebido por contexto do CDK; sem o contexto, não confia em nenhum humano;
+  - nesta unidade, confia só na role do conjunto de permissões SSO da usuária, recebida por contexto do CDK (com `*` só no lugar do sufixo); sem o contexto, não confia em nenhum humano;
   - a sessão dura no máximo 1 hora;
   - quando o buyer virar Lambda, um ADR novo troca a confiança humana pela do serviço.
 - **Pacote `buyer/`** (TypeScript, [ADR 0003](../../docs/adr/0003-usar-typescript-e-python-por-pacote.md)): esqueleto no padrão do `seller`, com signer KMS, derivação do endereço e o script da primeira compra. As dependências do x402 ficam na mesma versão do seller (2.33), por causa do `min-release-age=7`.

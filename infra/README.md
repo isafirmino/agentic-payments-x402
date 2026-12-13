@@ -1,6 +1,6 @@
 # infra
 
-Infraestrutura em AWS CDK (TypeScript) com cdk-nag (`AwsSolutionsChecks`) registrado como plugin de validação: achado sem justificativa quebra o `cdk synth`. Deploy só manual, pelo terminal ([ADR 0004](../docs/adr/0004-exigir-checks-sem-aprovacao-obrigatoria.md)).
+Infraestrutura em AWS CDK (TypeScript) com cdk-nag (`AwsSolutionsChecks`) registrado como plugin de validação: achado sem justificativa quebra o `cdk synth`. Deploy só manual, pelo terminal ([ADR 0004](../docs/adr/0004-exigir-checks-sem-aprovacao-obrigatoria.md)), na região `us-east-1` da conta do Desafio 1 ([ADR 0009](../docs/adr/0009-usar-us-east-1-na-conta-do-desafio-1.md)).
 
 | Comando         | O que faz                                                           |
 | --------------- | ------------------------------------------------------------------- |
@@ -8,4 +8,75 @@ Infraestrutura em AWS CDK (TypeScript) com cdk-nag (`AwsSolutionsChecks`) regist
 | `npm run check` | Formatação, lint, tipos, testes com cobertura mínima de 80% e synth |
 | `npm run synth` | Gera o CloudFormation em `cdk.out/`                                 |
 
-A stack `AgenticPayments` ainda está vazia; os recursos chegam nas unidades seguintes.
+## O que a stack cria
+
+Stack `AgenticPayments`, com a tag `projeto=agentic-payments-x402` em todos os recursos.
+
+**Carteira do buyer** ([ADR 0008](../docs/adr/0008-custodiar-a-chave-do-buyer-no-kms.md)):
+
+- **Chave KMS** `ECC_SECG_P256K1` de assinatura, alias `alias/agentic-payments-buyer`. A chave privada nunca sai do KMS. A chave fica retida num `cdk destroy` e, quando a exclusão é agendada, há 7 dias para cancelar. Custa cerca de US$ 1 por mês enquanto existir.
+- **Key policy:**
+  - a conta só administra a chave e lê a chave pública;
+  - `kms:Sign` é permitido só à role `AgenticPayments-Pagamento`;
+  - um `Deny` explícito bloqueia `kms:Sign` para qualquer outro principal, mesmo que ele tenha `kms:Sign` ou `kms:*` por IAM.
+
+  Limite: quem administra a conta consegue reescrever a key policy (`kms:PutKeyPolicy`) ou a trust policy da role (`iam:UpdateAssumeRolePolicy`) e só então assinar. A conta precisa manter `kms:PutKeyPolicy`, senão a chave fica sem administração possível. Essas mudanças aparecem no CloudTrail como `PutKeyPolicy` e `UpdateAssumeRolePolicy`.
+
+- **Role `AgenticPayments-Pagamento`:**
+  - sessão de até 1 hora e nenhuma permissão própria além da key policy;
+  - confia só na role do login SSO informada em `-c pagadorLocal=<ARN>`. Todas as pessoas com o mesmo conjunto de permissões nessa conta usam essa role; na conta do desafio, é só a usuária;
+  - sem esse contexto, a trust policy só tem um `Deny`, e ninguém consegue assumir a role.
+
+## Deploy manual
+
+Os comandos abaixo são executados por uma pessoa, no terminal, dentro de `infra/`. O CI nunca os executa. Os valores entre `<>` são da sua conta e **não vão para o Git**.
+
+1. **Entrar com o SSO.** Abre o navegador e cria credenciais temporárias:
+
+   ```sh
+   aws sso login --profile <seu-perfil>
+   export AWS_PROFILE=<seu-perfil>
+   ```
+
+2. **Descobrir o nome da role do seu login.** Só leitura. A saída tem a forma `arn:aws:sts::<conta>:assumed-role/AWSReservedSSO_<permissão>_<sufixo>/<você>`; o nome da role é a parte `AWSReservedSSO_...`:
+
+   ```sh
+   aws sts get-caller-identity --query Arn --output text
+   ```
+
+3. **Obter o ARN completo dessa role.** Só leitura. Inclui o caminho `aws-reserved/sso.amazonaws.com/`, que a saída anterior não mostra:
+
+   ```sh
+   aws iam list-roles --path-prefix /aws-reserved/sso.amazonaws.com/ \
+     --query "Roles[?RoleName=='<nome-da-role>'].Arn" --output text
+   ```
+
+   Se as atribuições do SSO forem recriadas, o sufixo muda. Para não depender dele, troque só o sufixo final por `*`, mantendo o nome completo da permissão: `AWSReservedSSO_<permissão>_*` (por exemplo, `AWSReservedSSO_AdministratorAccess_*`), como recomenda a documentação do IAM Identity Center. Curinga em outra parte do nome é recusado.
+
+4. **Conferir o que muda.** Só leitura. Mostra os recursos e as permissões de IAM que serão criados:
+
+   ```sh
+   npx cdk diff -c pagadorLocal=<ARN-da-role>
+   ```
+
+5. **Implantar.** Cria a chave, que começa a ser cobrada, e a role. O CDK pede confirmação das mudanças de IAM:
+
+   ```sh
+   npx cdk deploy -c pagadorLocal=<ARN-da-role>
+   ```
+
+   As saídas `ChaveId` e `RolePagamentoArn` são usadas pelo buyer. Guarde-as fora do Git.
+
+Implantar sem `-c pagadorLocal` não deixa ninguém assumir a role: a trust policy passa a ter só um `Deny`. Para voltar a comprar, implante de novo com o contexto.
+
+## Limpeza no fim do desafio
+
+`npx cdk destroy` remove a role, mas **mantém a chave**, para não trancar por engano o USDC da carteira. Para parar a cobrança, transfira antes o saldo que quiser manter e agende a exclusão da chave. Há 7 dias para cancelar:
+
+```sh
+aws kms schedule-key-deletion --key-id <ChaveId> --pending-window-in-days 7
+```
+
+O alias `alias/agentic-payments-buyer` é apagado no `cdk destroy`. Um deploy novo cria outra chave, com outro endereço, e o alias passa a apontar para ela. Por isso, guarde o `ChaveId`: depois de um destroy, a carteira antiga só é encontrada por ele.
+
+A stack `CDKToolkit` do bootstrap também fica fora do `cdk destroy`.
