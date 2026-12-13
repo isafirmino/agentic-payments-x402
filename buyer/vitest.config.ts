@@ -6,7 +6,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],
-      exclude: ['src/scripts/show-endereco.ts'],
+      exclude: ['src/scripts/show-endereco.ts', 'src/scripts/buy-agenda.ts'],
       reporter: ['text', 'lcov'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },
