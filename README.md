@@ -18,10 +18,25 @@ _A preencher na Unidade 9 ([#56](https://github.com/isafirmino/agentic-payments-
 
 ## 2. Ambiente e AWS
 
-_A preencher nas Unidades 2 e 9 ([#8](https://github.com/isafirmino/agentic-payments-x402/issues/8), [#56](https://github.com/isafirmino/agentic-payments-x402/issues/56))._
+### Pipeline de qualidade
 
-- Configuração e testes a partir de um clone limpo
-- PR com o workflow de qualidade
+Todo PR para a `main` passa pelos portões descritos em [`docs/pipeline.md`](docs/pipeline.md): formatação, lint, tipos, testes com cobertura ≥ 80%, `cdk synth` com cdk-nag, Semgrep, gitleaks, zizmor, revisão de dependências e título em Conventional Commits. O ruleset da `main` só aceita merge por PR com esses checks verdes. O CI nunca faz deploy.
+
+PR com o workflow de qualidade verde: [#85](https://github.com/isafirmino/agentic-payments-x402/pull/85). Primeiro PR sob o ruleset: [#94](https://github.com/isafirmino/agentic-payments-x402/pull/94).
+
+### A partir de um clone limpo
+
+```bash
+git clone https://github.com/isafirmino/agentic-payments-x402.git
+cd agentic-payments-x402/infra
+npm ci
+npm run check
+```
+
+Requisitos: Node 24 (`.nvmrc`). Opcional: `uvx pre-commit install --install-hooks` na raiz para rodar as verificações antes de cada commit.
+
+_Ainda a preencher na Unidade 9 ([#56](https://github.com/isafirmino/agentic-payments-x402/issues/56)):_
+
 - Passos do deploy manual
 - Como usar a aplicação com os serviços locais desligados
 - Remoção dos recursos

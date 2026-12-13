@@ -40,7 +40,7 @@ Não pule direto para o código numa unidade nova. Correções pontuais de uma l
 1. **`grilling`** no início da unidade: entrevista em rodadas até não sobrar decisão assumida em silêncio.
 2. **`to-spec`** em seguida: `specs/<NN>-<slug>/spec.md` e `plan.md`; as tasks ficam nas sub-issues.
 3. **Implementação** task por task, na branch `<tipo>/<numero-da-issue>-<descricao-curta>`, sempre com o ciclo: plano → aprovação humana → implementação → testes.
-4. **`pr-review`** antes de abrir o PR: convenções, correção e segurança, fidelidade à spec.
+4. **`pr-review`** antes de abrir o PR: convenções, arquitetura (agente `revisor-arquitetura`), correção e segurança (agente `revisor-codigo`) e fidelidade à spec.
 5. **PR** para a `main` com o `.github/pull_request_template.md` e `Closes #N`.
 
 Detalhes em `docs/metodo.md`.

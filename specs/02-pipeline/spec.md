@@ -25,21 +25,21 @@ Todo PR passa pelos mesmos portões automáticos do workshop ("a pipeline é a a
 
 ## Critérios de aceite
 
-- [ ] pre-commit com: espaços e fim de arquivo, YAML e JSON válidos, conflitos de merge, arquivos grandes, chave privada, gitleaks, Conventional Commits, zizmor e as verificações locais de cada pacote existente.
-- [ ] Workflow `pr` com os jobs `quality`, `infra`, `semgrep`, `secrets`, `workflows` e `dependency-review`.
-- [ ] `quality` roda formatação, lint, tipos e testes com cobertura mínima de 80% para cada pacote: Vitest nos pacotes TypeScript, pytest no pacote Python.
-- [ ] `infra` roda `cdk synth` com cdk-nag `AwsSolutionsChecks`; achado não reconhecido reprova.
-- [ ] Semgrep com `p/default` e regras próprias para IAM no CDK, chave privada no código e log de dados de assinatura; severidade `ERROR` bloqueia.
-- [ ] gitleaks no histórico do PR.
-- [ ] zizmor nos workflows; actions fixadas por SHA e `permissions` mínimas em todo workflow.
-- [ ] `dependency-review` bloqueia dependência nova com vulnerabilidade `high` ou acima.
-- [ ] Workflow `pr-hygiene`: título em Conventional Commits (bloqueia) e rótulo de tamanho (só aviso).
-- [ ] CodeQL (`javascript-typescript`, `python`, `actions`) em todo PR e semanalmente, sem bloquear o merge.
-- [ ] Dependabot para npm, pip e GitHub Actions, com agrupamento e cooldown.
-- [ ] Ruleset da `main` aplicado: merge só por PR, só squash, histórico linear, sem apagar nem reescrever, checks obrigatórios; sem aprovação obrigatória (ADR 0004).
-- [ ] Secret scanning, push protection e alertas e atualizações de segurança do Dependabot ligados.
-- [ ] Nenhum workflow faz deploy.
-- [ ] Um PR com todos os checks verdes registrado no README.
+- [x] pre-commit com: espaços e fim de arquivo, YAML e JSON válidos, conflitos de merge, arquivos grandes, chave privada, gitleaks, Conventional Commits, zizmor e as verificações locais de cada pacote existente.
+- [x] Workflow `pr` com os jobs `quality`, `infra`, `semgrep`, `secrets`, `workflows` e `dependency-review`.
+- [ ] `quality` roda formatação, lint, tipos e testes com cobertura mínima de 80% para cada pacote: Vitest nos pacotes TypeScript, pytest no pacote Python. _Pendente: pytest entra com o pacote `agent/` (Unidade 6, #38)._
+- [x] `infra` roda `cdk synth` com cdk-nag `AwsSolutionsChecks`; achado não reconhecido reprova.
+- [x] Semgrep com `p/default` e regras próprias para IAM no CDK, chave privada no código e log de dados de assinatura; severidade `ERROR` bloqueia.
+- [x] gitleaks no histórico do PR.
+- [x] zizmor nos workflows; actions fixadas por SHA e `permissions` mínimas em todo workflow.
+- [x] `dependency-review` bloqueia dependência nova com vulnerabilidade `high` ou acima.
+- [x] Workflow `pr-hygiene`: título em Conventional Commits (bloqueia) e rótulo de tamanho (só aviso).
+- [ ] CodeQL (`javascript-typescript`, `python`, `actions`) em todo PR e semanalmente, sem bloquear o merge. _Pendente: `python` entra com o pacote `agent/` (Unidade 6, #38)._
+- [ ] Dependabot para npm, pip e GitHub Actions, com agrupamento e cooldown. _Pendente: pip entra com o pacote `agent/` (Unidade 6, #38)._
+- [x] Ruleset da `main` aplicado: merge só por PR, só squash, histórico linear, sem apagar nem reescrever, checks obrigatórios; sem aprovação obrigatória (ADR 0004).
+- [x] Secret scanning, push protection e alertas e atualizações de segurança do Dependabot ligados.
+- [x] Nenhum workflow faz deploy.
+- [x] Um PR com todos os checks verdes registrado no README.
 
 ## Decisões de implementação
 
