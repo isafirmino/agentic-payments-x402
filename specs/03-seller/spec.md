@@ -39,7 +39,7 @@ Cada rota paga responde `402` com a oferta x402 v2 na Base Sepolia e entrega o d
 - [ ] Depois de pagamento verificado e liquidado, a rota entrega o dado e o `PAYMENT-RESPONSE`.
 - [ ] Pedido inválido recebe `400` ou `404` com código de erro estável, sem `402` e sem cobrança.
 - [ ] Falha da rota depois da verificação não liquida o pagamento.
-- [ ] `GET /catalogo` responde sem pagamento, com preço, atualização, cobertura, parâmetros, rede e ativo de cada oferta e a lista de lugares.
+- [ ] `GET /catalogo` responde sem pagamento, com preço, atualização, cobertura, parâmetros (JSON Schema), rede e ativo de cada oferta e a lista de lugares.
 - [ ] `GET /saude` responde sem pagamento.
 - [ ] Dados fictícios de Florianópolis: 8 atrações em 5 tipos, 3 pontos de partida, sessões lotadas ou com poucas vagas, pares distantes, um tipo não coberto e o caso do enunciado (barco com vagas para 4 às 14h30 e às 16h; 45 minutos a partir do museu fora do pico).
 - [ ] Preços de atrações em centavos de real; a bilheteria mostra o preço final (base + taxa de serviço + ajuste da sessão) e a agenda, o preço base.
@@ -57,7 +57,7 @@ Cada rota paga responde `402` com a oferta x402 v2 na Base Sepolia e entrega o d
 - **Bilheteria:** sempre hoje. Recebe `atracao` ou `tipo` (um dos dois) e `pessoas` opcional; com `pessoas`, só vêm as sessões com vagas suficientes. Devolve preço final e vagas. Não filtra pelo relógio: o horário relevante é o informado pelo viajante.
 - **Mobilidade:** recebe `origem`, `destino` (identificadores de lugar: atração ou ponto de partida), `saida` (`HH:MM`) e `meio` opcional (`carro`, `onibus`, `a-pe`; sem ele, todos). Duração vem de uma tabela por par e meio, com acréscimo de 50% para saída entre 17h e 19h.
 - **Preço final:** preço base + taxa de serviço de 10% + ajuste fixo por sessão (por exemplo, pôr do sol), arredondado em centavos inteiros.
-- **Catálogo:** para cada oferta, rota, preço em USDC, descrição, atualização ("diária, às 6h" ou "tempo real"), cobertura (tipos, período de datas), parâmetros, rede e ativo; além da lista de lugares (id, nome, tipo). É a fonte que o agente usa para saber o que comprar.
+- **Catálogo:** para cada oferta, rota, preço em USDC, descrição, atualização ("diária, às 6h" ou "tempo real"), cobertura (tipos, período de datas), parâmetros, rede e ativo; além da lista de lugares (id, nome, tipo). É a fonte que o agente usa para saber o que comprar. Os parâmetros são publicados como JSON Schema (draft 2020-12) gerado do mesmo schema zod que valida o pedido, com as regras de "um ou outro" em `oneOf`; o mesmo schema alimenta a extensão de descoberta do `402`.
 - **Ordem do pipeline da requisição:** validação dos parâmetros → middleware x402 → rota. O middleware só liquida quando a rota responde com status < 400 e cancela a liquidação se ela falhar (confirmado no código do `@x402/hono` 2.34).
 - **x402:** `ExactEvmScheme` registrado para `eip155:84532`; preço em dólar (`$0.01`) que o SDK converte para USDC de 6 casas; facilitador `https://x402.org/facilitator` por padrão, configurável por `FACILITATOR_URL`.
 - **Carteira de recebimento** ([ADR 0007](../../docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)): o seller só conhece o endereço (`SELLER_PAY_TO`); a chave é criada e guardada pela usuária, fora do projeto, e é separada da carteira do buyer.

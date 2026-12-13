@@ -65,7 +65,7 @@ describe('GET /catalogo', () => {
         endereco: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
         casasDecimais: 6,
       });
-      expect(oferta.parametros.length).toBeGreaterThan(0);
+      expect(oferta.parametros.type).toBe('object');
     }
   });
 
@@ -113,12 +113,24 @@ describe('GET /catalogo', () => {
     expect(getOferta(catalogo, 'mobilidade').cobertura.tipos).toContain('ponto-de-partida');
   });
 
-  it('marca os parâmetros obrigatórios da mobilidade', async () => {
+  it('publica os parâmetros como JSON Schema gerado do mesmo schema da validação', async () => {
     const { catalogo } = await getCatalogo(sabadoAsMeioDia);
-    const obrigatorios = getOferta(catalogo, 'mobilidade')
-      .parametros.filter((parametro) => parametro.obrigatorio)
-      .map((parametro) => parametro.nome);
-    expect(obrigatorios).toEqual(['origem', 'destino', 'saida']);
+    const mobilidade = getOferta(catalogo, 'mobilidade').parametros;
+    expect(mobilidade).toMatchObject({
+      type: 'object',
+      required: ['origem', 'destino', 'saida'],
+      additionalProperties: false,
+    });
+    expect(Object.keys(mobilidade.properties ?? {})).toEqual([
+      'origem',
+      'destino',
+      'saida',
+      'meio',
+    ]);
+    const agenda = getOferta(catalogo, 'agenda').parametros;
+    expect(Object.keys(agenda.properties ?? {})).toEqual(['data', 'de', 'ate', 'tipo']);
+    expect(agenda.oneOf).toHaveLength(2);
+    expect(getOferta(catalogo, 'bilheteria').parametros.oneOf).toHaveLength(2);
   });
 
   it('lista os lugares só com id, nome e tipo', async () => {

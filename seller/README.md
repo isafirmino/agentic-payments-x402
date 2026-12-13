@@ -28,7 +28,7 @@ O mesmo app roda na Lambda pelo handler exportado em `src/lambda.ts`.
 
 ## Catálogo
 
-`GET /catalogo` é gratuito e é por onde o agente descobre o que pode comprar. Para cada oferta, devolve rota, preço em USDC (texto e unidades inteiras de 6 casas), descrição, atualização, cobertura (tipos e período de datas), parâmetros, rede e ativo. Também devolve a lista de lugares (`id`, `nome`, `tipo`) que servem de parâmetro nas rotas pagas.
+`GET /catalogo` é gratuito e é por onde o agente descobre o que pode comprar. Para cada oferta, devolve rota, preço em USDC (texto e unidades inteiras de 6 casas), descrição, atualização, cobertura (tipos e período de datas), parâmetros (JSON Schema), rede e ativo. Também devolve a lista de lugares (`id`, `nome`, `tipo`) que servem de parâmetro nas rotas pagas.
 
 | Oferta     | Rota                           | Preço     | Atualização   | Datas                   |
 | ---------- | ------------------------------ | --------- | ------------- | ----------------------- |
@@ -37,6 +37,33 @@ O mesmo app roda na Lambda pelo handler exportado em `src/lambda.ts`.
 | Mobilidade | `/mobilidade/tempo-de-trajeto` | 0,02 USDC | tempo real    | sem data                |
 
 Preços, rede (`eip155:84532`) e ativo (USDC na Base Sepolia) ficam em `src/ofertas.ts`, a mesma constante que o middleware x402 vai ler, para que o catálogo e o `402` nunca divirjam.
+
+Os parâmetros de cada oferta são publicados como JSON Schema gerado do mesmo schema zod que valida o pedido (`src/parametros.ts`), incluindo as regras de "um ou outro" em `oneOf`. Assim o catálogo nunca anuncia um parâmetro que a rota recusa.
+
+## Agenda
+
+`GET /agenda/cotacoes` devolve, para cada data pedida, as atrações com sessões naquele dia, o preço base por pessoa em centavos e os horários. Não traz vagas nem o ajuste da sessão: isso é da bilheteria.
+
+| Parâmetro    | Regra                                                                          |
+| ------------ | ------------------------------------------------------------------------------ |
+| `data`       | Um dia `AAAA-MM-DD` dentro da cobertura. Use `data` ou o intervalo `de`/`ate`. |
+| `de` e `ate` | Intervalo dentro da cobertura (hoje até 13 dias depois), com `de` ≤ `ate`.     |
+| `tipo`       | Opcional: `barco`, `museu`, `trilha`, `city-tour` ou `oficina-gastronomica`.   |
+
+A resposta traz `fonte: "agenda"`, `simulado: true`, `atualizadoEm` (6h do dia, ou do dia anterior antes das 6h), `fuso` e `moeda`. Pedido inválido é recusado antes de qualquer cobrança. Parâmetro repetido (`?data=a&data=b`) é recusado, para nunca cobrar por uma resposta que ignorou parte do pedido:
+
+| Status | Código                   | Quando                                                                                        |
+| ------ | ------------------------ | --------------------------------------------------------------------------------------------- |
+| 404    | `tipo_nao_coberto`       | `tipo=mergulho`; tem precedência sobre os demais erros de parâmetro                           |
+| 400    | `parametros_invalidos`   | Falta `data` ou `de`/`ate`, formato errado, data que não existe, parâmetro a mais ou repetido |
+| 400    | `intervalo_invalido`     | `de` depois de `ate`                                                                          |
+| 400    | `data_fora_da_cobertura` | Data antes de hoje ou depois de 13 dias                                                       |
+
+```bash
+curl 'localhost:3000/agenda/cotacoes?data=2026-12-12&tipo=barco'
+```
+
+Por enquanto a rota responde sem pagamento; a proteção x402 entra na #21.
 
 ## Dados simulados
 
