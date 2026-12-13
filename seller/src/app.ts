@@ -6,6 +6,7 @@ import { OFERTAS } from './ofertas.js';
 import { getAgenda, validateAgenda } from './rotas/agenda.js';
 import { getBilheteria, validateBilheteria } from './rotas/bilheteria.js';
 import { getCatalogo } from './rotas/catalogo.js';
+import { getMobilidade, validateMobilidade } from './rotas/mobilidade.js';
 import type { EscreverLog } from './log.js';
 
 export interface Dependencias {
@@ -27,6 +28,7 @@ export function createApp(dependencias: Dependencias): Hono {
   app.get('/catalogo', getCatalogo(agora));
   app.get(OFERTAS.agenda.rota, validateAgenda(agora), getAgenda());
   app.get(OFERTAS.bilheteria.rota, validateBilheteria(), getBilheteria(agora));
+  app.get(OFERTAS.mobilidade.rota, validateMobilidade(), getMobilidade(agora));
 
   app.notFound((c) => respondErro(c, 404, 'rota_inexistente', 'Rota não encontrada.'));
   app.onError((erro, c) => {

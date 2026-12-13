@@ -55,7 +55,8 @@ export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
     metodo: 'GET',
     rota: '/mobilidade/tempo-de-trajeto',
     precoUnidades: 20_000,
-    descricao: 'Tempo de deslocamento entre dois lugares, por horário de saída e meio.',
+    descricao:
+      'Tempo de deslocamento e hora de chegada entre dois lugares, por horário de saída e meio. Saída das 17h às 19h é pico: carro e ônibus levam 50% a mais; a pé não muda.',
     atualizacao: 'tempo real',
     periodo: 'sem-data',
     tipos: [...TIPOS_DE_ATRACAO, 'ponto-de-partida'],

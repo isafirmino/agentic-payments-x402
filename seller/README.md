@@ -81,6 +81,24 @@ Erros, além dos da agenda (`parametros_invalidos` e `tipo_nao_coberto`, com a m
 curl 'localhost:3000/bilheteria/cotacoes?tipo=barco&pessoas=4'
 ```
 
+## Mobilidade
+
+`GET /mobilidade/tempo-de-trajeto` devolve o tempo de deslocamento entre dois lugares (atração ou ponto de partida), saindo num horário, e a hora de chegada de cada meio, para o agente saber se dá tempo de pegar uma sessão.
+
+| Parâmetro            | Regra                                                                    |
+| -------------------- | ------------------------------------------------------------------------ |
+| `origem` e `destino` | Ids de lugares diferentes (ver `lugares` no catálogo)                    |
+| `saida`              | Horário `HH:MM`, no fuso `America/Sao_Paulo`                             |
+| `meio`               | Opcional: `carro`, `onibus` ou `a-pe`. Sem ele, vêm todos os disponíveis |
+
+A duração vem da tabela de trajetos abaixo. Saída entre 17h e 19h (19h exclusive) é **pico**: carro e ônibus levam 50% a mais, arredondado ao minuto (meio minuto para cima). A pé não tem acréscimo, porque o trânsito não muda a caminhada. A pé só existe na mesma zona. Cada trajeto traz `duracaoMinutos`, `chegada` (`HH:MM`) e `chegadaNoDiaSeguinte`.
+
+Erros, além de `parametros_invalidos` (que inclui origem igual ao destino): `404 lugar_inexistente` para `origem` ou `destino` desconhecidos, e `404 meio_indisponivel` quando o meio pedido não serve para o par (a pé entre zonas diferentes), para nunca cobrar por uma resposta vazia.
+
+```bash
+curl 'localhost:3000/mobilidade/tempo-de-trajeto?origem=museu-historico&destino=barco-baia&saida=14:00'
+```
+
 Por enquanto as rotas respondem sem pagamento; a proteção x402 entra na #21.
 
 ## Dados simulados

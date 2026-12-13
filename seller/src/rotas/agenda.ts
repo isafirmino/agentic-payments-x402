@@ -11,7 +11,8 @@ import { getPrecoBaseCentavos, listSessoesDoDia } from '../dados/grade.js';
 import { ATRACOES } from '../dados/lugares.js';
 import type { TipoAtracao } from '../dados/tipos.js';
 import { respondErro } from '../erro.js';
-import { esquemaAgenda, formatIssues, isTipoNaoCoberto, readQuery } from '../parametros.js';
+import { esquemaAgenda } from '../parametros.js';
+import { parseQuery } from '../validacao.js';
 
 const HORARIO_DE_ATUALIZACAO = '06:00';
 
@@ -48,19 +49,11 @@ export interface Agenda {
 
 export function validateAgenda(agora: () => Date): MiddlewareHandler<AmbienteAgenda> {
   return async (c, next) => {
-    const leitura = readQuery(c.req.queries());
-    if (!leitura.ok) {
-      return respondErro(c, 400, 'parametros_invalidos', leitura.mensagem);
+    const resultado = parseQuery(c, esquemaAgenda, { checarTipoNaoCoberto: true });
+    if (!resultado.ok) {
+      return resultado.resposta;
     }
-    const { query } = leitura;
-    if (isTipoNaoCoberto(query.tipo)) {
-      return respondErro(c, 404, 'tipo_nao_coberto', `O tipo ${query.tipo} não é coberto.`);
-    }
-    const resultado = esquemaAgenda.safeParse(query);
-    if (!resultado.success) {
-      return respondErro(c, 400, 'parametros_invalidos', formatIssues(resultado.error.issues));
-    }
-    const { data, de, ate, tipo } = resultado.data;
+    const { data, de, ate, tipo } = resultado.dados;
     const inicio = data ?? de ?? '';
     const fim = data ?? ate ?? '';
     if (inicio > fim) {
