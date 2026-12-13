@@ -155,3 +155,5 @@ Os critérios completos ficam em cada issue de unidade no [GitHub Project](https
 - [ADR 0002](adr/0002-medir-kpi-contra-duas-estrategias-fixas.md): estratégias de comparação do KPI ("só agenda" e "sempre tudo").
 - [ADR 0006](adr/0006-fixar-dados-do-seller-em-grade-semanal.md): dados do seller fixos no código, em grade semanal relativa a hoje.
 - [ADR 0007](adr/0007-receber-em-carteira-do-seller-fora-do-kms.md): carteira de recebimento do seller criada pela usuária, fora do KMS.
+- [ADR 0008](adr/0008-custodiar-a-chave-do-buyer-no-kms.md): chave do buyer no KMS, com `kms:Sign` só para a role de pagamento e `Deny` explícito para os demais.
+- [ADR 0009](adr/0009-usar-us-east-1-na-conta-do-desafio-1.md): região `us-east-1` na conta do Desafio 1.
