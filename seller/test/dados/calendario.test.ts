@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addDias,
+  isDataExistente,
   getDataLocal,
+  getDeslocamentoLocal,
+  getHorarioLocal,
   getDiaDaSemana,
   isFimDeSemana,
   listDatasCobertas,
@@ -26,5 +30,27 @@ describe('calendário', () => {
     expect(isFimDeSemana('2026-12-12')).toBe(true);
     expect(isFimDeSemana('2026-12-13')).toBe(true);
     expect(isFimDeSemana('2026-12-14')).toBe(false);
+  });
+
+  it('dá o horário local de Florianópolis em 24h', () => {
+    expect(getHorarioLocal(new Date('2026-12-12T03:00:00Z'))).toBe('00:00');
+    expect(getHorarioLocal(new Date('2026-12-12T17:05:00Z'))).toBe('14:05');
+  });
+
+  it('soma e subtrai dias atravessando mês e ano', () => {
+    expect(addDias('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDias('2026-03-01', -1)).toBe('2026-02-28');
+  });
+
+  it('dá o deslocamento de Florianópolis em relação a UTC', () => {
+    expect(getDeslocamentoLocal(new Date('2026-12-12T15:00:00Z'))).toBe('-03:00');
+    expect(getDeslocamentoLocal(new Date('2026-06-12T15:00:00Z'))).toBe('-03:00');
+  });
+
+  it('reconhece só datas que existem no calendário', () => {
+    expect(isDataExistente('2028-02-29')).toBe(true);
+    expect(isDataExistente('2026-02-29')).toBe(false);
+    expect(isDataExistente('2026-13-01')).toBe(false);
+    expect(isDataExistente('2026-04-31')).toBe(false);
   });
 });

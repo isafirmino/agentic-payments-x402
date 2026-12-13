@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import type { Config } from './config.js';
 import { respondErro } from './erro.js';
 import { logRequisicoes } from './log.js';
+import { OFERTAS } from './ofertas.js';
+import { getAgenda, validateAgenda } from './rotas/agenda.js';
 import { getCatalogo } from './rotas/catalogo.js';
 import type { EscreverLog } from './log.js';
 
@@ -19,7 +21,10 @@ export function createApp(dependencias: Dependencias): Hono {
   app.use(logRequisicoes(escreverLog));
 
   app.get('/saude', (c) => c.json({ status: 'ok' }));
-  app.get('/catalogo', getCatalogo(dependencias.agora ?? (() => new Date())));
+  const agora = dependencias.agora ?? (() => new Date());
+
+  app.get('/catalogo', getCatalogo(agora));
+  app.get(OFERTAS.agenda.rota, validateAgenda(agora), getAgenda());
 
   app.notFound((c) => respondErro(c, 404, 'rota_inexistente', 'Rota não encontrada.'));
   app.onError((erro, c) => {

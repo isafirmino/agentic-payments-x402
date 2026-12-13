@@ -1,5 +1,7 @@
-import { MEIOS, TIPOS_DE_ATRACAO } from './dados/tipos.js';
+import { TIPOS_DE_ATRACAO } from './dados/tipos.js';
 import type { TipoLugar } from './dados/tipos.js';
+import { esquemaAgenda, esquemaBilheteria, esquemaMobilidade } from './parametros.js';
+import type { Esquema } from './parametros.js';
 
 export const REDE = 'eip155:84532';
 
@@ -13,13 +15,6 @@ export type IdOferta = 'agenda' | 'bilheteria' | 'mobilidade';
 
 export type Periodo = 'cobertura' | 'hoje' | 'sem-data';
 
-export interface Parametro {
-  nome: string;
-  tipo: string;
-  obrigatorio: boolean;
-  descricao: string;
-}
-
 export interface Oferta {
   id: IdOferta;
   metodo: 'GET';
@@ -29,10 +24,8 @@ export interface Oferta {
   atualizacao: string;
   periodo: Periodo;
   tipos: readonly TipoLugar[];
-  parametros: readonly Parametro[];
+  parametros: Esquema;
 }
-
-const LISTA_DE_TIPOS = TIPOS_DE_ATRACAO.join(', ');
 
 export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
   agenda: {
@@ -44,32 +37,7 @@ export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
     atualizacao: 'diária, às 6h',
     periodo: 'cobertura',
     tipos: TIPOS_DE_ATRACAO,
-    parametros: [
-      {
-        nome: 'data',
-        tipo: 'data ISO (AAAA-MM-DD)',
-        obrigatorio: false,
-        descricao: 'Um dia da cobertura. Use data ou o intervalo de/ate.',
-      },
-      {
-        nome: 'de',
-        tipo: 'data ISO (AAAA-MM-DD)',
-        obrigatorio: false,
-        descricao: 'Início do intervalo, junto com ate; até 14 dias dentro da cobertura.',
-      },
-      {
-        nome: 'ate',
-        tipo: 'data ISO (AAAA-MM-DD)',
-        obrigatorio: false,
-        descricao: 'Fim do intervalo, junto com de.',
-      },
-      {
-        nome: 'tipo',
-        tipo: `um de: ${LISTA_DE_TIPOS}`,
-        obrigatorio: false,
-        descricao: 'Filtra as atrações por tipo.',
-      },
-    ],
+    parametros: esquemaAgenda,
   },
   bilheteria: {
     id: 'bilheteria',
@@ -80,26 +48,7 @@ export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
     atualizacao: 'tempo real',
     periodo: 'hoje',
     tipos: TIPOS_DE_ATRACAO,
-    parametros: [
-      {
-        nome: 'atracao',
-        tipo: 'id de uma atração (ver lugares)',
-        obrigatorio: false,
-        descricao: 'Uma atração. Informe atracao ou tipo, não os dois.',
-      },
-      {
-        nome: 'tipo',
-        tipo: `um de: ${LISTA_DE_TIPOS}`,
-        obrigatorio: false,
-        descricao: 'Todas as atrações do tipo. Informe atracao ou tipo, não os dois.',
-      },
-      {
-        nome: 'pessoas',
-        tipo: 'inteiro ≥ 1',
-        obrigatorio: false,
-        descricao: 'Só devolve sessões com vagas para o grupo inteiro.',
-      },
-    ],
+    parametros: esquemaBilheteria,
   },
   mobilidade: {
     id: 'mobilidade',
@@ -110,32 +59,7 @@ export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
     atualizacao: 'tempo real',
     periodo: 'sem-data',
     tipos: [...TIPOS_DE_ATRACAO, 'ponto-de-partida'],
-    parametros: [
-      {
-        nome: 'origem',
-        tipo: 'id de um lugar (ver lugares)',
-        obrigatorio: true,
-        descricao: 'Atração ou ponto de partida de onde se sai.',
-      },
-      {
-        nome: 'destino',
-        tipo: 'id de um lugar (ver lugares)',
-        obrigatorio: true,
-        descricao: 'Atração ou ponto de partida aonde se quer chegar.',
-      },
-      {
-        nome: 'saida',
-        tipo: 'horário HH:MM',
-        obrigatorio: true,
-        descricao: 'Horário de saída, no fuso America/Sao_Paulo.',
-      },
-      {
-        nome: 'meio',
-        tipo: `um de: ${MEIOS.join(', ')}`,
-        obrigatorio: false,
-        descricao: 'Meio de transporte; sem ele, vêm todos os disponíveis.',
-      },
-    ],
+    parametros: esquemaMobilidade,
   },
 };
 

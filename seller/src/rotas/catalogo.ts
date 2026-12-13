@@ -4,7 +4,8 @@ import { LUGARES } from '../dados/lugares.js';
 import { TIPOS_NAO_COBERTOS } from '../dados/tipos.js';
 import type { TipoLugar } from '../dados/tipos.js';
 import { ATIVO, OFERTAS, REDE, formatUsdc } from '../ofertas.js';
-import type { IdOferta, Oferta, Parametro } from '../ofertas.js';
+import type { IdOferta, Oferta } from '../ofertas.js';
+import { toJsonSchema } from '../parametros.js';
 
 export interface Intervalo {
   de: string;
@@ -23,7 +24,7 @@ export interface OfertaCatalogo {
     tiposNaoCobertos: readonly string[];
     datas: Intervalo | null;
   };
-  parametros: readonly Parametro[];
+  parametros: ReturnType<typeof toJsonSchema>;
   rede: typeof REDE;
   ativo: typeof ATIVO;
 }
@@ -73,7 +74,7 @@ export function buildCatalogo(agora: Date): Catalogo {
         tiposNaoCobertos: TIPOS_NAO_COBERTOS,
         datas: getDatas(oferta, cobertura),
       },
-      parametros: oferta.parametros,
+      parametros: toJsonSchema(oferta.parametros),
       rede: REDE,
       ativo: ATIVO,
     })),
