@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATIVO, OFERTAS, REDE, formatUsdc, toPrecoX402 } from '../src/ofertas.js';
+import { ATIVO, OFERTAS, REDE, formatUsdc } from '../src/ofertas.js';
 
 describe('ofertas', () => {
   it('fixa rede, ativo e preços das três rotas pagas', () => {
@@ -8,6 +8,8 @@ describe('ofertas', () => {
       simbolo: 'USDC',
       endereco: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
       casasDecimais: 6,
+      nomeEip712: 'USDC',
+      versaoEip712: '2',
     });
     expect(Object.values(OFERTAS).map((oferta) => [oferta.rota, oferta.precoUnidades])).toEqual([
       ['/agenda/cotacoes', 10_000],
@@ -21,12 +23,6 @@ describe('ofertas', () => {
       expect(Number.isSafeInteger(oferta.precoUnidades)).toBe(true);
       expect(oferta.precoUnidades).toBeGreaterThan(0);
     }
-  });
-
-  it('deriva o preço do x402 do mesmo valor inteiro', () => {
-    expect(toPrecoX402(OFERTAS.agenda)).toBe('$0.01');
-    expect(toPrecoX402(OFERTAS.bilheteria)).toBe('$0.03');
-    expect(toPrecoX402(OFERTAS.mobilidade)).toBe('$0.02');
   });
 
   it('formata unidades de USDC sem ponto flutuante', () => {

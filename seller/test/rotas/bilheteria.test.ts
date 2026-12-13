@@ -1,19 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { createApp } from '../../src/app.js';
+import { buildApp, requestPago } from '../apoio.js';
 import type { Bilheteria } from '../../src/rotas/bilheteria.js';
-
-const config = {
-  payTo: '0x1111111111111111111111111111111111111111' as const,
-  facilitatorUrl: 'https://x402.org/facilitator',
-  porta: 3000,
-};
 
 const sabadoAsMeioDia = new Date('2026-12-12T15:00:00Z');
 const segundaAsDezoito = new Date('2026-12-14T21:00:00Z');
 
 async function getBilheteria(query: string, agora = sabadoAsMeioDia) {
-  const app = createApp({ config, escreverLog: () => undefined, agora: () => agora });
-  const resposta = await app.request(`/bilheteria/cotacoes?${query}`);
+  const { app } = buildApp(agora);
+  const resposta = await requestPago(app, `/bilheteria/cotacoes?${query}`);
   return { resposta, corpo: await resposta.json() };
 }
 

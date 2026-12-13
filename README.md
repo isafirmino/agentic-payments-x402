@@ -43,16 +43,46 @@ _Ainda a preencher na Unidade 9 ([#56](https://github.com/isafirmino/agentic-pay
 
 ## 3. Integração x402
 
-_A preencher nas Unidades 3, 4 e 10 ([#16](https://github.com/isafirmino/agentic-payments-x402/issues/16), [#24](https://github.com/isafirmino/agentic-payments-x402/issues/24), [#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
+_Seller pronto na Unidade 3 ([#16](https://github.com/isafirmino/agentic-payments-x402/issues/16)); compra real assinada pelo KMS na Unidade 4 ([#24](https://github.com/isafirmino/agentic-payments-x402/issues/24)) e evidência final na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
 
 | Rota | Preço (USDC de teste) | Informação vendida |
 |---|---:|---|
-| `GET /agenda/cotacoes` | 0,01 | Sessões e preços por data, atualização diária |
-| `GET /bilheteria/cotacoes` | 0,03 | Preço final, horário e vagas no momento da consulta |
-| `GET /mobilidade/tempo-de-trajeto` | 0,02 | Duração do deslocamento entre duas atrações |
+| `GET /agenda/cotacoes` | 0,01 | Sessões e preço base por data, atualização diária, sem vagas |
+| `GET /bilheteria/cotacoes` | 0,03 | Preço final, horário e vagas das sessões de hoje, no momento da consulta |
+| `GET /mobilidade/tempo-de-trajeto` | 0,02 | Duração e hora de chegada entre dois lugares, com acréscimo no pico |
+| `GET /catalogo` | grátis | O que cada rota vende, por quanto, com que atualização e cobertura, e os lugares |
 
-- Ofertas `402` das três rotas
-- Compra confirmada na Base Sepolia, com o dado entregue ao buyer
+O seller ([`seller/`](seller/README.md)) usa x402 v2 com `@x402/hono` 2.33: scheme `exact`, rede `eip155:84532` (Base Sepolia), USDC de teste e facilitador `https://x402.org/facilitator`. O pedido passa por **validação → x402 → rota**: pedido inválido recebe `400`/`404` sem `402` e sem cobrança, e o pagamento só é liquidado quando a rota responde com sucesso.
+
+**Oferta `402` real**, com o seller local apontado para o facilitador público (verificação manual da Unidade 3):
+
+```bash
+SELLER_PAY_TO=0x1111111111111111111111111111111111111111 npm --prefix seller run dev
+curl -si 'localhost:3000/mobilidade/tempo-de-trajeto?origem=museu-historico&destino=barco-baia&saida=14:00' \
+  | grep -i '^payment-required' | cut -d' ' -f2 | tr -d '\r' | base64 -d | jq '{x402Version, accepts}'
+```
+
+```json
+{
+  "x402Version": 2,
+  "accepts": [
+    {
+      "scheme": "exact",
+      "network": "eip155:84532",
+      "amount": "20000",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+      "payTo": "0x1111111111111111111111111111111111111111",
+      "maxTimeoutSeconds": 300,
+      "extra": { "name": "USDC", "version": "2" }
+    }
+  ]
+}
+```
+
+`amount` está em unidades de 6 casas (20000 = 0,02 USDC). A resposta também traz a extensão `bazaar` com o JSON Schema dos parâmetros, o mesmo publicado em `/catalogo`. O endereço acima é fictício; o real (`SELLER_PAY_TO`, [ADR 0007](docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)) entra na Unidade 4.
+
+- [x] Ofertas `402` das três rotas
+- [ ] Compra confirmada na Base Sepolia, com o dado entregue ao buyer (Unidade 4)
 
 ## 4. Teste de acesso
 

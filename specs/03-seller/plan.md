@@ -2,7 +2,7 @@
 
 Pacote novo `seller/` em TypeScript ([ADR 0003](../../docs/adr/0003-usar-typescript-e-python-por-pacote.md)). A configuração de ferramentas (`package.json` com os scripts `format:check`, `lint`, `typecheck`, `test` e `check`; `.npmrc`; ESLint; Prettier; `tsconfig`; Vitest com cobertura ≥ 80%) é copiada de `infra/`, sem os scripts de CDK.
 
-Dependências previstas: `hono`, `@hono/node-server`, `@hono/aws-lambda` (o adaptador embutido `hono/aws-lambda` está obsoleto e sai no Hono v5), `@x402/hono`, `@x402/core`, `@x402/evm`, `@x402/extensions` e `zod` (validação de parâmetros e de configuração), todas em versão exata.
+Dependências previstas: `hono`, `@hono/node-server`, `@hono/aws-lambda` (o adaptador embutido `hono/aws-lambda` está obsoleto e sai no Hono v5), `@x402/hono`, `@x402/core`, `@x402/evm`, `@x402/extensions` (2.33.0), `viem` (checksum EIP-55 do `SELLER_PAY_TO`, já trazido pelo `@x402/evm`) e `zod` (validação de parâmetros e de configuração), todas em versão exata.
 
 | Ordem | Task | O que muda |
 |---|---|---|

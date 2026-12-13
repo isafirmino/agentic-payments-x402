@@ -12,7 +12,7 @@ function buildData(nome: string, descricao: string) {
     .string({ error: `${nome} deve ser uma data AAAA-MM-DD.` })
     .regex(FORMATO_DATA, { error: `${nome} deve ser uma data AAAA-MM-DD.`, abort: true })
     .refine(isDataExistente, { error: `${nome} não é uma data do calendário.` })
-    .meta({ format: 'date', description: descricao });
+    .describe(descricao);
 }
 
 const tipo = z

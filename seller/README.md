@@ -10,11 +10,11 @@ API da trilha Viagens que vende informação via x402 v2 na Base Sepolia, em Hon
 
 ## Configuração
 
-| Variável          | Obrigatória | O que é                                                                                                                       |
-| ----------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `SELLER_PAY_TO`   | Sim         | Endereço que recebe os pagamentos ([ADR 0007](../docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)). Não é segredo. |
-| `FACILITATOR_URL` | Não         | Facilitador x402, `https` (padrão: `https://x402.org/facilitator`)                                                            |
-| `PORT`            | Não         | Porta do servidor local, inteiro de 1 a 65535 (padrão: 3000). Ignorada na Lambda.                                             |
+| Variável          | Obrigatória | O que é                                                                                                                                                                           |
+| ----------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SELLER_PAY_TO`   | Sim         | Endereço que recebe os pagamentos, com checksum EIP-55 válido (ou todo em minúsculas) ([ADR 0007](../docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)). Não é segredo. |
+| `FACILITATOR_URL` | Não         | Facilitador x402, `https` (padrão: `https://x402.org/facilitator`)                                                                                                                |
+| `PORT`            | Não         | Porta do servidor local, inteiro de 1 a 65535 (padrão: 3000). Ignorada na Lambda.                                                                                                 |
 
 O seller se recusa a iniciar se a configuração for inválida. Rede, ativo e preços ficam no código.
 
@@ -36,7 +36,7 @@ O mesmo app roda na Lambda pelo handler exportado em `src/lambda.ts`.
 | Bilheteria | `/bilheteria/cotacoes`         | 0,03 USDC | tempo real    | só hoje                 |
 | Mobilidade | `/mobilidade/tempo-de-trajeto` | 0,02 USDC | tempo real    | sem data                |
 
-Preços, rede (`eip155:84532`) e ativo (USDC na Base Sepolia) ficam em `src/ofertas.ts`, a mesma constante que o middleware x402 vai ler, para que o catálogo e o `402` nunca divirjam.
+Preços, rede (`eip155:84532`) e ativo (USDC na Base Sepolia) ficam em `src/ofertas.ts`, a mesma constante que o middleware x402 lê, para que o catálogo e o `402` nunca divirjam.
 
 Os parâmetros de cada oferta são publicados como JSON Schema gerado do mesmo schema zod que valida o pedido (`src/parametros.ts`), incluindo as regras de "um ou outro" em `oneOf`. Assim o catálogo nunca anuncia um parâmetro que a rota recusa.
 
@@ -99,7 +99,24 @@ Erros, além de `parametros_invalidos` (que inclui origem igual ao destino): `40
 curl 'localhost:3000/mobilidade/tempo-de-trajeto?origem=museu-historico&destino=barco-baia&saida=14:00'
 ```
 
-Por enquanto as rotas respondem sem pagamento; a proteção x402 entra na #21.
+## Pagamento x402
+
+As três rotas pagas usam `@x402/hono` 2.33 com `ExactEvmScheme` em `eip155:84532` e o facilitador de `FACILITATOR_URL`. Cada rota encadeia **validação → x402 → rota**:
+
+1. Pedido inválido para na validação, com `400`/`404`, sem `402` e sem falar com o facilitador.
+2. Pedido válido sem `PAYMENT-SIGNATURE` recebe `402` com `PAYMENT-REQUIRED`: preço explícito em unidades inteiras de USDC (`amount`), `asset` e domínio EIP-712 (`USDC`/`2`) lidos de `src/ofertas.ts`, `payTo` de `SELLER_PAY_TO` e a extensão `bazaar` com o mesmo JSON Schema do catálogo.
+3. Com pagamento verificado, a rota responde; o pagamento só é liquidado se ela responder com status < 400, e a resposta leva `PAYMENT-RESPONSE`. Se a rota falhar ou a liquidação for recusada, o dado não é entregue.
+
+Se o facilitador estiver fora do ar antes da rota, a resposta é `503 facilitador_indisponivel` no formato de erro do seller, sem cobrança, e o motivo vai para o log. O cliente do facilitador tem timeout de 15 s, abaixo do limite de 29 s do API Gateway. `payTo` sai sempre com checksum EIP-55, mesmo que `SELLER_PAY_TO` esteja em minúsculas.
+
+Cada requisição gera uma linha JSON de log com `metodo`, `rota`, `status`, `duracaoMs` e, quando a liquidação foi confirmada (`success: true`), `transacao` (o hash). Assinatura e payload do pagamento nunca entram no log.
+
+```bash
+curl -si 'localhost:3000/agenda/cotacoes?data=2026-12-14' \
+  | grep -i '^payment-required' | cut -d' ' -f2 | tr -d '\r' | base64 -d | jq .accepts
+```
+
+Os testes de integração (`test/x402.test.ts`) usam um facilitador simulado: `402` com a oferta, pedido inválido sem cobrança, entrega com `PAYMENT-RESPONSE`, verificação recusada, liquidação recusada e rota que falha sem liquidar. A primeira compra real na Base Sepolia fica na Unidade 4.
 
 ## Dados simulados
 

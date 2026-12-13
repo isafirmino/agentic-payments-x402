@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
+import { config, createFacilitadorFalso } from '../apoio.js';
 import { LUGARES } from '../../src/dados/lugares.js';
 import type { Catalogo } from '../../src/rotas/catalogo.js';
 
-const config = {
-  payTo: '0x1111111111111111111111111111111111111111' as const,
-  facilitatorUrl: 'https://x402.org/facilitator',
-  porta: 3000,
-};
-
 async function getCatalogo(agora: Date) {
-  const app = createApp({ config, escreverLog: () => undefined, agora: () => agora });
+  const app = createApp({
+    config,
+    facilitador: createFacilitadorFalso(),
+    escreverLog: () => undefined,
+    agora: () => agora,
+  });
   const resposta = await app.request('/catalogo');
   return { resposta, catalogo: (await resposta.json()) as Catalogo };
 }
@@ -34,7 +34,11 @@ describe('GET /catalogo', () => {
   });
 
   it('usa o relógio real quando nenhum é injetado', async () => {
-    const app = createApp({ config, escreverLog: () => undefined });
+    const app = createApp({
+      config,
+      facilitador: createFacilitadorFalso(),
+      escreverLog: () => undefined,
+    });
     const resposta = await app.request('/catalogo');
     expect(resposta.status).toBe(200);
     const catalogo = (await resposta.json()) as Catalogo;
@@ -64,6 +68,8 @@ describe('GET /catalogo', () => {
         simbolo: 'USDC',
         endereco: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
         casasDecimais: 6,
+        nomeEip712: 'USDC',
+        versaoEip712: '2',
       });
       expect(oferta.parametros.type).toBe('object');
     }

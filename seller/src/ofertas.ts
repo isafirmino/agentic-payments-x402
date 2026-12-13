@@ -9,6 +9,8 @@ export const ATIVO = {
   simbolo: 'USDC',
   endereco: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
   casasDecimais: 6,
+  nomeEip712: 'USDC',
+  versaoEip712: '2',
 } as const;
 
 export type IdOferta = 'agenda' | 'bilheteria' | 'mobilidade';
@@ -25,6 +27,7 @@ export interface Oferta {
   periodo: Periodo;
   tipos: readonly TipoLugar[];
   parametros: Esquema;
+  exemploDeEntrada: Readonly<Record<string, string>>;
 }
 
 export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
@@ -38,6 +41,7 @@ export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
     periodo: 'cobertura',
     tipos: TIPOS_DE_ATRACAO,
     parametros: esquemaAgenda,
+    exemploDeEntrada: { data: '2026-12-14', tipo: 'barco' },
   },
   bilheteria: {
     id: 'bilheteria',
@@ -49,6 +53,7 @@ export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
     periodo: 'hoje',
     tipos: TIPOS_DE_ATRACAO,
     parametros: esquemaBilheteria,
+    exemploDeEntrada: { tipo: 'barco', pessoas: '4' },
   },
   mobilidade: {
     id: 'mobilidade',
@@ -61,6 +66,7 @@ export const OFERTAS: Readonly<Record<IdOferta, Oferta>> = {
     periodo: 'sem-data',
     tipos: [...TIPOS_DE_ATRACAO, 'ponto-de-partida'],
     parametros: esquemaMobilidade,
+    exemploDeEntrada: { origem: 'museu-historico', destino: 'barco-baia', saida: '14:00' },
   },
 };
 
@@ -75,8 +81,4 @@ export function formatUsdc(unidades: number): string {
     .replace(/0+$/, '')
     .padEnd(2, '0');
   return `${String(inteiro)}.${fracao}`;
-}
-
-export function toPrecoX402(oferta: Oferta): `$${string}` {
-  return `$${formatUsdc(oferta.precoUnidades)}`;
 }

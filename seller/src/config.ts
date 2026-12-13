@@ -1,3 +1,4 @@
+import { getAddress, isAddress } from 'viem';
 import { z } from 'zod';
 
 const FACILITADOR_PADRAO = 'https://x402.org/facilitator';
@@ -20,11 +21,15 @@ export type ResultadoConfig = { ok: true; config: Config } | { ok: false; erros:
 const schema = z.object({
   SELLER_PAY_TO: z
     .string({ error: 'SELLER_PAY_TO é obrigatório.' })
-    .regex(
-      /^0x[0-9a-fA-F]{40}$/,
-      'SELLER_PAY_TO precisa ser um endereço EVM (0x + 40 hexadecimais).',
-    )
-    .refine((valor) => !ENDERECO_NULO.test(valor), 'SELLER_PAY_TO não pode ser o endereço nulo.'),
+    .regex(/^0x[0-9a-fA-F]{40}$/, {
+      error: 'SELLER_PAY_TO precisa ser um endereço EVM (0x + 40 hexadecimais).',
+      abort: true,
+    })
+    .refine((valor) => !ENDERECO_NULO.test(valor), 'SELLER_PAY_TO não pode ser o endereço nulo.')
+    .refine(
+      (valor) => isAddress(valor, { strict: true }),
+      'SELLER_PAY_TO tem checksum EIP-55 inválido; use o endereço com checksum ou todo em minúsculas.',
+    ),
   FACILITATOR_URL: z.preprocess(
     tratarVazioComoAusente,
     z
@@ -50,7 +55,7 @@ export function loadConfig(env: Record<string, string | undefined>): ResultadoCo
   return {
     ok: true,
     config: {
-      payTo: resultado.data.SELLER_PAY_TO as `0x${string}`,
+      payTo: getAddress(resultado.data.SELLER_PAY_TO),
       facilitatorUrl: resultado.data.FACILITATOR_URL,
       porta: resultado.data.PORT,
     },
