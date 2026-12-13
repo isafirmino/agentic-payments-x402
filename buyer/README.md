@@ -7,6 +7,7 @@ Lado comprador do x402: signer que assina pelo AWS KMS, validação da oferta an
 | `npm ci`           | Instala exatamente o lockfile, sem scripts de instalação (`.npmrc`) |
 | `npm run check`    | Formatação, lint, tipos e testes com cobertura mínima de 80%        |
 | `npm run endereco` | Mostra o endereço da carteira, derivado da chave pública no KMS     |
+| `npm run comprar`  | Faz a primeira compra: paga a agenda de hoje no seller (AWS real)   |
 
 ## Configuração
 
@@ -39,3 +40,31 @@ Duas barreiras, nenhuma delas chega ao KMS quando recusa:
 A assinatura usa `kms:Sign` sobre o hash EIP-712 (`MessageType: DIGEST`, `ECDSA_SHA_256`), pelo ARN da chave resolvido em `getEnderecoCarteira`. O DER do KMS vira `r` e `s`, com `s` sempre na metade baixa, e o `v` é o que recupera o endereço da carteira. Se nenhum recuperar, o signer falha em vez de devolver uma assinatura inválida.
 
 Teto, saldo e reservas entram na Unidade 5.
+
+## Primeira compra
+
+`npm run comprar` paga `GET /agenda/cotacoes?data=<hoje em São Paulo>` (0,01 USDC) no seller e imprime a evidência. Os passos, todos locais:
+
+1. `GetCallerIdentity` descobre a conta da credencial em uso, só em memória, e monta o ARN da role `AgenticPayments-Pagamento`.
+2. `AssumeRole` assume a role de pagamento por 15 minutos. Só ela pode assinar com a chave ([ADR 0008](../docs/adr/0008-custodiar-a-chave-do-buyer-no-kms.md)).
+3. Com essas credenciais, o buyer lê o endereço da carteira e monta o `fetch` pagador (`src/cliente.ts`). A cada compra, ele cria um cliente x402 novo, com o signer KMS, o esquema `exact` em `eip155:84532` e a validação da oferta, sempre nessa ordem. O cliente não é exposto, então ninguém acrescenta ganchos fora dessa ordem.
+4. O `fetch` pagador nunca segue redirecionamento (`redirect: 'error'`). Ao receber o `402`, valida a oferta, assina pelo KMS e repete o pedido com `PAYMENT-SIGNATURE`.
+5. O script imprime o `402` decodificado, o pagamento com a assinatura truncada, o `PAYMENT-RESPONSE` com o link do Basescan e o dado entregue. Conta e ARNs não aparecem. Tudo o que vem do seller é marcado como dado, não instrução, sai sem caracteres de controle de terminal e com tamanho limitado; o dado é lido com teto de 1 MiB.
+6. A compra só conta como liquidada com HTTP 200 e um `PAYMENT-RESPONSE` de sucesso, recebido na resposta ao pedido pago, na Base Sepolia, com hash válido e pagador igual à carteira do buyer. O hash é declarado pelo seller: confira no Basescan.
+
+Recusas chegam tipadas: `OfertaRecusadaError` (oferta fora do esperado) e `AssinaturaRecusadaError` (dados tipados fora do esperado), ambas antes do KMS, e `FalhaDaCarteiraError` (falha do KMS ou assinatura que não recupera a carteira). Falhas do STS viram mensagens curtas em português. Outros erros, como os do SDK do x402, que podem trazer texto do seller, aparecem só pelo nome. O próprio SDK do x402 também barra, antes do gancho, ativos fora da sua lista padrão.
+
+Pré-requisitos, todos feitos pela usuária:
+
+- deploy da chave em [`infra/`](../infra/README.md), com o contexto `pagadorLocal`;
+- `npm run endereco` e USDC de teste na carteira do buyer, pelo faucet da Circle na Base Sepolia (#29);
+- carteira do seller criada fora do projeto ([ADR 0007](../docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)), da qual só o endereço é usado.
+
+Em dois terminais, com o perfil SSO ativo:
+
+```sh
+cd seller && SELLER_PAY_TO=0x<endereço do seller> npm run dev
+cd buyer && SELLER_PAY_TO=0x<endereço do seller> npm run comprar
+```
+
+A saída vai para [`docs/evidencias/unidade-4.md`](../docs/evidencias/unidade-4.md).

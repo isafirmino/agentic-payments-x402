@@ -60,6 +60,13 @@ export interface Autorizacao {
 export type ResultadoAutorizacao =
   { ok: true; autorizacao: Autorizacao } | { ok: false; recusa: Recusa };
 
+export class FalhaDaCarteiraError extends Error {
+  constructor(mensagem: string) {
+    super(mensagem);
+    this.name = 'FalhaDaCarteiraError';
+  }
+}
+
 export class AssinaturaRecusadaError extends Error {
   readonly recusa: Recusa;
 
@@ -175,13 +182,13 @@ async function signDigest(
   }
   if (resposta === undefined) {
     const nome = falha instanceof Error ? falha.name : '';
-    throw new Error(
+    throw new FalhaDaCarteiraError(
       nome === 'AccessDeniedException' ? FALHA_SEM_PERMISSAO : getMensagemDeFalha(falha),
     );
   }
   const assinatura = resposta.Signature;
   if (assinatura === undefined) {
-    throw new Error('O KMS não devolveu a assinatura.');
+    throw new FalhaDaCarteiraError('O KMS não devolveu a assinatura.');
   }
   return assinatura;
 }
@@ -210,7 +217,9 @@ export function createSignerKms(opcoes: OpcoesDoSigner): ClientEvmSigner {
           return assinatura;
         }
       }
-      throw new Error('A assinatura do KMS não corresponde ao endereço da carteira.');
+      throw new FalhaDaCarteiraError(
+        'A assinatura do KMS não corresponde ao endereço da carteira.',
+      );
     },
   };
 }
