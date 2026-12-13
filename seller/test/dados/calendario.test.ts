@@ -5,6 +5,7 @@ import {
   getDataLocal,
   getDeslocamentoLocal,
   getHorarioLocal,
+  getInstanteLocal,
   getDiaDaSemana,
   isFimDeSemana,
   listDatasCobertas,
@@ -52,5 +53,9 @@ describe('calendário', () => {
     expect(isDataExistente('2026-02-29')).toBe(false);
     expect(isDataExistente('2026-13-01')).toBe(false);
     expect(isDataExistente('2026-04-31')).toBe(false);
+  });
+
+  it('dá o instante local com segundos e deslocamento', () => {
+    expect(getInstanteLocal(new Date('2026-12-13T02:59:07Z'))).toBe('2026-12-12T23:59:07-03:00');
   });
 });

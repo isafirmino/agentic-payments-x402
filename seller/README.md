@@ -63,7 +63,25 @@ A resposta traz `fonte: "agenda"`, `simulado: true`, `atualizadoEm` (6h do dia, 
 curl 'localhost:3000/agenda/cotacoes?data=2026-12-12&tipo=barco'
 ```
 
-Por enquanto a rota responde sem pagamento; a proteção x402 entra na #21.
+## Bilheteria
+
+`GET /bilheteria/cotacoes` devolve as sessões de **hoje** (fuso `America/Sao_Paulo`) com vagas no momento da consulta e o preço final por pessoa: preço base + taxa de serviço de 10% (arredondada ao centavo, meio centavo para cima) + ajuste da sessão (por exemplo, pôr do sol). Cada sessão traz a composição (`precoBaseCentavos`, `taxaDeServicoCentavos`, `ajusteCentavos`, `precoFinalCentavos`).
+
+| Parâmetro | Regra                                                                                |
+| --------- | ------------------------------------------------------------------------------------ |
+| `atracao` | Id de uma atração (ver `lugares` no catálogo). Use `atracao` ou `tipo`, não os dois. |
+| `tipo`    | Todas as atrações do tipo.                                                           |
+| `pessoas` | Opcional, inteiro de 1 a 999: só vêm as sessões com vagas para o grupo inteiro.      |
+
+Sem `pessoas`, vêm todas as sessões do dia, inclusive as lotadas (`vagas: 0`). Não filtra pelo relógio: uma sessão que já passou continua na resposta, porque o horário que importa é o informado pelo viajante. A atração pedida aparece mesmo sem sessão que comporte o grupo (`sessoes: []`). `atualizadoEm` é o instante da consulta.
+
+Erros, além dos da agenda (`parametros_invalidos` e `tipo_nao_coberto`, com a mesma precedência): `404 atracao_inexistente` para id que não é de atração (inclusive ponto de partida).
+
+```bash
+curl 'localhost:3000/bilheteria/cotacoes?tipo=barco&pessoas=4'
+```
+
+Por enquanto as rotas respondem sem pagamento; a proteção x402 entra na #21.
 
 ## Dados simulados
 

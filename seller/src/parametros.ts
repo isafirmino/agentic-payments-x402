@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { isDataExistente } from './dados/calendario.js';
-import { MEIOS, TIPOS_DE_ATRACAO } from './dados/tipos.js';
+import { MEIOS, TIPOS_DE_ATRACAO, TIPOS_NAO_COBERTOS } from './dados/tipos.js';
 
 const FORMATO_DATA = /^\d{4}-\d{2}-\d{2}$/;
 const FORMATO_HORARIO = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -56,6 +56,7 @@ export const esquemaBilheteria = z
       .string({ error: 'pessoas deve ser um inteiro de 1 a 999.' })
       .regex(FORMATO_INTEIRO_POSITIVO, { error: 'pessoas deve ser um inteiro de 1 a 999.' })
       .describe('Tamanho do grupo; só vêm sessões com vagas para todos.')
+      .transform(Number)
       .optional(),
   })
   .superRefine((consulta, contexto) => {
@@ -109,6 +110,12 @@ export function readQuery(queries: Record<string, string[]>): LeituraDaQuery {
     Object.entries(queries).map(([nome, valores]) => [nome, valores[0] ?? '']),
   );
   return { ok: true, query };
+}
+
+export type TipoNaoCoberto = (typeof TIPOS_NAO_COBERTOS)[number];
+
+export function isTipoNaoCoberto(tipo: string | undefined): tipo is TipoNaoCoberto {
+  return TIPOS_NAO_COBERTOS.some((naoCoberto) => naoCoberto === tipo);
 }
 
 export function formatIssues(issues: readonly z.core.$ZodIssue[]): string {
