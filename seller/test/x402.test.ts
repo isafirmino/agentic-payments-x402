@@ -61,7 +61,7 @@ describe('proteção x402', () => {
         amount: String(oferta.precoUnidades),
         asset: '0x036CbD53842c5426634e7929541eC2318f3dCF7e',
         payTo: config.payTo,
-        maxTimeoutSeconds: expect.any(Number) as number,
+        maxTimeoutSeconds: 300,
         extra: { name: 'USDC', version: '2' },
       },
     ]);

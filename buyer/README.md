@@ -28,3 +28,14 @@ npm run endereco
 ```
 
 A saída traz o endereço, que vai receber o USDC de teste no faucet, e o identificador da chave por trás do alias, sem o número da conta. Falhas (sem deploy, sem credenciais, sessão expirada, sem permissão) aparecem como mensagem curta em português. Ler a chave pública é permitido à conta pela key policy; assinar, só à role de pagamento.
+
+## Antes de assinar
+
+Duas barreiras, nenhuma delas chega ao KMS quando recusa:
+
+1. **Oferta** (`src/validate-oferta.ts`), ligada ao gancho `onBeforePaymentCreation` do cliente x402. Recusa a oferta escolhida se o esquema não for `exact`, a rede não for `eip155:84532`, o ativo não for o USDC da Base Sepolia, o `payTo` não for o `SELLER_PAY_TO`, o valor não for um inteiro de 1 a 30000 unidades (0,03 USDC, o maior preço do catálogo), o prazo passar de 300 s (o mesmo que o seller anuncia), o domínio EIP-712 não for o do USDC ou o método não for EIP-3009. Cada recusa lança `OfertaRecusadaError` com o motivo por campo e uma mensagem fixa, que nunca repete texto enviado pelo seller.
+2. **Signer** (`src/signer.ts`). Só assina uma autorização `TransferWithAuthorization` (EIP-3009) do contrato USDC na rede 84532, saindo da própria carteira, para o `payTo` esperado, com valor de 1 a 30000 unidades e validade de no máximo 300 s (mais 60 s de folga de relógio). Ele lê cada campo uma única vez e calcula o hash de uma autorização montada por ele mesmo, nunca do objeto recebido: domínio customizado, `salt` ou campo que muda entre a conferência e o hash não passam. A primeira barreira confere a oferta anunciada; esta confere o que de fato vai ser assinado.
+
+A assinatura usa `kms:Sign` sobre o hash EIP-712 (`MessageType: DIGEST`, `ECDSA_SHA_256`), pelo ARN da chave resolvido em `getEnderecoCarteira`. O DER do KMS vira `r` e `s`, com `s` sempre na metade baixa, e o `v` é o que recupera o endereço da carteira. Se nenhum recuperar, o signer falha em vez de devolver uma assinatura inválida.
+
+Teto, saldo e reservas entram na Unidade 5.

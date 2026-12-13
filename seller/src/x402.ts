@@ -13,6 +13,7 @@ import { toJsonSchema } from './parametros.js';
 
 export const ESQUEMA_DE_PAGAMENTO = 'exact';
 export const TIMEOUT_DO_FACILITADOR_MS = 15_000;
+export const PRAZO_DO_PAGAMENTO_SEGUNDOS = 300;
 const LIMITE_DO_DETALHE = 200;
 
 function buildRota(oferta: Oferta, payTo: Config['payTo']): RouteConfig {
@@ -21,6 +22,7 @@ function buildRota(oferta: Oferta, payTo: Config['payTo']): RouteConfig {
       scheme: ESQUEMA_DE_PAGAMENTO,
       network: REDE,
       payTo,
+      maxTimeoutSeconds: PRAZO_DO_PAGAMENTO_SEGUNDOS,
       price: {
         amount: String(oferta.precoUnidades),
         asset: ATIVO.endereco,
