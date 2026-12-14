@@ -12,7 +12,6 @@ import {
   getAssinaturaTruncada,
   getLinkDaTransacao,
   getMensagemDaFalha,
-  isCompraLiquidada,
   readDado,
   sanitizeTexto,
 } from '../src/evidencia.js';
@@ -71,46 +70,6 @@ describe('getLinkDaTransacao', () => {
 
   it('recusa transação de outra rede', () => {
     expect(getLinkDaTransacao(buildLiquidacao({ network: 'eip155:8453' }))).toBeUndefined();
-  });
-});
-
-describe('isCompraLiquidada', () => {
-  function buildRegistro(mudanca: Partial<SettleResponse> = {}, status = 200) {
-    const registro = createRegistro();
-    registro.status = status;
-    registro.liquidacao = buildLiquidacao(mudanca);
-    return registro;
-  }
-
-  it('aceita 200 com liquidação da própria carteira na Base Sepolia', () => {
-    expect(isCompraLiquidada(buildRegistro(), CARTEIRA)).toBe(true);
-    expect(isCompraLiquidada(buildRegistro({ payer: CARTEIRA.toLowerCase() }), CARTEIRA)).toBe(
-      true,
-    );
-  });
-
-  it.each<[string, Partial<SettleResponse>, number]>([
-    ['status diferente de 200', {}, 402],
-    ['liquidação sem sucesso', { success: false }, 200],
-    ['outro pagador', { payer: '0x1111111111111111111111111111111111111111' }, 200],
-    ['outra rede', { network: 'eip155:8453' }, 200],
-    ['hash inválido', { transaction: '0x12' }, 200],
-  ])('recusa %s', (_caso, mudanca, status) => {
-    expect(isCompraLiquidada(buildRegistro(mudanca, status), CARTEIRA)).toBe(false);
-  });
-
-  it('recusa liquidação sem pagador', () => {
-    const registro = buildRegistro();
-    const semPagador = buildLiquidacao();
-    delete semPagador.payer;
-    registro.liquidacao = semPagador;
-    expect(isCompraLiquidada(registro, CARTEIRA)).toBe(false);
-  });
-
-  it('recusa quando não houve liquidação', () => {
-    const registro = createRegistro();
-    registro.status = 200;
-    expect(isCompraLiquidada(registro, CARTEIRA)).toBe(false);
   });
 });
 

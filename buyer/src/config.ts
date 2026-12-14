@@ -7,8 +7,11 @@ export const NOME_DA_ROLE = 'AgenticPayments-Pagamento';
 export const NOME_DA_TABELA = 'AgenticPayments-Orcamento';
 
 const SELLER_PADRAO = 'http://localhost:3000';
+export const RPC_PADRAO = 'https://sepolia.base.org';
 const ENDERECO_NULO = /^0x0{40}$/;
 const HOSTS_LOCAIS = new Set(['localhost', '127.0.0.1', '[::1]']);
+const ERRO_RPC_URL =
+  'BASE_SEPOLIA_RPC_URL precisa ser uma URL https, sem usuário, senha ou fragmento.';
 const ERRO_SELLER_URL =
   'SELLER_URL precisa ser uma URL https, ou http só para localhost, sem caminho, usuário, senha, query ou fragmento.';
 
@@ -30,9 +33,15 @@ function isSellerUrlSegura(valor: string): boolean {
   );
 }
 
+function isRpcUrlSegura(valor: string): boolean {
+  const url = new URL(valor);
+  return url.protocol === 'https:' && url.username === '' && url.password === '' && url.hash === '';
+}
+
 export interface Config {
   payTo: `0x${string}`;
   sellerUrl: string;
+  rpcUrl: string;
 }
 
 export type ResultadoConfig = { ok: true; config: Config } | { ok: false; erros: string[] };
@@ -56,6 +65,13 @@ const schema = z.object({
       .refine(isSellerUrlSegura, ERRO_SELLER_URL)
       .default(SELLER_PADRAO),
   ),
+  BASE_SEPOLIA_RPC_URL: z.preprocess(
+    tratarVazioComoAusente,
+    z
+      .url({ protocol: /^https$/, error: ERRO_RPC_URL, abort: true })
+      .refine(isRpcUrlSegura, ERRO_RPC_URL)
+      .default(RPC_PADRAO),
+  ),
 });
 
 export function loadConfig(env: Record<string, string | undefined>): ResultadoConfig {
@@ -68,6 +84,7 @@ export function loadConfig(env: Record<string, string | undefined>): ResultadoCo
     config: {
       payTo: getAddress(resultado.data.SELLER_PAY_TO),
       sellerUrl: new URL(resultado.data.SELLER_URL).origin,
+      rpcUrl: resultado.data.BASE_SEPOLIA_RPC_URL,
     },
   };
 }

@@ -3,14 +3,19 @@ import { KMSClient } from '@aws-sdk/client-kms';
 import { STSClient } from '@aws-sdk/client-sts';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { buildUrlDaAgenda } from '../agenda.js';
+import {
+  createConsultaBlockchain,
+  createRpcBaseSepolia,
+  createTransporteHttp,
+} from '../blockchain.js';
 import { createClientePagador } from '../cliente.js';
+import type { CompraConcluida } from '../cliente.js';
 import { REGIAO, loadConfig } from '../config.js';
 import {
   createFetchRegistrado,
   createRegistro,
   formatEvidencia,
   getMensagemDaFalha,
-  isCompraLiquidada,
   readDado,
 } from '../evidencia.js';
 import { getEnderecoCarteira } from '../kms.js';
@@ -49,6 +54,7 @@ const { carteira } = resultado;
 console.log(`Carteira do buyer: ${carteira.endereco}`);
 
 const registro = createRegistro();
+let compra: CompraConcluida | undefined;
 const fetchPagador = createClientePagador({
   kms,
   carteira,
@@ -59,9 +65,18 @@ const fetchPagador = createClientePagador({
       new DynamoDBClient({ region: REGIAO, credentials: sessao.credenciais }),
     ),
     tarefaId: tarefa.tarefa.id,
+    consulta: createConsultaBlockchain(
+      createRpcBaseSepolia(createTransporteHttp(config.config.rpcUrl)),
+    ),
   },
-  aoFalharLiberacao: (erro) => {
-    console.error(erro);
+  aoAvisar: (mensagem) => {
+    console.error(mensagem);
+  },
+  aoConcluirCompra: (concluida) => {
+    compra = concluida;
+    console.log(
+      `Reserva ${concluida.reservaId}: ${concluida.estado}${concluida.hash === undefined ? '' : `, hash ${concluida.hash} lido da blockchain`}.`,
+    );
   },
   fetch: createFetchRegistrado(globalThis.fetch, registro),
 });
@@ -75,6 +90,8 @@ try {
   encerrar(getMensagemDaFalha(erro));
 }
 console.log(formatEvidencia(registro).join('\n'));
-if (!isCompraLiquidada(registro, carteira.endereco)) {
-  encerrar('A compra não foi liquidada pela carteira do buyer na Base Sepolia.');
+if (compra?.estado !== 'confirmada') {
+  encerrar(
+    `A compra não foi confirmada na blockchain. Confira depois do prazo da autorização: npm run conferir -- ${tarefa.tarefa.id}`,
+  );
 }
