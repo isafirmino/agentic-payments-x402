@@ -158,4 +158,5 @@ Os critérios completos ficam em cada issue de unidade no [GitHub Project](https
 - [ADR 0008](adr/0008-custodiar-a-chave-do-buyer-no-kms.md): chave do buyer no KMS, com `kms:Sign` só para a role de pagamento e `Deny` explícito para os demais.
 - [ADR 0009](adr/0009-usar-us-east-1-na-conta-do-desafio-1.md): região `us-east-1` na conta do Desafio 1.
 - [ADR 0010](adr/0010-confirmar-gastos-so-pela-blockchain.md): gasto confirmado só por prova na blockchain; reserva incerta conferida depois do prazo da autorização.
-- [ADR 0011](adr/0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md): tarefa e reservas numa tabela DynamoDB, com reserva atômica e teto que a role de pagamento não consegue escrever.
+- [ADR 0011](adr/0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md): tarefa e reservas numa tabela DynamoDB, com reserva atômica (permissões revistas pelo ADR 0012).
+- [ADR 0012](adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md): o teto é protegido pela fronteira entre agente e buyer, pelo signer único na Unidade 9 e pelo saldo pequeno da carteira, não pelo IAM da tabela.

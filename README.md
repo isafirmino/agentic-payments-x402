@@ -111,7 +111,7 @@ A key policy é explícita; a padrão do CDK, que dá `kms:*` à conta, não é 
 | Principal | Pode | Não pode |
 |---|---|---|
 | Principais IAM da conta com permissão de administração | Administrar a chave (inclusive desativar e agendar a exclusão) e ler a chave pública | Assinar (`kms:Sign`) nem criar grants |
-| Role `AgenticPayments-Pagamento` | `kms:Sign` e `kms:GetPublicKey` | Nada além disso: foi criada sem permissões próprias de IAM |
+| Role `AgenticPayments-Pagamento` | `kms:Sign` e `kms:GetPublicKey`; ler e atualizar itens da tabela do orçamento | Criar itens por `PutItem`, apagar itens ou administrar a tabela; nenhuma outra permissão de IAM |
 | Qualquer outro principal | — | `kms:Sign`, por um `Deny` explícito, mesmo com `kms:Sign` ou `kms:*` por IAM |
 
 A role de pagamento só pode ser assumida por sessões da role SSO do conjunto de permissões informado no deploy (`-c pagadorLocal=<ARN>`, nunca versionado). Essa role é do conjunto de permissões, não da pessoa: quem receber o mesmo conjunto nesta conta também consegue assumir a role de pagamento. Na conta do desafio, só a usuária tem esse conjunto. Sem o contexto, a trust policy só tem um `Deny`. A sessão dura no máximo 1 hora; o script de compra pede 15 minutos.
@@ -125,6 +125,18 @@ Caminho de uma compra: login SSO → `AssumeRole` na role de pagamento → `kms:
 - Quem administra a conta também consegue desativar a chave ou agendar a exclusão dela. Passados os 7 dias da exclusão, o USDC da carteira fica inacessível para sempre.
 
 A defesa é a trilha: todas essas mudanças ficam registradas no CloudTrail.
+
+### O que protege o teto
+
+O teto fica na tabela `AgenticPayments-Orcamento`, e o que impede gastar além dele é o código do buyer: ele só assina depois de validar a oferta e reservar o valor no saldo da tarefa ([ADR 0012](docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)). Nenhuma operação do buyer escreve o teto, e cada leitura confere que saldo, reservas e gastos somam o teto; uma tarefa inconsistente não compra.
+
+O IAM da tabela não protege o teto contra quem tem a role de pagamento: com `kms:Sign`, ela assina qualquer pagamento, porque o KMS recebe só o hash e não vê o que assina. Por isso a proteção vem de três lados:
+
+- **Fronteira entre agente e buyer:** o chat não tem nenhum caminho para mudar o teto. A partir da Unidade 6, o agente, guiado pelo modelo, roda com uma credencial que não assume a role de pagamento nem acessa a tabela. Até lá não há agente, e a mesma credencial SSO da operadora cria tarefas e assume a role.
+- **Saldo pequeno na carteira:** mantenha só o USDC de teste necessário para algumas tarefas. Nenhum bug nem credencial comprometida gasta mais do que a carteira tem.
+- **Detecção:** cada `Sign` no CloudTrail deve corresponder a uma reserva na tabela.
+
+Na Unidade 9, o buyer vira uma Lambda que é o único principal com `kms:Sign`, e a role deixa de poder ser assumida por pessoas.
 
 ### Como o acesso é auditado
 

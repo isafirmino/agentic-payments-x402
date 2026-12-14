@@ -8,9 +8,14 @@ import {
   VALOR_MAXIMO_UNIDADES,
   VERSAO_EIP712,
 } from '../src/validate-oferta.js';
+import { NOME_DA_TABELA } from '../src/config.js';
 
 const OFERTAS_DO_SELLER = readFileSync(
   new URL('../../seller/src/ofertas.ts', import.meta.url),
+  'utf8',
+);
+const ORCAMENTO_DO_INFRA = readFileSync(
+  new URL('../../infra/lib/orcamento.ts', import.meta.url),
   'utf8',
 );
 const X402_DO_SELLER = readFileSync(new URL('../../seller/src/x402.ts', import.meta.url), 'utf8');
@@ -36,5 +41,11 @@ describe('consistência com o catálogo do seller', () => {
       `export const PRAZO_DO_PAGAMENTO_SEGUNDOS = ${String(PRAZO_MAXIMO_SEGUNDOS)};`,
     );
     expect(X402_DO_SELLER).toContain('maxTimeoutSeconds: PRAZO_DO_PAGAMENTO_SEGUNDOS,');
+  });
+});
+
+describe('consistência com o infra', () => {
+  it('usa o mesmo nome da tabela do orçamento', () => {
+    expect(ORCAMENTO_DO_INFRA).toContain(`export const NOME_DA_TABELA = '${NOME_DA_TABELA}';`);
   });
 });

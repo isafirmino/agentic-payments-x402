@@ -4,6 +4,7 @@ import { z } from 'zod';
 export const REGIAO = 'us-east-1';
 export const ALIAS_DA_CHAVE = 'alias/agentic-payments-buyer';
 export const NOME_DA_ROLE = 'AgenticPayments-Pagamento';
+export const NOME_DA_TABELA = 'AgenticPayments-Orcamento';
 
 const SELLER_PADRAO = 'http://localhost:3000';
 const ENDERECO_NULO = /^0x0{40}$/;

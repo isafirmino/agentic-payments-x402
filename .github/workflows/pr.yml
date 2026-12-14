@@ -37,7 +37,23 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
+      - name: Subir o DynamoDB Local
+        if: matrix.package == 'buyer'
+        run: |
+          # amazon/dynamodb-local 3.3.2
+          docker run -d --name dynamodb-local -p 127.0.0.1:8000:8000 \
+            amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 \
+            -jar DynamoDBLocal.jar -inMemory
+          for tentativa in $(seq 1 30); do
+            curl -s -o /dev/null http://127.0.0.1:8000 && exit 0
+            sleep 1
+          done
+          echo "DynamoDB Local não respondeu." >&2
+          exit 1
       - run: npm test
+        env:
+          DYNAMODB_ENDPOINT: ${{ matrix.package == 'buyer' && 'http://127.0.0.1:8000' || '' }}
+          EXIGIR_DYNAMODB_LOCAL: ${{ matrix.package == 'buyer' }}
 
   quality:
     name: quality

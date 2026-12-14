@@ -27,6 +27,11 @@ Stack `AgenticPayments`, com a tag `projeto=agentic-payments-x402` em todos os r
   - confia só na role do login SSO informada em `-c pagadorLocal=<ARN>`. Todas as pessoas com o mesmo conjunto de permissões nessa conta usam essa role; na conta do desafio, é só a usuária;
   - sem esse contexto, a trust policy só tem um `Deny`, e ninguém consegue assumir a role.
 
+**Orçamento do buyer** ([ADR 0011](../docs/adr/0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md), [ADR 0012](../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)):
+
+- **Tabela DynamoDB** `AgenticPayments-Orcamento`, com chave `pk`/`sk`, tarefas e reservas na mesma partição. Cobrança sob demanda, sem custo parada. Itens expiram 90 dias depois pelo TTL em `expiraEm`. Sem point-in-time recovery: são dados de teste, e a evidência fica no repositório. A tabela é apagada num `cdk destroy`.
+- **Permissões da role de pagamento:** `GetItem`, `Query` e `UpdateItem` só nessa tabela, sem `PutItem`, `DeleteItem`, `Scan` nem administração. As tarefas são criadas pela sua credencial.
+
 ## Deploy manual
 
 Os comandos abaixo são executados por uma pessoa, no terminal, dentro de `infra/`. O CI nunca os executa. Os valores entre `<>` são da sua conta e **não vão para o Git**.
@@ -59,7 +64,7 @@ Os comandos abaixo são executados por uma pessoa, no terminal, dentro de `infra
    npx cdk diff -c pagadorLocal=<ARN-da-role>
    ```
 
-5. **Implantar.** Cria a chave, que começa a ser cobrada, e a role. O CDK pede confirmação das mudanças de IAM:
+5. **Implantar.** Cria a chave, que começa a ser cobrada, a role e a tabela do orçamento, que só cobra por uso. O CDK pede confirmação das mudanças de IAM:
 
    ```sh
    npx cdk deploy -c pagadorLocal=<ARN-da-role>
@@ -71,7 +76,7 @@ Implantar sem `-c pagadorLocal` não deixa ninguém assumir a role: a trust poli
 
 ## Limpeza no fim do desafio
 
-`npx cdk destroy` remove a role, mas **mantém a chave**, para não trancar por engano o USDC da carteira. Para parar a cobrança, agende a exclusão da chave. O saldo que sobrar fica na carteira: o buyer só paga o seller, até 0,03 USDC por vez, e não transfere para fora. Como é USDC de teste, aceitar perder o saldo é o caminho esperado. Há 7 dias para cancelar:
+`npx cdk destroy` remove a role e a tabela do orçamento, mas **mantém a chave**, para não trancar por engano o USDC da carteira. Para parar a cobrança, agende a exclusão da chave. O saldo que sobrar fica na carteira: o buyer só paga o seller, até 0,03 USDC por vez, e não transfere para fora. Como é USDC de teste, aceitar perder o saldo é o caminho esperado. Há 7 dias para cancelar:
 
 ```sh
 aws kms schedule-key-deletion --key-id <ChaveId> --pending-window-in-days 7

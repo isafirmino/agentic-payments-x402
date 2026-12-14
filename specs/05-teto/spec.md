@@ -76,7 +76,7 @@ Depois de assinar, só a blockchain confirma um gasto. O buyer consulta o contra
   - ciclo da reserva com repositório e blockchain simulados: cada transição de estado, falha antes da assinatura, sucesso declarado com `authorizationState` falso, conferência antes e depois do prazo, falha de RPC que nunca libera, hash pendente.
 - **Integração no DynamoDB Local, no CI:** criação da tarefa, reserva atômica, motivos de recusa, confirmação e liberação idempotentes, e compras simultâneas que não passam do teto.
 - **Consistência:** os preços do buyer batem com o catálogo do seller.
-- **Infra:** a tabela tem as configurações decididas; a role de pagamento recebe só as ações e os atributos permitidos; o cdk-nag sintetiza sem achados pendentes.
+- **Infra:** a tabela tem as configurações decididas; a role de pagamento recebe só as ações permitidas; o cdk-nag sintetiza sem achados pendentes.
 - **Fluxo completo:** com seller, KMS, tabela e blockchain simulados, teto 0,03 compra a bilheteria e bloqueia a mobilidade sem chamar o KMS.
 - **Verificação manual documentada:** deploy da tabela e execução real com teto 0,03, pela usuária; o CloudTrail mostra um único `Sign`.
 - O CI nunca toca a AWS nem a blockchain.
@@ -88,3 +88,15 @@ Depois de assinar, só a blockchain confirma um gasto. O buyer consulta o contra
 - Buyer em Lambda e job agendado de conferência (Unidade 9).
 - Preço por rota lido do catálogo do seller em tempo de execução.
 - RPC pago ou com chave de API.
+
+## Emenda — 2026-12-14
+
+Na #33, a restrição por `dynamodb:Attributes` foi revertida ([ADR 0012](../../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)). As condições do DynamoDB não limitam valores, a role precisa escrever `disponivel`, e ela já tem `kms:Sign`, que assina sem ver o conteúdo.
+
+O critério "O teto é imutável: nenhuma operação do buyer o altera, e a role de pagamento não tem permissão de IAM para escrevê-lo nem para criar tarefas" passa a ser: "O teto é imutável: nenhuma operação do buyer o escreve depois da criação, e uma tarefa cujo saldo, reservas e gastos não somam o teto é recusada". A decisão "a restrição é por IAM" e o teste dos "atributos permitidos" deixam de valer. No lugar:
+
+- a role de pagamento só tem `GetItem`, `Query` e `UpdateItem` na tabela do orçamento, sem `PutItem`, `DeleteItem`, `Scan` nem administração. Com `UpdateItem` ela ainda consegue criar e reescrever itens; isso não muda o modelo de ameaça;
+- toda escrita do buyer na tabela leva condição de existência, para não criar item por engano;
+- o teto é imutável pelo código, com teste, e cada leitura confere `disponivel + reservado + gastoConfirmado = teto`, recusando a tarefa inconsistente;
+- a proteção contra o chat e o modelo é a fronteira entre agente e buyer: é requisito da Unidade 6 que o agente rode sem credencial que assuma a role de pagamento ou acesse a tabela;
+- a seção 5 do README recomenda manter pouco USDC na carteira.
