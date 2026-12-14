@@ -81,3 +81,19 @@ repos:
         language: system
         files: ^buyer/.*\.ts$
         pass_filenames: false
+      - id: ruff-format-agent
+        name: ruff format (agent)
+        entry: bash -c 'cd agent && uv run --locked ruff format "${@#agent/}"' --
+        language: system
+        files: ^agent/.*\.py$
+      - id: ruff-agent
+        name: ruff check (agent)
+        entry: bash -c 'cd agent && uv run --locked ruff check --fix "${@#agent/}"' --
+        language: system
+        files: ^agent/.*\.py$
+      - id: mypy-agent
+        name: mypy (agent)
+        entry: bash -c 'cd agent && uv run --locked mypy'
+        language: system
+        files: ^agent/(.*\.py|pyproject\.toml|uv\.lock)$
+        pass_filenames: false

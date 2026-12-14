@@ -18,7 +18,7 @@ Fatos a confirmar na implementação, com consulta externa autorizada pela usuá
 
 | Ordem | Task | O que muda |
 |---|---|---|
-| 1 | #123 Pacote `agent/` e pipeline Python | `agent/pyproject.toml` com uv, ruff, mypy e pytest; `agent/uv.lock`. Jobs de Python no `.github/workflows/pr.yml`, CodeQL de Python e Dependabot de pip. README do pacote. |
+| 1 | #123 Pacote `agent/` e pipeline Python | `agent/pyproject.toml` com uv, ruff, mypy e pytest; `agent/uv.lock`. Jobs de Python no `.github/workflows/pr.yml`, CodeQL de Python e Dependabot do uv. README do pacote. |
 | 2 | #124 Serviço HTTP do buyer e criação da tarefa | `buyer/src/servico.ts`: `POST /tarefas/{tarefaId}/compras` e `GET /tarefas/{tarefaId}`, só em `127.0.0.1`, com o cliente pagador da Unidade 5 por compra.<br>`buyer/src/scripts/serve-compras.ts` (`npm run servico`) e `buyer/src/scripts/create-tarefa.ts` (`npm run criar-tarefa -- <teto>`).<br>`contrato/` na raiz, com exemplos de pedido e resposta em JSON, verificados no vitest. |
 | 3 | #39 Ferramenta de consulta ao catálogo gratuito | `agent/agente/catalogo.py`: `consultar_catalogo`, com `GET /catalogo` no seller e validação por esquema. |
 | 4 | #40 Ferramentas de compra das três rotas | `agent/agente/buyer.py`: cliente HTTP do contrato, verificado contra os exemplos de `contrato/`.<br>`agent/agente/ferramentas.py`: `comprar_agenda`, `comprar_bilheteria` e `comprar_trajeto`, com o id da tarefa vindo do `invocation_state`, dado validado por esquema por rota, recusa tipada e cache por conversa. |
