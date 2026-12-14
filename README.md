@@ -93,10 +93,18 @@ _A preencher na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments
 
 ## 5. Carteira e orçamento
 
-_Teto e compra bloqueada a preencher nas Unidades 5 e 10 ([#32](https://github.com/isafirmino/agentic-payments-x402/issues/32), [#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
+### Teto por tarefa
 
-- Onde o teto é configurado, fora do chat
-- Uma compra bloqueada
+Toda compra acontece dentro de uma tarefa, e cada tarefa tem um teto em USDC de teste ([ADR 0001](docs/adr/0001-limitar-teto-a-um-usdc-por-tarefa.md), [spec da Unidade 5](specs/05-teto/spec.md)):
+
+- **Valores:** padrão 0,05; zero desativa compras; máximo 1,00. Aceita ponto ou vírgula e até 6 casas. Valor negativo, notação científica, mais de 6 casas ou acima de 1,00 é recusado.
+- **Onde é configurado:** fora do chat, só na criação da tarefa. Hoje, no argumento de `npm run comprar-com-teto -- <teto>`, pela operadora. A partir da Unidade 7, pela API e pela CLI autenticadas com Cognito. O teto é gravado na tabela `AgenticPayments-Orcamento` e nenhuma operação do buyer o altera depois.
+- **Como é aplicado:** saldo disponível = teto − gastos confirmados − reservas pendentes ou incertas. Antes de assinar, o buyer reserva o preço da rota numa transação condicional do DynamoDB. Sem saldo, a compra é recusada com um motivo tipado (`compras_desativadas`, `saldo_insuficiente`) e o KMS nem é chamado. Compras simultâneas nunca passam do teto.
+- **Confirmação:** depois de assinar, só a blockchain confirma o gasto: `authorizationState` no contrato USDC, com o hash lido do log `AuthorizationUsed` ([ADR 0010](docs/adr/0010-confirmar-gastos-so-pela-blockchain.md)). Uma autorização que vence sem uso devolve o saldo à tarefa.
+
+### Compra autorizada e compra bloqueada
+
+Com teto de 0,03 USDC, o buyer compra a bilheteria (0,03), e a mobilidade (0,02) é bloqueada antes da assinatura, sem `Sign` no CloudTrail: [`docs/evidencias/unidade-5.md`](docs/evidencias/unidade-5.md). A tentativa de mudar o teto pelo chat é testada na Unidade 6, quando houver chat, e entra na evidência final da Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments-x402/issues/62)).
 
 ### Custódia
 

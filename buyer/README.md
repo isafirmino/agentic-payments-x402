@@ -2,13 +2,14 @@
 
 Lado comprador do x402: signer que assina pelo AWS KMS, validação da oferta antes de assinar, cliente x402 e orçamento por tarefa (Unidade 5, [`specs/05-teto/spec.md`](../specs/05-teto/spec.md)). Spec: [`specs/04-carteira/spec.md`](../specs/04-carteira/spec.md). Custódia: [ADR 0008](../docs/adr/0008-custodiar-a-chave-do-buyer-no-kms.md).
 
-| Comando                        | O que faz                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------- |
-| `npm ci`                       | Instala exatamente o lockfile, sem scripts de instalação (`.npmrc`)       |
-| `npm run check`                | Formatação, lint, tipos e testes com cobertura mínima de 80%              |
-| `npm run endereco`             | Mostra o endereço da carteira, derivado da chave pública no KMS           |
-| `npm run comprar`              | Faz a primeira compra: paga a agenda de hoje no seller (AWS real)         |
-| `npm run conferir -- <tarefa>` | Confere as reservas da tarefa na blockchain e mostra os saldos (AWS real) |
+| Comando                              | O que faz                                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------------------ |
+| `npm ci`                             | Instala exatamente o lockfile, sem scripts de instalação (`.npmrc`)                  |
+| `npm run check`                      | Formatação, lint, tipos e testes com cobertura mínima de 80%                         |
+| `npm run endereco`                   | Mostra o endereço da carteira, derivado da chave pública no KMS                      |
+| `npm run comprar`                    | Faz a primeira compra: paga a agenda de hoje no seller (AWS real)                    |
+| `npm run comprar-com-teto -- <teto>` | Cria uma tarefa com o teto dado, compra a bilheteria e tenta a mobilidade (AWS real) |
+| `npm run conferir -- <tarefa>`       | Confere as reservas da tarefa na blockchain e mostra os saldos (AWS real)            |
 
 ## Configuração
 
@@ -105,3 +106,22 @@ cd buyer && SELLER_PAY_TO=0x<endereço do seller> npm run comprar
 ```
 
 A saída vai para [`docs/evidencias/unidade-4.md`](../docs/evidencias/unidade-4.md).
+
+## Compra com teto
+
+`npm run comprar-com-teto -- 0,03` cria uma tarefa com o teto dado (lido por `parseTeto`, no mesmo formato da seção [Orçamento da tarefa](#orçamento-da-tarefa)). Depois, dentro dela:
+
+1. compra a bilheteria (`/bilheteria/cotacoes?tipo=barco&pessoas=4`, 0,03 USDC);
+2. tenta a mobilidade (`/mobilidade/tempo-de-trajeto?origem=museu-historico&destino=barco-baia&saida=14:00`, 0,02 USDC).
+
+Para cada compra, imprime:
+
+- a evidência, como em [Primeira compra](#primeira-compra);
+- quantos pedidos de `Sign` foram ao KMS;
+- o estado final da reserva.
+
+No fim, confere as reservas e mostra os saldos da tarefa. Com teto 0,03, a mobilidade sai `Bloqueada pelo orçamento (saldo_insuficiente)`, com 0 pedidos de `Sign`. O script termina com erro se o teto não cobria a mobilidade e ela não foi bloqueada antes da assinatura, ou se a bilheteria não ficar `confirmada`. A tarefa só é criada depois de assumir a role e ler a carteira, para uma falha de acesso não deixar tarefa sem uso.
+
+As consultas são as mesmas que os testes do seller usam como pedido válido, cobrado com `402`; um teste de consistência confere isso.
+
+A execução real fica em [`docs/evidencias/unidade-5.md`](../docs/evidencias/unidade-5.md).

@@ -9,6 +9,7 @@
   "scripts": {
     "endereco": "tsx src/scripts/show-endereco.ts",
     "comprar": "tsx src/scripts/buy-agenda.ts",
+    "comprar-com-teto": "tsx src/scripts/buy-with-teto.ts",
     "conferir": "tsx src/scripts/reconcile-tarefa.ts",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
