@@ -74,3 +74,33 @@ export async function assumeRolePagamento(sts: ClienteSts): Promise<ResultadoSes
     return { ok: false, erro: getMensagemDeFalhaDoSts(erro) };
   }
 }
+
+export const RENOVAR_ANTES_DE_EXPIRAR_MS = 5 * 60 * 1000;
+
+export type ObterSessao = () => Promise<ResultadoSessao>;
+
+export function createSessaoRenovavel(
+  assumir: ObterSessao,
+  agora: () => number = Date.now,
+): ObterSessao {
+  let atual: Credenciais | undefined;
+  let pendente: Promise<ResultadoSessao> | undefined;
+  return () => {
+    if (atual !== undefined && atual.expiration.getTime() - agora() > RENOVAR_ANTES_DE_EXPIRAR_MS) {
+      return Promise.resolve({ ok: true, credenciais: atual });
+    }
+    pendente ??= assumir()
+      .catch((erro: unknown): ResultadoSessao => ({
+        ok: false,
+        erro: getMensagemDeFalhaDoSts(erro),
+      }))
+      .then((resultado) => {
+        atual = resultado.ok ? resultado.credenciais : undefined;
+        return resultado;
+      })
+      .finally(() => {
+        pendente = undefined;
+      });
+    return pendente;
+  };
+}

@@ -18,7 +18,7 @@ export const SEGUNDOS_DE_RETENCAO = DIAS_DE_RETENCAO * 86_400;
 export const USUARIO_LOCAL = 'local';
 
 const SEGUNDOS_POR_DIA = 86_400;
-const ID_DA_TAREFA = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const ID_DA_TAREFA = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const USUARIO = /^[\w@.+-]{1,128}$/;
 const NOME_DE_ERRO = /^\w{1,64}$/;
 const NUMERO_FORA_DA_FAIXA = 'outside SAFE_INTEGER bounds';

@@ -2,14 +2,16 @@
 
 Lado comprador do x402: signer que assina pelo AWS KMS, validação da oferta antes de assinar, cliente x402 e orçamento por tarefa (Unidade 5, [`specs/05-teto/spec.md`](../specs/05-teto/spec.md)). Spec: [`specs/04-carteira/spec.md`](../specs/04-carteira/spec.md). Custódia: [ADR 0008](../docs/adr/0008-custodiar-a-chave-do-buyer-no-kms.md).
 
-| Comando                              | O que faz                                                                            |
-| ------------------------------------ | ------------------------------------------------------------------------------------ |
-| `npm ci`                             | Instala exatamente o lockfile, sem scripts de instalação (`.npmrc`)                  |
-| `npm run check`                      | Formatação, lint, tipos e testes com cobertura mínima de 80%                         |
-| `npm run endereco`                   | Mostra o endereço da carteira, derivado da chave pública no KMS                      |
-| `npm run comprar`                    | Faz a primeira compra: paga a agenda de hoje no seller (AWS real)                    |
-| `npm run comprar-com-teto -- <teto>` | Cria uma tarefa com o teto dado, compra a bilheteria e tenta a mobilidade (AWS real) |
-| `npm run conferir -- <tarefa>`       | Confere as reservas da tarefa na blockchain e mostra os saldos (AWS real)            |
+| Comando                              | O que faz                                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `npm ci`                             | Instala exatamente o lockfile, sem scripts de instalação (`.npmrc`)                      |
+| `npm run check`                      | Formatação, lint, tipos e testes com cobertura mínima de 80%                             |
+| `npm run endereco`                   | Mostra o endereço da carteira, derivado da chave pública no KMS                          |
+| `npm run comprar`                    | Faz a primeira compra: paga a agenda de hoje no seller (AWS real)                        |
+| `npm run comprar-com-teto -- <teto>` | Cria uma tarefa com o teto dado, compra a bilheteria e tenta a mobilidade (AWS real)     |
+| `npm run criar-tarefa -- <teto>`     | Cria uma tarefa com o teto dado, com a credencial da operadora, e mostra o id (AWS real) |
+| `npm run servico`                    | Sobe o serviço de compras para o agente em `127.0.0.1` (AWS real)                        |
+| `npm run conferir -- <tarefa>`       | Confere as reservas da tarefa na blockchain e mostra os saldos (AWS real)                |
 
 ## Configuração
 
@@ -17,6 +19,7 @@ Lado comprador do x402: signer que assina pelo AWS KMS, validação da oferta an
 | ---------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SELLER_PAY_TO`        | Sim         | Endereço que o seller deve anunciar no `402`, com checksum EIP-55 válido (ou todo em minúsculas). Oferta com outro destinatário não é assinada. Não é segredo.                                                       |
 | `SELLER_URL`           | Não         | Origem do seller (padrão: `http://localhost:3000`). `https`, ou `http` só para `localhost`, sem caminho, credenciais, query ou fragmento.                                                                            |
+| `BUYER_PORT`           | Não         | Porta do serviço de compras (padrão: `3001`, o mesmo `BUYER_URL` padrão do agente).                                                                                                                                  |
 | `BASE_SEPOLIA_RPC_URL` | Não         | Nó da Base Sepolia para as leituras da conferência (padrão: `https://sepolia.base.org`). Só `https`, sem usuário, senha ou fragmento. Se o provedor puser uma chave na URL, ela nunca aparece nas mensagens de erro. |
 
 Região (`us-east-1`, [ADR 0009](../docs/adr/0009-usar-us-east-1-na-conta-do-desafio-1.md)), chave (`alias/agentic-payments-buyer`) e role (`AgenticPayments-Pagamento`) ficam no código, não em configuração. O ARN da role é montado em tempo de execução com a conta da credencial em uso, para nenhum número de conta ficar em variável de ambiente. Nenhuma chave privada passa pelo buyer: a assinatura é feita pelo KMS, assumindo a role de pagamento.
@@ -125,3 +128,23 @@ No fim, confere as reservas e mostra os saldos da tarefa. Com teto 0,03, a mobil
 As consultas são as mesmas que os testes do seller usam como pedido válido, cobrado com `402`; um teste de consistência confere isso.
 
 A execução real fica em [`docs/evidencias/unidade-5.md`](../docs/evidencias/unidade-5.md).
+
+## Serviço para o agente
+
+O agente ([`agent/`](../agent/README.md)) não compra nada sozinho: ele pede ao serviço do buyer, que aplica o teto, valida a oferta e assina, assumindo a role de pagamento ([ADR 0013](../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)). O contrato, com exemplos de cada resposta, está em [`contrato/`](../contrato/README.md).
+
+Com o perfil SSO ativo e o seller rodando (comandos executados pela usuária):
+
+```sh
+npm run criar-tarefa -- 0,05
+npm run servico
+```
+
+- `POST /tarefas/{tarefaId}/compras` com `{rota, consulta}`: o serviço monta a URL a partir do `SELLER_URL` e do caminho fixo da rota, então o agente nunca escolhe para onde a compra vai. A consulta é repassada ao seller, que valida os parâmetros antes de pedir pagamento.
+- `GET /tarefas/{tarefaId}`: confere as reservas incertas na blockchain e devolve os saldos e as compras, com o hash de cada liquidação já conhecido. Não busca o hash que faltar, porque isso pode passar de 20 leituras na RPC (ADR 0010); quem faz isso é o `npm run conferir`. Se a RPC falhar, devolve o que está gravado, com um aviso.
+- Não há rota para criar tarefa nem para mudar o teto: a tarefa é criada pela operadora, com a credencial dela.
+- O `POST` não é idempotente: cada pedido pode pagar. Quem chama nunca repete sozinho; depois de uma falha, consulta o `GET`.
+
+A role é assumida na partida e renovada quando faltam 5 minutos para a sessão de 15 expirar; a chamada ao seller tem limite de 60 s. Cada pedido gera uma linha de log em JSON (evento, status, tarefa, rota e estado), sem dado de assinatura.
+
+Enquanto o serviço for local, ele escuta só em `127.0.0.1`, sem token: qualquer processo da máquina pode pedir uma compra, sempre dentro do teto de uma tarefa existente. Token chega na Unidade 7; permissão do IAM, na Unidade 9. Contra páginas abertas no navegador, o serviço recusa pedido com `Origin` ou `Sec-Fetch-Site`, exige `Content-Type: application/json` (o que força o preflight, que ele não responde) e só aceita `Host` `127.0.0.1` ou `localhost` na porta dele, contra DNS rebinding. Corpo acima de 8 KB e dado do seller acima de 64 KB são recusados.

@@ -30,3 +30,19 @@ A #38 pedia o agente rodando no Bedrock AgentCore já na Unidade 6. No AgentCore
 - Enquanto for local, qualquer processo da máquina pode pedir compra ao buyer, sempre dentro do teto de uma tarefa existente. Esse limite fica no README até a Unidade 7 (token) e a Unidade 9 (IAM).
 - O critério "Roda no Bedrock AgentCore" sai da Unidade 6 e entra na Unidade 9.
 - Se o buyer mudar de transporte na Unidade 9 (invocação de Lambda em vez de HTTP), o corpo do contrato continua o mesmo; muda só o cliente nas ferramentas do agente.
+
+## Emenda — 2026-12-14 (#124)
+
+O serviço local tem um atacante que o contexto original não considerava: uma página aberta no navegador da operadora pode mandar pedidos para `127.0.0.1`. Por isso, o serviço:
+
+- recusa pedidos com `Origin` ou `Sec-Fetch-Site`, que todo navegador atual manda e o cliente do agente não manda;
+- exige `Content-Type: application/json` no `POST`, o que obriga o navegador a um preflight, que o serviço não responde;
+- só aceita `Host` igual a `127.0.0.1:<porta>` ou `localhost:<porta>`, contra DNS rebinding.
+
+Fica um risco residual: um navegador antigo, sem `Sec-Fetch-Site`, pode disparar um `GET /tarefas/{id}` sem ler a resposta. Esse pedido só roda a conferência, que é segura, e exige conhecer o UUID da tarefa.
+
+O `POST` não é idempotente: cada pedido pode assinar e pagar. O cliente nunca o repete sozinho e, depois de uma falha, consulta o `GET`. Uma chave de idempotência mudaria o contrato e fica para quando houver necessidade.
+
+O formato exato das respostas fica em `contrato/README.md`.
+
+Na Unidade 9, o transporte muda para invocação de Lambda, e a defesa contra o navegador passa a ser a permissão do IAM.

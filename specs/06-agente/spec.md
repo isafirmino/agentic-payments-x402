@@ -49,14 +49,11 @@ Nesta unidade, o agente roda localmente, num chat no terminal, e chama o buyer l
 ## Decisões de implementação
 
 - **Onde roda:** o agente roda localmente nesta unidade e chama um buyer local por HTTP. O critério "Roda no Bedrock AgentCore" da #38 vai para a Unidade 9, quando o buyer e o seller também estão na AWS ([ADR 0013](../../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)).
-- **Contrato do buyer:** o mesmo da Lambda da Unidade 9.
-  - `POST /tarefas/{tarefaId}/compras` com `{rota, consulta}`:
-    - `rota` é `agenda`, `bilheteria` ou `mobilidade`, validada contra a tabela de preços do buyer;
-    - `consulta` são os parâmetros da rota, repassados ao seller, que os valida;
-    - sucesso: `{estado, valor, hash?, saldoDisponivel, dado}`;
-    - recusa: `{erro: {tipo, motivo, mensagem}, saldoDisponivel?}`, com os tipos de erro que o buyer já tem.
-  - `GET /tarefas/{tarefaId}`: saldos e compras da tarefa (rota, valor, estado e hash).
-  - O serviço escuta só em `127.0.0.1`, sem token. Qualquer processo da máquina pode pedir uma compra, sempre dentro do teto de uma tarefa existente. Token entra na Unidade 7; permissão do IAM, na Unidade 9.
+- **Contrato do buyer:** o mesmo da Lambda da Unidade 9. O formato exato de cada resposta, os status e as regras para o cliente estão em `contrato/README.md`, que é a fonte da verdade, com exemplos verificados nos dois pacotes.
+  - `POST /tarefas/{tarefaId}/compras` com `{rota, consulta}`. A `rota` é `agenda`, `bilheteria` ou `mobilidade`, e a URL do seller é montada pelo buyer a partir dela; a `consulta` são os parâmetros, repassados ao seller, que os valida. O sucesso traz a reserva, o estado, o valor, o hash quando já houver, o saldo e o dado. A recusa traz `{erro: {tipo, motivo, mensagem}}`, com o saldo e a compra quando houver.
+  - `GET /tarefas/{tarefaId}`: saldos e compras da tarefa (rota, valor, estado e hash), depois de conferir as reservas incertas na blockchain. A busca de hash fica para a confirmação e o comando de conferência (ADR 0010).
+  - O `POST` não é idempotente: o cliente nunca o repete sozinho, e depois de uma falha consulta o `GET`.
+  - O serviço escuta só em `127.0.0.1`, sem token, e recusa pedidos de navegador. Qualquer processo da máquina pode pedir uma compra, sempre dentro do teto de uma tarefa existente. Token entra na Unidade 7; permissão do IAM, na Unidade 9.
 - **Tarefa:** criada pela operadora por um script do buyer, com a credencial dela e o teto por argumento. O chat recebe o id ao iniciar, e ele chega às ferramentas pelo `invocation_state` do Strands. A tarefa vale para a conversa inteira; o histórico fica em memória nesta unidade e é persistido na Unidade 7.
 - **Credenciais:** o processo do buyer assume a role de pagamento. O processo do agente usa só o Bedrock e não tem permissão para assumir essa role nem para acessar a tabela ([ADR 0012](../../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)).
 - **Quem decide:** o modelo decide quando comprar, guiado pelos critérios explícitos do prompt. O código garante as regras duras: teto, rota, oferta e total ([ADR 0014](../../docs/adr/0014-decidir-a-compra-pelo-modelo-com-criterios-explicitos.md)).
