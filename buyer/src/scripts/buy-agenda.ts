@@ -40,6 +40,7 @@ const fetchPagador = createClientePagador({
   kms,
   carteira,
   payTo: config.config.payTo,
+  sellerUrl: config.config.sellerUrl,
   fetch: createFetchRegistrado(globalThis.fetch, registro),
 });
 

@@ -5,10 +5,10 @@ import {
   NOME_EIP712,
   PRAZO_MAXIMO_SEGUNDOS,
   REDE,
-  VALOR_MAXIMO_UNIDADES,
   VERSAO_EIP712,
 } from '../src/validate-oferta.js';
 import { NOME_DA_TABELA } from '../src/config.js';
+import { ROTAS_PAGAS } from '../src/precos.js';
 
 const OFERTAS_DO_SELLER = readFileSync(
   new URL('../../seller/src/ofertas.ts', import.meta.url),
@@ -28,12 +28,19 @@ describe('consistência com o catálogo do seller', () => {
     expect(OFERTAS_DO_SELLER).toContain(`versaoEip712: '${VERSAO_EIP712}',`);
   });
 
-  it('limita cada compra ao maior preço do catálogo', () => {
-    const precos = [...OFERTAS_DO_SELLER.matchAll(/precoUnidades: ([\d_]+),/g)].map((m) =>
-      BigInt((m[1] ?? '').replaceAll('_', '')),
+  it('usa as mesmas rotas e os mesmos preços do catálogo', () => {
+    const catalogo = Object.fromEntries(
+      [...OFERTAS_DO_SELLER.matchAll(/rota: '([^']+)',\s+precoUnidades: ([\d_]+),/g)].map((m) => [
+        m[1] ?? '',
+        BigInt((m[2] ?? '').replaceAll('_', '')),
+      ]),
     );
-    expect(precos).toHaveLength(3);
-    expect(VALOR_MAXIMO_UNIDADES).toBe(precos.reduce((a, b) => (a > b ? a : b)));
+    expect(Object.keys(catalogo)).toHaveLength(
+      [...OFERTAS_DO_SELLER.matchAll(/precoUnidades: \d/g)].length,
+    );
+    expect(catalogo).toEqual(
+      Object.fromEntries(Object.values(ROTAS_PAGAS).map((rota) => [rota.caminho, rota.valor])),
+    );
   });
 
   it('aceita exatamente o prazo que o seller anuncia', () => {

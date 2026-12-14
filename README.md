@@ -165,7 +165,7 @@ Em 13/12/2026, o buyer pagou 0,01 USDC pela agenda na Base Sepolia, assinando pe
 
 A chave custa cerca de US$ 1 por mês enquanto existir e fica retida num `cdk destroy`, para um destroy por engano não trancar o USDC. No fim do desafio: rodar `cdk destroy` e agendar a exclusão da chave pelo `ChaveId` guardado no deploy, com 7 dias para cancelar. Os comandos estão em [`infra/README.md`](infra/README.md#limpeza-no-fim-do-desafio).
 
-O saldo que sobrar na carteira fica nela. O buyer não sabe transferir para fora: o signer só assina pagamentos ao `SELLER_PAY_TO`, até 0,03 USDC por vez, e a carteira não tem ETH para gás. Como é USDC de teste, sem valor, aceitar perder o saldo é o caminho esperado. Dentro dos 7 dias, a exclusão ainda pode ser cancelada (`CancelKeyDeletion`); voltar a assinar com essa chave exige reescrever a key policy (`PutKeyPolicy`), porque o deploy novo cria outra role e outra chave.
+O saldo que sobrar na carteira fica nela. O buyer não sabe transferir para fora: o signer só assina pagamentos ao `SELLER_PAY_TO`, pelo preço exato de cada rota (no máximo 0,03 USDC), e a carteira não tem ETH para gás. Como é USDC de teste, sem valor, aceitar perder o saldo é o caminho esperado. Dentro dos 7 dias, a exclusão ainda pode ser cancelada (`CancelKeyDeletion`); voltar a assinar com essa chave exige reescrever a key policy (`PutKeyPolicy`), porque o deploy novo cria outra role e outra chave.
 
 A stack `CDKToolkit` do bootstrap fica fora do `cdk destroy`. Ela é da conta e da região, e o Desafio 1 também usa o CDK em `us-east-1`; só remova se nenhum dos dois projetos for mais usar o CDK.
 

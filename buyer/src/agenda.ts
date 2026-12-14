@@ -1,4 +1,6 @@
-export const ROTA_DA_AGENDA = '/agenda/cotacoes';
+import { ROTAS_PAGAS } from './precos.js';
+
+export const ROTA_DA_AGENDA = ROTAS_PAGAS.agenda.caminho;
 export const FUSO_DO_DESTINO = 'America/Sao_Paulo';
 
 export function getDataNoDestino(agora: Date): string {

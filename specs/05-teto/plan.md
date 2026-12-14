@@ -35,3 +35,10 @@ Os ADRs 0010 (gastos confirmados só pela blockchain) e 0011 (tabela única com 
 - A role de pagamento só tem `GetItem`, `Query` e `UpdateItem` ([ADR 0012](../../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)). Na #35, a reserva é criada por `Update` dentro de `TransactWriteItems` (o IAM avalia cada item pela ação dele), nunca por `Put`.
 - Como `Update` cria o item quando ele não existe, todo `Update` no item da tarefa leva `attribute_exists(pk)`; a criação da reserva leva `attribute_not_exists(pk)`; as transições levam `attribute_exists(pk)` e o estado esperado. Testar no DynamoDB Local que uma tarefa inexistente não ganha item-fantasma e é recusada como `tarefa_inexistente`.
 - O DynamoDB Local ignora IAM. Um teste unitário intercepta os comandos do caminho de pagamento e confere que só aparecem `Get`, `Query`, `Update` e `TransactWrite` com itens `Update`.
+
+## Notas da #34 para as próximas tasks
+
+- O gancho `onBeforePaymentCreation` não recebe a URL da requisição (`PaymentCreationContext` só traz `paymentRequired` e `selectedRequirements`), e o `resource` da oferta vem do seller. Por isso `validateOferta` recebe o `valor`, e o cliente resolve o preço pela URL que ele mesmo chama, com `getPrecoDaRota(url, sellerUrl)`, que devolve `{ id, valor }` e exige a origem do `SELLER_URL`.
+- O signer e os ganchos são criados por chamada, com o valor esperado. Na #35, a reserva entra como último gancho, grava `id` e `valor`, e precisa ser liberada também quando o signer recusa depois dela (pelo `onPaymentCreationFailure`), com teste.
+- Na #35, definir um contrato de erro único para o `FetchPagador` que distinga pedido inválido (rota, tarefa), orçamento (teto) e oferta adulterada, antes que o agente da Unidade 6 dependa do formato atual.
+- Requisito para a Unidade 6: a interface que o agente usa recebe o `IdOferta` e os parâmetros, e o buyer monta a URL a partir da configuração. O agente nunca entrega uma URL.

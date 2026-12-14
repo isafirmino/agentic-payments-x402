@@ -5,12 +5,14 @@ import { wrapFetchWithPayment } from '@x402/fetch';
 import type { Carteira } from './kms.js';
 import { createSignerKms } from './signer.js';
 import type { ClienteKmsAssinatura } from './signer.js';
-import { REDE, createValidacaoAntesDeAssinar } from './validate-oferta.js';
+import { getPrecoDaRota } from './precos.js';
+import { OfertaRecusadaError, REDE, createValidacaoAntesDeAssinar } from './validate-oferta.js';
 
 export interface OpcoesDoClientePagador {
   kms: ClienteKmsAssinatura;
   carteira: Carteira;
   payTo: `0x${string}`;
+  sellerUrl: string;
   fetch?: typeof globalThis.fetch;
   agora?: () => number;
 }
@@ -40,18 +42,28 @@ function capturarFalha(
 }
 
 export function createClientePagador(opcoes: OpcoesDoClientePagador): FetchPagador {
-  const { kms, carteira, payTo, agora } = opcoes;
-  const signer = createSignerKms({
-    kms,
-    keyId: carteira.keyId,
-    endereco: carteira.endereco,
-    payTo,
-    ...(agora === undefined ? {} : { agora }),
-  });
-  const ganchosAntesDeAssinar = [createValidacaoAntesDeAssinar({ payTo })];
+  const { kms, carteira, payTo, sellerUrl, agora } = opcoes;
   const fetchBase = createFetchSemRedirecionar(opcoes.fetch ?? globalThis.fetch);
 
   return async (entrada, init) => {
+    const preco = getPrecoDaRota(entrada, sellerUrl);
+    if (preco === undefined) {
+      throw new OfertaRecusadaError({
+        motivo: 'rota',
+        mensagem:
+          'Rota recusada; o buyer só compra agenda, bilheteria e mobilidade, no seller configurado.',
+      });
+    }
+    const { valor } = preco;
+    const signer = createSignerKms({
+      kms,
+      keyId: carteira.keyId,
+      endereco: carteira.endereco,
+      payTo,
+      valor,
+      ...(agora === undefined ? {} : { agora }),
+    });
+    const ganchosAntesDeAssinar = [createValidacaoAntesDeAssinar({ payTo, valor })];
     const tentativa: Tentativa = { falha: undefined };
     const x402 = new x402Client().register(REDE, new ExactEvmScheme(signer));
     for (const gancho of ganchosAntesDeAssinar) {

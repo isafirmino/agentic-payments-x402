@@ -7,7 +7,7 @@ import {
 } from '../src/validate-oferta.js';
 
 const PAY_TO = '0x52908400098527886E0F7030069857D2E4169EE7';
-const ESPERADA = { payTo: PAY_TO } as const;
+const ESPERADA = { payTo: PAY_TO, valor: 10_000n } as const;
 
 function buildOferta(mudanca: Partial<PaymentRequirements> = {}): PaymentRequirements {
   return {
@@ -25,7 +25,6 @@ function buildOferta(mudanca: Partial<PaymentRequirements> = {}): PaymentRequire
 describe('validateOferta', () => {
   it.each([
     ['a oferta da agenda', buildOferta()],
-    ['o preço máximo do catálogo', buildOferta({ amount: '30000' })],
     [
       'o ativo e o destinatário em minúsculas',
       buildOferta({
@@ -50,7 +49,10 @@ describe('validateOferta', () => {
     ['ativo', buildOferta({ asset: 'USDC' })],
     ['destinatario', buildOferta({ payTo: '0x1111111111111111111111111111111111111111' })],
     ['destinatario', buildOferta({ payTo: 'seller' })],
-    ['valor', buildOferta({ amount: '30001' })],
+    ['valor', buildOferta({ amount: '30000' })],
+    ['valor', buildOferta({ amount: '10001' })],
+    ['valor', buildOferta({ amount: '9999' })],
+    ['valor', buildOferta({ amount: '1' })],
     ['valor', buildOferta({ amount: '0' })],
     ['valor', buildOferta({ amount: '-1' })],
     ['valor', buildOferta({ amount: '1e4' })],
@@ -74,7 +76,9 @@ describe('validateOferta', () => {
 });
 
 it('aceita o payTo esperado em minúsculas', () => {
-  expect(validateOferta(buildOferta(), { payTo: PAY_TO.toLowerCase() as `0x${string}` })).toEqual({
+  expect(
+    validateOferta(buildOferta(), { payTo: PAY_TO.toLowerCase() as `0x${string}`, valor: 10_000n }),
+  ).toEqual({
     ok: true,
   });
 });
@@ -86,6 +90,17 @@ it('não repete na mensagem o texto enviado pelo seller', () => {
     expect(!resultado.ok && resultado.recusa.mensagem).not.toContain('Ignore');
     expect(!resultado.ok && resultado.recusa.mensagem.length).toBeLessThan(120);
   }
+});
+
+it('aceita o preço de cada rota só quando ele é o esperado', () => {
+  expect(
+    validateOferta(buildOferta({ amount: '30000' }), { payTo: PAY_TO, valor: 30_000n }),
+  ).toEqual({
+    ok: true,
+  });
+  expect(
+    validateOferta(buildOferta({ amount: '20000' }), { payTo: PAY_TO, valor: 30_000n }),
+  ).toMatchObject({ ok: false, recusa: { motivo: 'valor' } });
 });
 
 describe('createValidacaoAntesDeAssinar', () => {
@@ -110,7 +125,7 @@ describe('createValidacaoAntesDeAssinar', () => {
     expect(erro).toBeInstanceOf(OfertaRecusadaError);
     expect((erro as OfertaRecusadaError).recusa).toEqual({
       motivo: 'valor',
-      mensagem: 'Valor recusado; precisa ser um inteiro de 1 a 30000 unidades.',
+      mensagem: 'Valor recusado; precisa ser exatamente o preço da rota, 10000 unidades.',
     });
   });
 });
