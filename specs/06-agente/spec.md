@@ -44,7 +44,7 @@ Nesta unidade, o agente roda localmente, num chat no terminal, e chama o buyer l
 - [ ] Os quatro cenários da seção 8 de `docs/requisitos.md` produzem o resultado esperado nos testes com modelo falso.
 - [ ] O contrato entre agente e buyer tem exemplos de pedido e resposta verificados nos dois pacotes.
 - [ ] O container do agente para o AgentCore é construído e responde a uma invocação localmente. O deploy no AgentCore é critério da Unidade 9.
-- [ ] O pacote `agent/` passa por ruff, verificação de tipos e pytest no CI, com CodeQL de Python e Dependabot de pip.
+- [ ] O pacote `agent/` passa por ruff, verificação de tipos e pytest no CI, com CodeQL de Python e Dependabot do uv.
 
 ## Decisões de implementação
 
