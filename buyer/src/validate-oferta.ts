@@ -9,7 +9,6 @@ export const ATIVO_USDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
 export const NOME_EIP712 = 'USDC';
 export const VERSAO_EIP712 = '2';
 export const METODO_DE_TRANSFERENCIA = 'eip3009';
-export const VALOR_MAXIMO_UNIDADES = 30_000n;
 export const PRAZO_MAXIMO_SEGUNDOS = 300;
 
 const VALOR_INTEIRO_POSITIVO = /^[1-9]\d*$/;
@@ -24,7 +23,8 @@ export type MotivoDeRecusa =
   | 'dominio'
   | 'metodo'
   | 'tipo'
-  | 'origem';
+  | 'origem'
+  | 'rota';
 
 export interface Recusa {
   motivo: MotivoDeRecusa;
@@ -35,6 +35,7 @@ export type ResultadoValidacao = { ok: true } | { ok: false; recusa: Recusa };
 
 export interface OfertaEsperada {
   payTo: `0x${string}`;
+  valor: bigint;
 }
 
 export class OfertaRecusadaError extends Error {
@@ -59,10 +60,6 @@ export function isMesmoEndereco(valor: unknown, esperado: `0x${string}`): boolea
   );
 }
 
-export function isValorPermitido(valor: bigint): boolean {
-  return valor > 0n && valor <= VALOR_MAXIMO_UNIDADES;
-}
-
 export function validateOferta(
   requisitos: PaymentRequirements,
   esperada: OfertaEsperada,
@@ -84,11 +81,11 @@ export function validateOferta(
   if (
     typeof amount !== 'string' ||
     !VALOR_INTEIRO_POSITIVO.test(amount) ||
-    !isValorPermitido(BigInt(amount))
+    BigInt(amount) !== esperada.valor
   ) {
     return recusar(
       'valor',
-      `Valor recusado; precisa ser um inteiro de 1 a ${String(VALOR_MAXIMO_UNIDADES)} unidades.`,
+      `Valor recusado; precisa ser exatamente o preço da rota, ${String(esperada.valor)} unidades.`,
     );
   }
   if (

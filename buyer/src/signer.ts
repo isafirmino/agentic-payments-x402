@@ -19,7 +19,6 @@ import {
   PRAZO_MAXIMO_SEGUNDOS,
   VERSAO_EIP712,
   isMesmoEndereco,
-  isValorPermitido,
 } from './validate-oferta.js';
 import type { MotivoDeRecusa, Recusa } from './validate-oferta.js';
 
@@ -45,6 +44,7 @@ export interface OpcoesDoSigner {
   keyId: string;
   endereco: `0x${string}`;
   payTo: `0x${string}`;
+  valor: bigint;
   agora?: () => number;
 }
 
@@ -105,6 +105,7 @@ export function readAutorizacao(
   dados: DadosTipados,
   endereco: `0x${string}`,
   payTo: `0x${string}`,
+  valor: bigint,
   agoraSegundos: number,
 ): ResultadoAutorizacao {
   const { primaryType, types, domain, message } = dados;
@@ -121,8 +122,8 @@ export function readAutorizacao(
   if (!isMesmoEndereco(to, payTo)) {
     return recusar('destinatario', 'A autorização não vai para o seller esperado.');
   }
-  if (typeof value !== 'bigint' || !isValorPermitido(value)) {
-    return recusar('valor', 'O valor da autorização está fora do limite por compra.');
+  if (typeof value !== 'bigint' || value <= 0n || value !== valor) {
+    return recusar('valor', 'O valor da autorização não é o preço da rota.');
   }
   if (
     typeof validAfter !== 'bigint' ||
@@ -194,14 +195,14 @@ async function signDigest(
 }
 
 export function createSignerKms(opcoes: OpcoesDoSigner): ClientEvmSigner {
-  const { kms, keyId } = opcoes;
+  const { kms, keyId, valor } = opcoes;
   const endereco = getAddress(opcoes.endereco);
   const payTo = getAddress(opcoes.payTo);
   const agora = opcoes.agora ?? (() => Math.floor(Date.now() / 1000));
   return {
     address: endereco,
     async signTypedData(dados) {
-      const resultado = readAutorizacao(dados, endereco, payTo, agora());
+      const resultado = readAutorizacao(dados, endereco, payTo, valor, agora());
       if (!resultado.ok) {
         throw new AssinaturaRecusadaError(resultado.recusa);
       }

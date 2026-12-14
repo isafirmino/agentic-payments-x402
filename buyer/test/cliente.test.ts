@@ -87,6 +87,7 @@ function setup(seller: SellerFalso = createSellerFalso()) {
     kms,
     carteira: { endereco: kms.endereco, keyId: KEY_ARN },
     payTo: PAY_TO,
+    sellerUrl: 'http://localhost:3000',
     fetch: createFetchRegistrado(seller.fetch, registro),
   });
   return { kms, registro, fetchPagador, seller };
@@ -187,13 +188,14 @@ describe('createClientePagador', () => {
       kms,
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
       fetch: async (entrada, init) => {
         const pedido = new Request(entrada, init);
         pedidos.push(pedido);
-        if (pedido.url.endsWith('/quebrado')) {
+        if (pedido.url.endsWith('?caso=quebrado')) {
           return new Response('{}', { status: 402 });
         }
-        if (pedido.url.endsWith('/ok')) {
+        if (pedido.url.endsWith('?caso=ok')) {
           await new Promise((pronto) => setTimeout(pronto, 20));
           return valida.fetch(pedido);
         }
@@ -201,20 +203,122 @@ describe('createClientePagador', () => {
       },
     });
     const [ok, recusada] = await Promise.allSettled([
-      fetchPagador('http://localhost:3000/ok'),
-      fetchPagador('http://localhost:3000/ruim'),
+      fetchPagador(`${URL_DA_AGENDA}?caso=ok`),
+      fetchPagador(`${URL_DA_AGENDA}?caso=ruim`),
     ]);
     expect(ok.status).toBe('fulfilled');
     expect(recusada.status === 'rejected' && recusada.reason).toBeInstanceOf(OfertaRecusadaError);
     expect(pedidos.map((pedido) => pedido.redirect)).toEqual(['error', 'error', 'error']);
-    await expect(fetchPagador('http://localhost:3000/ruim')).rejects.toBeInstanceOf(
+    await expect(fetchPagador(`${URL_DA_AGENDA}?caso=ruim`)).rejects.toBeInstanceOf(
       OfertaRecusadaError,
     );
-    const seguinte: unknown = await fetchPagador('http://localhost:3000/quebrado').catch(
+    const seguinte: unknown = await fetchPagador(`${URL_DA_AGENDA}?caso=quebrado`).catch(
       (e: unknown) => e,
     );
     expect(seguinte).not.toBeInstanceOf(OfertaRecusadaError);
     expect((seguinte as Error).message).toMatch(/Failed to parse payment requirements/);
+  });
+
+  it('recusa uma rota sem preço antes de qualquer requisição ao seller', async () => {
+    const { kms, fetchPagador, seller } = setup();
+    const erro: unknown = await fetchPagador('http://localhost:3000/catalogo').catch(
+      (e: unknown) => e,
+    );
+    expect(erro).toBeInstanceOf(OfertaRecusadaError);
+    expect((erro as OfertaRecusadaError).recusa).toEqual({
+      motivo: 'rota',
+      mensagem:
+        'Rota recusada; o buyer só compra agenda, bilheteria e mobilidade, no seller configurado.',
+    });
+    expect(seller.pedidos).toHaveLength(0);
+    expect(kms.pedidos).toHaveLength(0);
+  });
+
+  it('recusa a rota certa em outro host antes de qualquer requisição', async () => {
+    const { kms, fetchPagador, seller } = setup();
+    const erro: unknown = await fetchPagador('https://atacante.exemplo/bilheteria/cotacoes').catch(
+      (e: unknown) => e,
+    );
+    expect((erro as OfertaRecusadaError).recusa.motivo).toBe('rota');
+    expect(seller.pedidos).toHaveLength(0);
+    expect(kms.pedidos).toHaveLength(0);
+  });
+
+  it('paga cada rota pelo próprio preço em compras simultâneas no mesmo cliente', async () => {
+    const agenda = createSellerFalso(buildPaymentRequired({ amount: '10000' }));
+    const bilheteria = createSellerFalso(buildPaymentRequired({ amount: '30000' }));
+    const kms = createKmsAssinaturaFalso();
+    const valores: string[] = [];
+    const fetchPagador = createClientePagador({
+      kms,
+      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
+      payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
+      fetch: async (entrada, init) => {
+        const pedido = new Request(entrada, init);
+        const pagamento = pedido.headers.get('PAYMENT-SIGNATURE');
+        if (pagamento !== null) {
+          const { payload } = decodePaymentSignatureHeader(pagamento);
+          valores.push((payload as { authorization: { value: string } }).authorization.value);
+        }
+        if (pedido.url.includes('/agenda/')) {
+          await new Promise((pronto) => setTimeout(pronto, 20));
+          return agenda.fetch(pedido);
+        }
+        return bilheteria.fetch(pedido);
+      },
+    });
+    const resultados = await Promise.allSettled([
+      fetchPagador('http://localhost:3000/agenda/cotacoes'),
+      fetchPagador('http://localhost:3000/bilheteria/cotacoes'),
+    ]);
+    expect(resultados.map((r) => r.status)).toEqual(['fulfilled', 'fulfilled']);
+    expect(valores.sort()).toEqual(['10000', '30000']);
+
+    const trocada = createClientePagador({
+      kms,
+      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
+      payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
+      fetch: (entrada, init) => {
+        const pedido = new Request(entrada, init);
+        return pedido.url.includes('/agenda/') ? bilheteria.fetch(pedido) : agenda.fetch(pedido);
+      },
+    });
+    const cruzadas = await Promise.allSettled([
+      trocada('http://localhost:3000/agenda/cotacoes'),
+      trocada('http://localhost:3000/bilheteria/cotacoes'),
+    ]);
+    expect(
+      cruzadas.map(
+        (r) => r.status === 'rejected' && (r.reason as OfertaRecusadaError).recusa.motivo,
+      ),
+    ).toEqual(['valor', 'valor']);
+  });
+
+  it('paga a bilheteria pelo preço dela', async () => {
+    const { kms, fetchPagador } = setup(
+      createSellerFalso(buildPaymentRequired({ amount: '30000' })),
+    );
+    const resposta = await fetchPagador('http://localhost:3000/bilheteria/cotacoes?tipo=barco');
+    expect(resposta.status).toBe(200);
+    expect(kms.pedidos).toHaveLength(1);
+  });
+
+  it.each([
+    ['a bilheteria cobrando o preço da mobilidade', '/bilheteria/cotacoes', '20000'],
+    ['a agenda cobrando o preço da bilheteria', '/agenda/cotacoes', '30000'],
+  ])('recusa %s sem chamar o KMS', async (_caso, rota, amount) => {
+    const { kms, fetchPagador, seller } = setup(
+      createSellerFalso(buildPaymentRequired({ amount })),
+    );
+    const erro: unknown = await fetchPagador(`http://localhost:3000${rota}`).catch(
+      (e: unknown) => e,
+    );
+    expect(erro).toBeInstanceOf(OfertaRecusadaError);
+    expect((erro as OfertaRecusadaError).recusa.motivo).toBe('valor');
+    expect(seller.pedidos).toHaveLength(1);
+    expect(kms.pedidos).toHaveLength(0);
   });
 
   it('repassa o erro do SDK quando não houve recusa nem falha de assinatura', async () => {
@@ -223,6 +327,7 @@ describe('createClientePagador', () => {
       kms,
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
       fetch: () => Promise.resolve(new Response('{}', { status: 402 })),
     });
     await expect(fetchPagador(URL_DA_AGENDA)).rejects.toThrow(
@@ -236,6 +341,7 @@ describe('createClientePagador', () => {
       kms,
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
       fetch: () => Promise.resolve(new Response('livre', { status: 200 })),
     });
     const resposta = await fetchPagador(URL_DA_AGENDA);

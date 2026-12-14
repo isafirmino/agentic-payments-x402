@@ -48,6 +48,7 @@ function setup() {
     keyId: KEY_ARN,
     endereco: kms.endereco,
     payTo: PAY_TO,
+    valor: 10_000n,
     agora: () => AGORA,
   });
   return { kms, signer };
@@ -161,19 +162,29 @@ describe('createSignerKms', () => {
       'seller esperado',
     ],
     [
-      'valor acima do limite',
-      (e) => ({ ...buildDados(e), message: { ...buildDados(e).message, value: 30_001n } }),
-      'fora do limite',
+      'valor acima do preço da rota',
+      (e) => ({ ...buildDados(e), message: { ...buildDados(e).message, value: 10_001n } }),
+      'preço da rota',
+    ],
+    [
+      'valor abaixo do preço da rota',
+      (e) => ({ ...buildDados(e), message: { ...buildDados(e).message, value: 9_999n } }),
+      'preço da rota',
+    ],
+    [
+      'valor de outra rota do catálogo',
+      (e) => ({ ...buildDados(e), message: { ...buildDados(e).message, value: 30_000n } }),
+      'preço da rota',
     ],
     [
       'valor zero',
       (e) => ({ ...buildDados(e), message: { ...buildDados(e).message, value: 0n } }),
-      'fora do limite',
+      'preço da rota',
     ],
     [
       'valor em texto',
       (e) => ({ ...buildDados(e), message: { ...buildDados(e).message, value: '10000' } }),
-      'fora do limite',
+      'preço da rota',
     ],
     [
       'domínio EIP-712 customizado sem rede e contrato',
@@ -278,6 +289,7 @@ describe('createSignerKms', () => {
       keyId: KEY_ARN,
       endereco: kms.endereco.toLowerCase() as `0x${string}`,
       payTo: PAY_TO.toLowerCase() as `0x${string}`,
+      valor: 10_000n,
       agora: () => AGORA,
     });
     expect(signer.address).toBe(kms.endereco);
@@ -310,6 +322,7 @@ describe('createSignerKms', () => {
         keyId: KEY_ARN,
         endereco: kms.endereco,
         payTo: PAY_TO,
+        valor: 10_000n,
         agora: () => AGORA,
       });
       const assinatura = await signer.signTypedData(buildDados(kms.endereco));
@@ -361,10 +374,16 @@ describe('fluxo com o cliente x402', () => {
 
   function buildCliente() {
     const kms = createKmsAssinaturaFalso();
-    const signer = createSignerKms({ kms, keyId: KEY_ARN, endereco: kms.endereco, payTo: PAY_TO });
+    const signer = createSignerKms({
+      kms,
+      keyId: KEY_ARN,
+      endereco: kms.endereco,
+      payTo: PAY_TO,
+      valor: 10_000n,
+    });
     const cliente = new x402Client()
       .register('eip155:84532', new ExactEvmScheme(signer))
-      .onBeforePaymentCreation(createValidacaoAntesDeAssinar({ payTo: PAY_TO }));
+      .onBeforePaymentCreation(createValidacaoAntesDeAssinar({ payTo: PAY_TO, valor: 10_000n }));
     return { kms, cliente };
   }
 
@@ -402,7 +421,7 @@ describe('fluxo com o cliente x402', () => {
     ).toBe(true);
   });
 
-  it('não chega ao KMS quando a oferta passa do limite', async () => {
+  it('não chega ao KMS quando a oferta cobra outro preço', async () => {
     const { kms, cliente } = buildCliente();
     const erro: unknown = await cliente
       .createPaymentPayload(buildPaymentRequired('50000'))

@@ -76,7 +76,7 @@ Implantar sem `-c pagadorLocal` não deixa ninguém assumir a role: a trust poli
 
 ## Limpeza no fim do desafio
 
-`npx cdk destroy` remove a role e a tabela do orçamento, mas **mantém a chave**, para não trancar por engano o USDC da carteira. Para parar a cobrança, agende a exclusão da chave. O saldo que sobrar fica na carteira: o buyer só paga o seller, até 0,03 USDC por vez, e não transfere para fora. Como é USDC de teste, aceitar perder o saldo é o caminho esperado. Há 7 dias para cancelar:
+`npx cdk destroy` remove a role e a tabela do orçamento, mas **mantém a chave**, para não trancar por engano o USDC da carteira. Para parar a cobrança, agende a exclusão da chave. O saldo que sobrar fica na carteira: o buyer só paga o seller, pelo preço exato de cada rota (no máximo 0,03 USDC), e não transfere para fora. Como é USDC de teste, aceitar perder o saldo é o caminho esperado. Há 7 dias para cancelar:
 
 ```sh
 aws kms schedule-key-deletion --key-id <ChaveId> --pending-window-in-days 7
