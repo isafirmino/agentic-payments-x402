@@ -49,6 +49,7 @@ function setup() {
     endereco: kms.endereco,
     payTo: PAY_TO,
     valor: 10_000n,
+    antesDeAssinar: () => Promise.resolve(),
     agora: () => AGORA,
   });
   return { kms, signer };
@@ -282,6 +283,64 @@ describe('createSignerKms', () => {
     ).toBe(true);
   });
 
+  it('chama antesDeAssinar com a autorização lida, antes do KMS', async () => {
+    const kms = createKmsAssinaturaFalso();
+    const ordem: string[] = [];
+    const signer = createSignerKms({
+      kms,
+      keyId: KEY_ARN,
+      endereco: kms.endereco,
+      payTo: PAY_TO,
+      valor: 10_000n,
+      agora: () => AGORA,
+      antesDeAssinar: (autorizacao) => {
+        ordem.push(`registro ${autorizacao.nonce} ${String(autorizacao.validBefore)}`);
+        expect(kms.pedidos).toHaveLength(0);
+        return Promise.resolve();
+      },
+    });
+    await signer.signTypedData(buildDados(kms.endereco));
+    expect(ordem).toEqual([`registro 0x${'ab'.repeat(32)} ${String(AGORA + 300)}`]);
+    expect(kms.pedidos).toHaveLength(1);
+  });
+
+  it('não chama o KMS quando antesDeAssinar falha', async () => {
+    const kms = createKmsAssinaturaFalso();
+    const signer = createSignerKms({
+      kms,
+      keyId: KEY_ARN,
+      endereco: kms.endereco,
+      payTo: PAY_TO,
+      valor: 10_000n,
+      agora: () => AGORA,
+      antesDeAssinar: () => Promise.reject(new Error('sem reserva')),
+    });
+    await expect(signer.signTypedData(buildDados(kms.endereco))).rejects.toThrow('sem reserva');
+    expect(kms.pedidos).toHaveLength(0);
+  });
+
+  it('não chama antesDeAssinar quando a autorização é recusada', async () => {
+    const kms = createKmsAssinaturaFalso();
+    let chamadas = 0;
+    const signer = createSignerKms({
+      kms,
+      keyId: KEY_ARN,
+      endereco: kms.endereco,
+      payTo: PAY_TO,
+      valor: 10_000n,
+      agora: () => AGORA,
+      antesDeAssinar: () => {
+        chamadas += 1;
+        return Promise.resolve();
+      },
+    });
+    const dados = buildDados(kms.endereco);
+    await expect(
+      signer.signTypedData({ ...dados, message: { ...dados.message, value: 30_000n } }),
+    ).rejects.toThrow();
+    expect(chamadas).toBe(0);
+  });
+
   it('aceita endereço e payTo em minúsculas na criação do signer', async () => {
     const kms = createKmsAssinaturaFalso();
     const signer = createSignerKms({
@@ -290,6 +349,7 @@ describe('createSignerKms', () => {
       endereco: kms.endereco.toLowerCase() as `0x${string}`,
       payTo: PAY_TO.toLowerCase() as `0x${string}`,
       valor: 10_000n,
+      antesDeAssinar: () => Promise.resolve(),
       agora: () => AGORA,
     });
     expect(signer.address).toBe(kms.endereco);
@@ -323,6 +383,7 @@ describe('createSignerKms', () => {
         endereco: kms.endereco,
         payTo: PAY_TO,
         valor: 10_000n,
+        antesDeAssinar: () => Promise.resolve(),
         agora: () => AGORA,
       });
       const assinatura = await signer.signTypedData(buildDados(kms.endereco));
@@ -380,6 +441,7 @@ describe('fluxo com o cliente x402', () => {
       endereco: kms.endereco,
       payTo: PAY_TO,
       valor: 10_000n,
+      antesDeAssinar: () => Promise.resolve(),
     });
     const cliente = new x402Client()
       .register('eip155:84532', new ExactEvmScheme(signer))

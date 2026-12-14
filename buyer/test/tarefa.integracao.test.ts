@@ -1,62 +1,18 @@
-import {
-  CreateTableCommand,
-  DynamoDBClient,
-  ResourceInUseException,
-} from '@aws-sdk/client-dynamodb';
-import { DynamoDBDocumentClient, GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
+import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { NOME_DA_TABELA } from '../src/config.js';
 import { USUARIO_LOCAL, buildChaveDaTarefa, createTarefa, getTarefa } from '../src/tarefa.js';
+import { ENDPOINT, createDynamoLocal, createTabelaLocal } from './dynamo-local.js';
 
-const ENDPOINT = process.env.DYNAMODB_ENDPOINT === '' ? undefined : process.env.DYNAMODB_ENDPOINT;
-
-if (
-  ENDPOINT === undefined &&
-  process.env.CI === 'true' &&
-  process.env.EXIGIR_DYNAMODB_LOCAL === 'true'
-) {
-  throw new Error(
-    'DYNAMODB_ENDPOINT ausente no CI: os testes de integração não podem ser pulados.',
-  );
-}
 if (ENDPOINT === undefined) {
   console.warn('DYNAMODB_ENDPOINT ausente: testes de integração com o DynamoDB Local pulados.');
 }
 
-function createDynamoLocal(endpoint: string): DynamoDBDocumentClient {
-  return DynamoDBDocumentClient.from(
-    new DynamoDBClient({
-      endpoint,
-      region: 'us-east-1',
-      credentials: { accessKeyId: 'local', secretAccessKey: 'local' },
-    }),
-  );
-}
-
 describe.skipIf(ENDPOINT === undefined)('tarefa no DynamoDB Local', () => {
-  const dynamo = createDynamoLocal(ENDPOINT ?? '');
+  const dynamo = createDynamoLocal();
 
   beforeAll(async () => {
-    try {
-      await dynamo.send(
-        new CreateTableCommand({
-          TableName: NOME_DA_TABELA,
-          KeySchema: [
-            { AttributeName: 'pk', KeyType: 'HASH' },
-            { AttributeName: 'sk', KeyType: 'RANGE' },
-          ],
-          AttributeDefinitions: [
-            { AttributeName: 'pk', AttributeType: 'S' },
-            { AttributeName: 'sk', AttributeType: 'S' },
-          ],
-          BillingMode: 'PAY_PER_REQUEST',
-        }),
-      );
-    } catch (erro) {
-      if (!(erro instanceof ResourceInUseException)) {
-        throw erro;
-      }
-    }
+    await createTabelaLocal(dynamo);
   });
 
   it('cria e lê a tarefa com os valores em unidades inteiras', async () => {
