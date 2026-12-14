@@ -1,6 +1,6 @@
 # 0011 — Guardar o orçamento em tabela única com reserva atômica
 
-Status: aceita
+Status: substituída em parte por ADR-0012 (permissões da role de pagamento)
 
 Data: 2026-12-14
 

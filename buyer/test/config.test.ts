@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALIAS_DA_CHAVE, NOME_DA_ROLE, REGIAO, loadConfig } from '../src/config.js';
+import { ALIAS_DA_CHAVE, NOME_DA_ROLE, NOME_DA_TABELA, REGIAO, loadConfig } from '../src/config.js';
 
 const ENDERECO = '0x1111111111111111111111111111111111111111';
 const BASE = { SELLER_PAY_TO: ENDERECO };
@@ -11,6 +11,7 @@ describe('constantes', () => {
     expect(REGIAO).toBe('us-east-1');
     expect(ALIAS_DA_CHAVE).toBe('alias/agentic-payments-buyer');
     expect(NOME_DA_ROLE).toBe('AgenticPayments-Pagamento');
+    expect(NOME_DA_TABELA).toBe('AgenticPayments-Orcamento');
   });
 });
 

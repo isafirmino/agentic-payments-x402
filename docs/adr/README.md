@@ -19,7 +19,8 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 
 - **proposta:** escrita e ainda não aprovada pelo humano;
 - **aceita:** aprovada; vale até ser substituída;
-- **substituída por ADR-NNNN:** um ADR novo reverteu a decisão. O antigo não é apagado nem reescrito.
+- **substituída por ADR-NNNN:** um ADR novo reverteu a decisão. O antigo não é apagado nem reescrito;
+- **substituída em parte por ADR-NNNN:** um ADR novo reverteu só a parte que ele nomeia; o resto continua aceito.
 
 ## Índice
 
@@ -35,4 +36,5 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0008](0008-custodiar-a-chave-do-buyer-no-kms.md) | Custodiar a chave do buyer no KMS com assinatura só pela role de pagamento | aceita |
 | [0009](0009-usar-us-east-1-na-conta-do-desafio-1.md) | Usar a região us-east-1 na mesma conta do Desafio 1 | aceita |
 | [0010](0010-confirmar-gastos-so-pela-blockchain.md) | Confirmar gastos só pela blockchain | aceita |
-| [0011](0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md) | Guardar o orçamento em tabela única com reserva atômica | aceita |
+| [0011](0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md) | Guardar o orçamento em tabela única com reserva atômica | substituída em parte por 0012 |
+| [0012](0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md) | Proteger o teto pela fronteira entre agente e buyer, não pelo IAM da tabela | aceita |
