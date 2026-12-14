@@ -26,18 +26,18 @@ Um cliente simples, rodando localmente com a role de pagamento, faz a primeira c
 
 ## Critérios de aceite
 
-- [ ] Chave KMS `ECC_SECG_P256K1` com uso `SIGN_VERIFY`, criada pelo CDK em `us-east-1`, com alias `alias/agentic-payments-buyer` e tag `projeto=agentic-payments-x402`.
-- [ ] A key policy não dá `kms:*` à conta. `kms:Sign` é permitido só à role `AgenticPayments-Pagamento`, e um `Deny` explícito o bloqueia para qualquer outro principal.
-- [ ] A chave fica retida num `cdk destroy` e tem janela de exclusão de 7 dias.
-- [ ] A role de pagamento só confia num principal humano quando o deploy recebe esse ARN por contexto do CDK; o ARN nunca entra no Git.
-- [ ] O endereço da carteira é derivado da chave pública, com checksum EIP-55.
-- [ ] O signer assina o pagamento x402 via KMS, e a assinatura é válida para o endereço derivado (`s` normalizado, `v` recuperado).
-- [ ] O signer recusa, antes de chamar o KMS, oferta com rede diferente de `eip155:84532`, ativo diferente do USDC da Base Sepolia, `payTo` diferente de `SELLER_PAY_TO` ou valor acima de 30000 unidades (0,03 USDC).
-- [ ] Nenhuma chave privada, frase de recuperação, ARN de conta ou credencial em variáveis de ambiente, arquivos, Git, prompts ou logs.
+- [x] Chave KMS `ECC_SECG_P256K1` com uso `SIGN_VERIFY`, criada pelo CDK em `us-east-1`, com alias `alias/agentic-payments-buyer` e tag `projeto=agentic-payments-x402`.
+- [x] A key policy não dá `kms:*` à conta. `kms:Sign` é permitido só à role `AgenticPayments-Pagamento`, e um `Deny` explícito o bloqueia para qualquer outro principal.
+- [x] A chave fica retida num `cdk destroy` e tem janela de exclusão de 7 dias.
+- [x] A role de pagamento só confia num principal humano quando o deploy recebe esse ARN por contexto do CDK; o ARN nunca entra no Git.
+- [x] O endereço da carteira é derivado da chave pública, com checksum EIP-55.
+- [x] O signer assina o pagamento x402 via KMS, e a assinatura é válida para o endereço derivado (`s` normalizado, `v` recuperado).
+- [x] O signer recusa, antes de chamar o KMS, oferta com rede diferente de `eip155:84532`, ativo diferente do USDC da Base Sepolia, `payTo` diferente de `SELLER_PAY_TO` ou valor acima de 30000 unidades (0,03 USDC).
+- [x] Nenhuma chave privada, frase de recuperação, ARN de conta ou credencial em variáveis de ambiente, arquivos, Git, prompts ou logs.
 - [x] Carteira abastecida com USDC de teste pelo faucet da Circle.
 - [x] Primeira compra real (agenda, 0,01 USDC) registrada com o `402` decodificado, o pagamento com a assinatura truncada, o hash da transação com link para o Basescan, o dado entregue e o evento `Sign` do CloudTrail feito pela role.
-- [ ] Documentação de quem pode assinar e de como o acesso é auditado (Event history do CloudTrail).
-- [ ] Pacote `buyer` na matriz do `quality` e no Dependabot, com cobertura ≥ 80%.
+- [x] Documentação de quem pode assinar e de como o acesso é auditado (Event history do CloudTrail).
+- [x] Pacote `buyer` na matriz do `quality` e no Dependabot, com cobertura ≥ 80%.
 
 ## Decisões de implementação
 
