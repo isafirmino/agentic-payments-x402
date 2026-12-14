@@ -34,3 +34,5 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0007](0007-receber-em-carteira-do-seller-fora-do-kms.md) | Receber numa carteira do seller fora do KMS | aceita |
 | [0008](0008-custodiar-a-chave-do-buyer-no-kms.md) | Custodiar a chave do buyer no KMS com assinatura só pela role de pagamento | aceita |
 | [0009](0009-usar-us-east-1-na-conta-do-desafio-1.md) | Usar a região us-east-1 na mesma conta do Desafio 1 | aceita |
+| [0010](0010-confirmar-gastos-so-pela-blockchain.md) | Confirmar gastos só pela blockchain | aceita |
+| [0011](0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md) | Guardar o orçamento em tabela única com reserva atômica | aceita |

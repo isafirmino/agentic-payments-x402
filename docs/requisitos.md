@@ -157,3 +157,5 @@ Os critérios completos ficam em cada issue de unidade no [GitHub Project](https
 - [ADR 0007](adr/0007-receber-em-carteira-do-seller-fora-do-kms.md): carteira de recebimento do seller criada pela usuária, fora do KMS.
 - [ADR 0008](adr/0008-custodiar-a-chave-do-buyer-no-kms.md): chave do buyer no KMS, com `kms:Sign` só para a role de pagamento e `Deny` explícito para os demais.
 - [ADR 0009](adr/0009-usar-us-east-1-na-conta-do-desafio-1.md): região `us-east-1` na conta do Desafio 1.
+- [ADR 0010](adr/0010-confirmar-gastos-so-pela-blockchain.md): gasto confirmado só por prova na blockchain; reserva incerta conferida depois do prazo da autorização.
+- [ADR 0011](adr/0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md): tarefa e reservas numa tabela DynamoDB, com reserva atômica e teto que a role de pagamento não consegue escrever.
