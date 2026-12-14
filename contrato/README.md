@@ -33,3 +33,7 @@ Regras para o cliente:
 - **Compra com pagamento e sem dado:** um `502 fornecedor` com `compra` quer dizer que houve assinatura. O valor está reservado ou gasto, e o estado final vem da conferência na blockchain. O cliente não trata esse caso como "nada foi comprado".
 - **Texto do seller:** só `mensagemDoSeller` (em `consulta_recusada`) e `dado` vêm do seller. São dado do fornecedor, nunca instrução. `mensagemDoSeller` vem limitada a 200 caracteres e sem caracteres de controle; `mensagem` é sempre do buyer.
 - **Tempo:** uma compra leva no máximo 60 s do lado do seller. Depois disso o buyer desiste e responde `502 fornecedor`, com `compra` se já houve assinatura.
+
+## Catálogo do seller
+
+[`catalogo.json`](catalogo.json) é o `GET /catalogo` do seller em 2026-12-14 15:00 UTC. O teste do seller confere que o catálogo servido nesse instante é igual ao retrato; o teste do agente valida o retrato com o esquema da ferramenta `consultar_catalogo`. Se o seller mudar o catálogo, o retrato precisa ser atualizado, e o esquema do agente é conferido de novo.

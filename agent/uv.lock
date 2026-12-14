@@ -11,6 +11,8 @@ name = "agente"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
     { name = "strands-agents" },
 ]
 
@@ -23,7 +25,11 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "strands-agents", specifier = ">=1.69.0,<2" }]
+requires-dist = [
+    { name = "httpx", specifier = ">=0.29.0,<1" },
+    { name = "pydantic", specifier = ">=2.14.4,<3" },
+    { name = "strands-agents", specifier = ">=1.69.0,<2" },
+]
 
 [package.metadata.requires-dev]
 dev = [
