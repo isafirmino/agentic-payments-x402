@@ -1,0 +1,241 @@
+{
+  "versao": 1,
+  "descricao": "Exemplos do contrato entre o agente e o serviço do buyer (ADR 0013). Valores em unidades inteiras de USDC (6 casas), como string. Os exemplos rodam em ordem, numa tarefa com teto de 50000.",
+  "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+  "camposVariaveis": ["reservaId", "criadaEm"],
+  "exemplos": [
+    {
+      "nome": "compra_confirmada",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/compras",
+        "corpo": {
+          "rota": "bilheteria",
+          "consulta": {
+            "tipo": "barco",
+            "pessoas": 4
+          }
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": {
+          "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+          "estado": "confirmada",
+          "valor": "30000",
+          "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+          "saldoDisponivel": "20000",
+          "dado": {
+            "fonte": "bilheteria",
+            "simulado": true,
+            "atualizadoEm": "2026-12-14T13:05:00-03:00",
+            "fuso": "America/Sao_Paulo",
+            "moeda": "BRL",
+            "data": "2026-12-14",
+            "pessoas": 4,
+            "atracoes": [
+              {
+                "id": "barco-baia",
+                "nome": "Passeio de barco pela baía",
+                "tipo": "barco",
+                "sessoes": [
+                  {
+                    "horario": "14:30",
+                    "vagas": 6,
+                    "precoBaseCentavos": 8000,
+                    "taxaDeServicoCentavos": 800,
+                    "ajusteCentavos": 0,
+                    "precoFinalCentavos": 8800
+                  },
+                  {
+                    "horario": "16:00",
+                    "vagas": 12,
+                    "precoBaseCentavos": 8000,
+                    "taxaDeServicoCentavos": 800,
+                    "ajusteCentavos": 0,
+                    "precoFinalCentavos": 8800
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "nome": "saldo_insuficiente",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/compras",
+        "corpo": {
+          "rota": "bilheteria",
+          "consulta": {
+            "tipo": "barco",
+            "pessoas": 4
+          }
+        }
+      },
+      "resposta": {
+        "status": 409,
+        "corpo": {
+          "erro": {
+            "tipo": "orcamento",
+            "motivo": "saldo_insuficiente",
+            "mensagem": "Saldo insuficiente na tarefa para esta compra."
+          },
+          "saldoDisponivel": "20000"
+        }
+      }
+    },
+    {
+      "nome": "resumo_da_tarefa",
+      "pedido": {
+        "metodo": "GET",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e"
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": {
+          "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+          "teto": "50000",
+          "disponivel": "20000",
+          "reservado": "0",
+          "gastoConfirmado": "30000",
+          "compras": [
+            {
+              "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+              "rota": "bilheteria",
+              "valor": "30000",
+              "estado": "confirmada",
+              "criadaEm": "2026-12-14T16:05:00.000Z",
+              "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ],
+          "avisos": []
+        }
+      }
+    },
+    {
+      "nome": "tarefa_inexistente",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/0b6f2c8e-1a2b-4c3d-8e4f-5a6b7c8d9e0f/compras",
+        "corpo": {
+          "rota": "agenda",
+          "consulta": {
+            "data": "2026-12-21"
+          }
+        }
+      },
+      "resposta": {
+        "status": 404,
+        "corpo": {
+          "erro": {
+            "tipo": "orcamento",
+            "motivo": "tarefa_inexistente",
+            "mensagem": "Tarefa inexistente."
+          }
+        }
+      }
+    },
+    {
+      "nome": "pedido_invalido",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/compras",
+        "corpo": {
+          "rota": "ingressos",
+          "consulta": {}
+        }
+      },
+      "resposta": {
+        "status": 400,
+        "corpo": {
+          "erro": {
+            "tipo": "pedido_invalido",
+            "motivo": "esquema",
+            "mensagem": "O pedido precisa de rota (agenda, bilheteria ou mobilidade) e consulta com até 8 parâmetros curtos."
+          }
+        }
+      }
+    },
+    {
+      "nome": "consulta_recusada",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/compras",
+        "corpo": {
+          "rota": "mobilidade",
+          "consulta": {
+            "origem": "museu-historico",
+            "destino": "museu-historico",
+            "saida": "14:00"
+          }
+        }
+      },
+      "resposta": {
+        "status": 422,
+        "corpo": {
+          "erro": {
+            "tipo": "consulta_recusada",
+            "motivo": "parametros",
+            "mensagem": "O seller recusou os parâmetros da consulta; o motivo dele está em mensagemDoSeller.",
+            "mensagemDoSeller": "origem e destino devem ser diferentes."
+          }
+        }
+      }
+    },
+    {
+      "nome": "falha_apos_pagamento",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/compras",
+        "corpo": {
+          "rota": "agenda",
+          "consulta": {
+            "data": "2026-12-21"
+          }
+        }
+      },
+      "resposta": {
+        "status": 502,
+        "corpo": {
+          "erro": {
+            "tipo": "fornecedor",
+            "motivo": "sem_dado",
+            "mensagem": "O seller respondeu 500 depois do pagamento, sem um dado utilizável."
+          },
+          "compra": {
+            "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+            "estado": "incerta",
+            "valor": "10000"
+          },
+          "saldoDisponivel": "10000"
+        }
+      }
+    },
+    {
+      "nome": "oferta_recusada",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/compras",
+        "corpo": {
+          "rota": "agenda",
+          "consulta": {
+            "data": "2026-12-21"
+          }
+        }
+      },
+      "resposta": {
+        "status": 502,
+        "corpo": {
+          "erro": {
+            "tipo": "oferta_recusada",
+            "motivo": "valor",
+            "mensagem": "Valor recusado; precisa ser exatamente o preço da rota, 10000 unidades."
+          }
+        }
+      }
+    }
+  ]
+}

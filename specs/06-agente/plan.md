@@ -26,3 +26,16 @@ Fatos a confirmar na implementação, com consulta externa autorizada pela usuá
 | 6 | #42 Chat no terminal e resumo de compras | `agent/agente/conversa.py` e `uv run conversar --tarefa <id>`: streaming, histórico em memória e resumo do `GET /tarefas/{tarefaId}` anexado a cada turno. |
 | 7 | #43 Testes do agente com modelo falso | Os quatro cenários da seção 8 de `docs/requisitos.md` como conversas roteirizadas, com buyer e seller falsos. Roteiro da ponta a ponta manual em `docs/evidencias/unidade-6.md`. |
 | 8 | #44 Container do agente para o AgentCore | `agent/Dockerfile` e `agent/agente/main.py` com `BedrockAgentCoreApp`, testados localmente. O deploy fica para a Unidade 9. |
+
+## Notas da #124
+
+- Servidor em `node:http`, sem dependência nova: são duas rotas, e o roteamento cabe numa função. O serviço é uma função `Request → Response`, testada sem socket; o adaptador do `node:http` tem os próprios testes.
+- Proteções que não estavam no plano, contra páginas do navegador (P10 não cobria esse caso): recusa de `Origin` e `Sec-Fetch-Site`, `Content-Type` obrigatório e `Host` fixo na porta. Estão na emenda ao ADR 0013.
+- Recusa do seller antes do pagamento vira `422 consulta_recusada`. O texto dele vai num campo próprio (`mensagemDoSeller`), limitado a 200 caracteres e sem caracteres de controle; o agente o trata como dado do fornecedor (#40).
+- Uma compra incerta só é decidida pela conferência depois do prazo da autorização mais 60 s (ADR 0010), então o resumo logo depois de uma falha do seller ainda a mostra como incerta.
+- Os exemplos de `contrato/compras.json` foram gerados pelo serviço com fakes e conferidos à mão; `reservaId` e `criadaEm` variam a cada execução e o teste os normaliza.
+- O `GET /tarefas/{id}` confere as reservas incertas, mas não busca hash: a busca pode passar de 20 leituras na RPC e rodaria a cada turno do chat (ADR 0010). O hash que faltar é preenchido pelo `npm run conferir`.
+- A chamada ao seller tem limite de 60 s, e a sessão da role é renovada quando faltam 5 minutos, para que uma compra nunca termine com a credencial vencida.
+- Falha do KMS vira `503 indisponivel`, e a recusa da segunda barreira (signer) vira `502 oferta_recusada`. Leitura do corpo que falha depois do pagamento vira `502 fornecedor` com a `compra`, nunca um `500` sem estado.
+- Para a #40: o cliente nunca repete o `POST` (ele não é idempotente) e trata `502 fornecedor` com `compra` como possível gasto.
+- Para a #44: dentro do Docker, `127.0.0.1` é o próprio container, e o buyer recusa outro `Host`. O teste local do container usa um buyer falso, ou `--network host`.
