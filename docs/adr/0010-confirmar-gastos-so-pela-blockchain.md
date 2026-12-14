@@ -40,3 +40,23 @@ O hash de um gasto confirmado vem do log `AuthorizationUsed` da blockchain, nunc
 - Cada compra faz duas ou três leituras na blockchain, sem custo de gás, cerca de 1 s a mais.
 - Na Base Mainnet vale o mesmo; o custo entra na viabilidade como zero, com essa hipótese.
 - Se o prazo da autorização mudar, o tempo máximo de saldo preso muda junto.
+
+## Emenda — 2026-12-14 (#36)
+
+A garantia de que o teto nunca é ultrapassado só vale se a decisão de liberar usar o tempo da blockchain, não o relógio local. Um relógio adiantado, ou um nó RPC atrasado, responderia "não usada" enquanto a autorização ainda pode ser liquidada.
+
+Por isso:
+
+- o buyer lê o último bloco e só libera quando `timestamp` desse bloco > `validBefore` + 60 s;
+- `authorizationState` é lido nesse mesmo bloco, o que prova que a autorização não foi usada até um instante em que ela já não pode mais ser usada;
+- um nó atrasado devolve um bloco antigo, e a reserva fica aguardando;
+- o relógio local só evita consultas antes da hora, e nunca libera sozinho.
+
+As leituras também mudam:
+
+- a confirmação na hora continua com uma leitura de `authorizationState`;
+- a busca do hash usa ainda `eth_getTransactionReceipt`, `eth_getBlockByNumber` e `eth_getLogs` em faixas de 200 blocos, até 20 faixas. Pode passar de 20 leituras, por isso ela não roda antes de cada compra, só na confirmação e pelo comando de conferência.
+
+O RPC é confiável para dizer se a autorização foi usada. Um nó que mente sobre o estado do contrato pode furar o teto. Esse risco é aceito na Base Sepolia, com o nó público. Em produção, ele pede um nó próprio ou consultas a mais de um provedor.
+
+Risco residual: o último bloco ainda não está finalizado. Uma reorganização que incluísse a transação antes do `validBefore`, numa cadeia que o nó ainda não viu, liberaria uma reserva usada. Com um sequenciador único na Base, isso é muito improvável, e a folga de 60 s reduz a chance ainda mais.

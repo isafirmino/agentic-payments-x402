@@ -7,16 +7,12 @@ import type { PaymentRequired } from '@x402/core/types';
 import { verifyTypedData } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { createClientePagador, createFetchSemRedirecionar } from '../src/cliente.js';
-import {
-  createFetchRegistrado,
-  createRegistro,
-  formatEvidencia,
-  isCompraLiquidada,
-} from '../src/evidencia.js';
+import type { CompraConcluida } from '../src/cliente.js';
+import { createFetchRegistrado, createRegistro, formatEvidencia } from '../src/evidencia.js';
 import { FalhaDoOrcamentoError, OrcamentoRecusadoError } from '../src/reserva.js';
 import { AssinaturaRecusadaError, FalhaDaCarteiraError } from '../src/signer.js';
 import { OfertaRecusadaError } from '../src/validate-oferta.js';
-import { KEY_ARN, createKmsAssinaturaFalso, createOrcamentoFalso } from './apoio.js';
+import { KEY_ARN, createErroAws, createKmsAssinaturaFalso, createOrcamentoFalso } from './apoio.js';
 import type { OrcamentoFalso } from './apoio.js';
 
 const PAY_TO = '0x52908400098527886E0F7030069857D2E4169EE7';
@@ -397,7 +393,7 @@ describe('createFetchSemRedirecionar', () => {
 
 describe('formatEvidencia do fluxo', () => {
   it('não imprime a assinatura inteira', async () => {
-    const { kms, registro, fetchPagador } = setup();
+    const { registro, fetchPagador } = setup();
     const resposta = await fetchPagador(URL_DA_AGENDA);
     registro.status = resposta.status;
     registro.dado = await resposta.text();
@@ -406,7 +402,6 @@ describe('formatEvidencia do fluxo', () => {
     expect(texto).not.toContain(assinatura);
     expect(texto).toContain(`https://sepolia.basescan.org/tx/${HASH}`);
     expect(texto).toContain('"evento": "Show"');
-    expect(isCompraLiquidada(registro, kms.endereco)).toBe(true);
   });
 });
 
@@ -424,7 +419,7 @@ describe('orçamento no cliente pagador', () => {
     return { kms, fetchPagador, seller };
   }
 
-  it('reserva antes de assinar e grava o nonce assinado, deixando a reserva pendente', async () => {
+  it('reserva antes de assinar, grava o nonce e deixa incerta quando a blockchain não mostra o uso', async () => {
     const orcamento = createOrcamentoFalso(50_000);
     const { kms, fetchPagador, seller } = setupComOrcamento(orcamento);
     expect((await fetchPagador(URL_DA_AGENDA)).status).toBe(200);
@@ -437,7 +432,7 @@ describe('orçamento no cliente pagador', () => {
       expect.objectContaining({
         rota: 'agenda',
         valor: 10_000,
-        estado: 'pendente',
+        estado: 'incerta',
         nonce: authorization.nonce,
         validBefore: Number(authorization.validBefore),
       }) as unknown,
@@ -445,12 +440,12 @@ describe('orçamento no cliente pagador', () => {
     expect(orcamento.getTarefa()).toMatchObject({ disponivel: 40_000, reservado: 10_000 });
   });
 
-  it('só usa leitura, atualização e transação com atualizações na tabela', async () => {
+  it('só usa leitura, consulta, atualização e transação com atualizações na tabela', async () => {
     const orcamento = createOrcamentoFalso(50_000);
     const { fetchPagador } = setupComOrcamento(orcamento);
     await fetchPagador(URL_DA_AGENDA);
     expect(new Set(orcamento.comandos.map((c) => c.tipo))).toEqual(
-      new Set(['Get', 'TransactWrite', 'Update']),
+      new Set(['Query', 'Get', 'TransactWrite', 'Update']),
     );
     for (const comando of orcamento.comandos.filter((c) => c.tipo === 'TransactWrite')) {
       const itens = (comando.entrada as { TransactItems: Record<string, unknown>[] }).TransactItems;
@@ -479,7 +474,11 @@ describe('orçamento no cliente pagador', () => {
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
       sellerUrl: 'http://localhost:3000',
-      orcamento: { dynamo: orcamento.dynamo, tarefaId: '7a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d' },
+      orcamento: {
+        dynamo: orcamento.dynamo,
+        tarefaId: '7a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d',
+        consulta: orcamento.consulta,
+      },
       fetch: createSellerFalso().fetch,
     });
     const erro: unknown = await fetchPagador(URL_DA_AGENDA).catch((e: unknown) => e);
@@ -556,7 +555,7 @@ describe('orçamento no cliente pagador', () => {
       sellerUrl: 'http://localhost:3000',
       orcamento,
       fetch: createSellerFalso().fetch,
-      aoFalharLiberacao: (erro) => avisos.push(erro),
+      aoAvisar: (erro) => avisos.push(erro),
     });
     const negado = new Error('not authorized');
     negado.name = 'AccessDeniedException';
@@ -591,7 +590,7 @@ describe('orçamento no cliente pagador', () => {
     expect(kms.pedidos).toHaveLength(0);
   });
 
-  it('mantém a reserva quando a falha vem depois da assinatura', async () => {
+  it('mantém a reserva, como incerta, quando a falha vem depois da assinatura', async () => {
     const orcamento = createOrcamentoFalso(50_000);
     const valido = createSellerFalso();
     const { kms, fetchPagador } = setupComOrcamento(orcamento, {
@@ -606,7 +605,8 @@ describe('orçamento no cliente pagador', () => {
     await expect(fetchPagador(URL_DA_AGENDA)).rejects.toThrow();
     expect(kms.pedidos).toHaveLength(1);
     expect(orcamento.getTarefa()).toMatchObject({ disponivel: 40_000, reservado: 10_000 });
-    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'pendente' });
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'incerta' });
+    expect(orcamento.blockchain.consultas).toEqual([]);
   });
 
   it('com teto 0,03 compra a bilheteria e recusa a mobilidade sem chamar o KMS', async () => {
@@ -633,5 +633,234 @@ describe('orçamento no cliente pagador', () => {
     ).catch((e: unknown) => e);
     expect((erro as OrcamentoRecusadoError).motivo).toBe('saldo_insuficiente');
     expect(kms.pedidos).toHaveLength(1);
+  });
+});
+
+describe('confirmação pela blockchain no cliente pagador', () => {
+  const HASH_REAL = `0x${'cd'.repeat(32)}` as const;
+
+  function getNonce(pedido: Request): string {
+    const { payload } = decodePaymentSignatureHeader(pedido.headers.get('PAYMENT-SIGNATURE') ?? '');
+    return (payload as { authorization: { nonce: string } }).authorization.nonce;
+  }
+
+  function setupLiquidando(
+    orcamento: OrcamentoFalso,
+    { liquidar = true, seller = createSellerFalso() } = {},
+  ) {
+    const kms = createKmsAssinaturaFalso();
+    const avisos: string[] = [];
+    const compras: CompraConcluida[] = [];
+    const fetchPagador = createClientePagador({
+      kms,
+      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
+      payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
+      orcamento,
+      fetch: (entrada, init) => {
+        const pedido = new Request(entrada, init);
+        if (liquidar && pedido.headers.get('PAYMENT-SIGNATURE') !== null) {
+          orcamento.blockchain.usadas.set(getNonce(pedido), HASH_REAL);
+        }
+        return seller.fetch(pedido);
+      },
+      aoAvisar: (mensagem) => avisos.push(mensagem),
+      aoConcluirCompra: (compra) => compras.push(compra),
+    });
+    return { kms, fetchPagador, avisos, compras };
+  }
+
+  it('confirma o gasto e grava o hash lido da blockchain, não o declarado pelo seller', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { fetchPagador, compras, avisos } = setupLiquidando(orcamento);
+    expect((await fetchPagador(URL_DA_AGENDA)).status).toBe(200);
+    expect(orcamento.getTarefa()).toMatchObject({
+      disponivel: 40_000,
+      reservado: 0,
+      gastoConfirmado: 10_000,
+    });
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'confirmada', hash: HASH_REAL });
+    expect(orcamento.blockchain.pedidosDeHash[0]?.candidato).toBe(HASH);
+    expect(compras).toEqual([
+      expect.objectContaining({
+        rota: 'agenda',
+        valor: 10_000n,
+        estado: 'confirmada',
+        hash: HASH_REAL,
+      }),
+    ]);
+    expect(avisos).toEqual([]);
+  });
+
+  it('não confirma quando o seller declara sucesso e a autorização não foi usada', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { fetchPagador, compras } = setupLiquidando(orcamento, { liquidar: false });
+    await fetchPagador(URL_DA_AGENDA);
+    expect(orcamento.getTarefa()).toMatchObject({ reservado: 10_000, gastoConfirmado: 0 });
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'incerta' });
+    expect(orcamento.listReservas()[0]?.hash).toBeUndefined();
+    expect(compras[0]?.estado).toBe('incerta');
+  });
+
+  it('deixa incerta e avisa quando a consulta à blockchain falha', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    orcamento.blockchain.falhaDoEstado = 'Falha ao consultar a Base Sepolia (TimeoutError).';
+    const { fetchPagador, avisos } = setupLiquidando(orcamento);
+    await fetchPagador(URL_DA_AGENDA);
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'incerta' });
+    expect(avisos).toEqual([
+      'Sucesso declarado pelo seller ainda sem prova na blockchain: Falha ao consultar a Base Sepolia (TimeoutError).',
+    ]);
+  });
+
+  it('confirma com o hash pendente quando a busca do hash falha', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    orcamento.blockchain.falhaDoHash = 'Falha ao consultar a Base Sepolia (HttpRequestError).';
+    const { fetchPagador, avisos, compras } = setupLiquidando(orcamento);
+    await fetchPagador(URL_DA_AGENDA);
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'confirmada' });
+    expect(orcamento.listReservas()[0]?.hash).toBeUndefined();
+    expect(compras[0]).not.toHaveProperty('hash');
+    expect(avisos[0]).toMatch(/foi confirmada com o hash pendente/);
+  });
+
+  it.each<[string, (resposta: Response) => Response]>([
+    ['402 depois de pagar', () => new Response('{}', { status: 402 })],
+    ['200 sem PAYMENT-RESPONSE', () => new Response('{}', { status: 200 })],
+    [
+      'PAYMENT-RESPONSE ilegível',
+      () => new Response('{}', { status: 200, headers: { 'PAYMENT-RESPONSE': '%%%' } }),
+    ],
+    [
+      'PAYMENT-RESPONSE sem sucesso',
+      () =>
+        new Response('{}', {
+          status: 200,
+          headers: {
+            'PAYMENT-RESPONSE': encodePaymentResponseHeader({
+              success: false,
+              transaction: '',
+              network: 'eip155:84532',
+            }),
+          },
+        }),
+    ],
+  ])('deixa incerta sem consultar a blockchain com %s', async (_caso, responder) => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const valido = createSellerFalso();
+    const { fetchPagador } = setupLiquidando(orcamento, {
+      seller: {
+        pedidos: [],
+        fetch: async (entrada, init) => {
+          const pedido = new Request(entrada, init);
+          const resposta = await valido.fetch(pedido);
+          return pedido.headers.get('PAYMENT-SIGNATURE') === null ? resposta : responder(resposta);
+        },
+      },
+    });
+    await fetchPagador(URL_DA_AGENDA).catch(() => undefined);
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'incerta' });
+    expect(orcamento.blockchain.consultas).toEqual([]);
+    expect(orcamento.getTarefa()).toMatchObject({ reservado: 10_000, gastoConfirmado: 0 });
+  });
+
+  it('confere as reservas vencidas antes de reservar e devolve o saldo da não usada', async () => {
+    const orcamento = createOrcamentoFalso(10_000);
+    const primeira = setupLiquidando(orcamento, { liquidar: false });
+    await primeira.fetchPagador(URL_DA_AGENDA);
+    const reserva = orcamento.listReservas()[0];
+    if (reserva === undefined) {
+      throw new Error('reserva ausente');
+    }
+    reserva.validBefore = Math.floor(Date.now() / 1000) - 120;
+    const segunda = setupLiquidando(orcamento);
+    expect((await segunda.fetchPagador(URL_DA_AGENDA)).status).toBe(200);
+    expect(orcamento.listReservas().map((item) => item.estado)).toEqual(['liberada', 'confirmada']);
+    expect(orcamento.getTarefa()).toMatchObject({
+      disponivel: 0,
+      reservado: 0,
+      gastoConfirmado: 10_000,
+    });
+  });
+
+  it('avisa e segue com a reserva quando a conferência anterior não consegue listar', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const negado = new Error('x');
+    negado.name = 'AccessDeniedException';
+    orcamento.falhas.Query = negado;
+    const { fetchPagador, avisos } = setupLiquidando(orcamento);
+    expect((await fetchPagador(URL_DA_AGENDA)).status).toBe(200);
+    expect(avisos[0]).toMatch(/^Conferência das reservas não concluída:/);
+  });
+
+  it('avisa e mantém pendente quando não consegue marcar a reserva como incerta', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { fetchPagador, avisos, compras } = setupLiquidando(orcamento, { liquidar: false });
+    const original = orcamento.dynamo.send.bind(orcamento.dynamo);
+    let atualizacoes = 0;
+    orcamento.dynamo.send = ((comando: { constructor: { name: string } }) => {
+      if (comando.constructor.name === 'UpdateCommand' && (atualizacoes += 1) === 2) {
+        const erro = new Error('x');
+        erro.name = 'ExpiredTokenException';
+        return Promise.reject(erro);
+      }
+      return (original as (c: unknown) => Promise<unknown>)(comando);
+    }) as typeof orcamento.dynamo.send;
+    await fetchPagador(URL_DA_AGENDA);
+    expect(avisos[0]).toMatch(
+      /^A reserva [0-9a-f-]{36} não foi marcada como incerta e está pendente: A sessão AWS expirou/,
+    );
+    expect(compras[0]?.estado).toBe('pendente');
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'pendente' });
+  });
+
+  it('avisa quando o uso foi provado mas a confirmação falha', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { fetchPagador, avisos, compras } = setupLiquidando(orcamento);
+    const original = orcamento.dynamo.send.bind(orcamento.dynamo);
+    let transacoes = 0;
+    orcamento.dynamo.send = ((comando: { constructor: { name: string } }) => {
+      if (comando.constructor.name === 'TransactWriteCommand' && (transacoes += 1) === 2) {
+        const erro = new Error('x');
+        erro.name = 'ExpiredTokenException';
+        return Promise.reject(erro);
+      }
+      return (original as (c: unknown) => Promise<unknown>)(comando);
+    }) as typeof orcamento.dynamo.send;
+    await fetchPagador(URL_DA_AGENDA);
+    expect(avisos[0]).toMatch(/foi usada na blockchain, mas não foi confirmada/);
+    expect(compras[0]?.estado).toBe('pendente');
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'pendente' });
+  });
+
+  it('não avisa quando outra conferência já confirmou a reserva', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { fetchPagador, avisos, compras } = setupLiquidando(orcamento);
+    const original = orcamento.dynamo.send.bind(orcamento.dynamo);
+    let transacoes = 0;
+    orcamento.dynamo.send = ((comando: { constructor: { name: string } }) => {
+      if (comando.constructor.name === 'TransactWriteCommand' && (transacoes += 1) === 2) {
+        const reserva = orcamento.listReservas()[0];
+        if (reserva !== undefined) {
+          reserva.estado = 'confirmada';
+        }
+        return Promise.reject(createErroAws('ConditionalCheckFailedException'));
+      }
+      return (original as (c: unknown) => Promise<unknown>)(comando);
+    }) as typeof orcamento.dynamo.send;
+    await fetchPagador(URL_DA_AGENDA);
+    expect(avisos).toEqual([]);
+    expect(compras[0]?.estado).toBe('confirmada');
+  });
+
+  it('não busca hashes de outras reservas antes de reservar', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const primeira = setupLiquidando(orcamento);
+    orcamento.blockchain.falhaDoHash = 'Falha ao consultar a Base Sepolia (TimeoutError).';
+    await primeira.fetchPagador(URL_DA_AGENDA);
+    const pedidos = orcamento.blockchain.pedidosDeHash.length;
+    orcamento.blockchain.falhaDoHash = undefined;
+    await setupLiquidando(orcamento).fetchPagador(URL_DA_AGENDA);
+    expect(orcamento.blockchain.pedidosDeHash).toHaveLength(pedidos + 1);
   });
 });

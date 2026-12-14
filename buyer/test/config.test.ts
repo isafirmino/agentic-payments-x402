@@ -19,13 +19,41 @@ describe('loadConfig', () => {
   it('aceita a configuração mínima e usa o seller local', () => {
     expect(loadConfig(BASE)).toEqual({
       ok: true,
-      config: { payTo: ENDERECO, sellerUrl: 'http://localhost:3000' },
+      config: {
+        payTo: ENDERECO,
+        sellerUrl: 'http://localhost:3000',
+        rpcUrl: 'https://sepolia.base.org',
+      },
     });
   });
 
   it('trata SELLER_URL vazio como ausente', () => {
     const resultado = loadConfig({ ...BASE, SELLER_URL: '' });
     expect(resultado.ok && resultado.config.sellerUrl).toBe('http://localhost:3000');
+  });
+
+  it.each([
+    ['vazio, como ausente', '', 'https://sepolia.base.org'],
+    [
+      'de outro provedor, com chave no caminho',
+      'https://rpc.exemplo/v2/chave',
+      'https://rpc.exemplo/v2/chave',
+    ],
+  ])('aceita BASE_SEPOLIA_RPC_URL %s', (_caso, url, esperado) => {
+    const resultado = loadConfig({ ...BASE, BASE_SEPOLIA_RPC_URL: url });
+    expect(resultado.ok && resultado.config.rpcUrl).toBe(esperado);
+  });
+
+  it.each([
+    ['http', 'http://rpc.exemplo'],
+    ['com usuário e senha', 'https://eu:senha@rpc.exemplo'],
+    ['com fragmento', 'https://rpc.exemplo/#x'],
+    ['texto qualquer', 'rpc'],
+  ])('recusa BASE_SEPOLIA_RPC_URL %s', (_caso, url) => {
+    expect(loadConfig({ ...BASE, BASE_SEPOLIA_RPC_URL: url })).toEqual({
+      ok: false,
+      erros: ['BASE_SEPOLIA_RPC_URL precisa ser uma URL https, sem usuário, senha ou fragmento.'],
+    });
   });
 
   it('publica o payTo com checksum EIP-55', () => {

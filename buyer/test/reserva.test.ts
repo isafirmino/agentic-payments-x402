@@ -281,7 +281,7 @@ describe('releaseReserva', () => {
     expect(await releaseReserva(orcamento.dynamo, reserva)).toEqual({
       ok: false,
       motivo: 'reserva_nao_pendente',
-      erro: 'A reserva já não estava pendente; nada foi devolvido.',
+      erro: 'A reserva já não estava no estado esperado; nada foi alterado.',
     });
     expect(orcamento.getTarefa()).toMatchObject({ disponivel: 50_000, reservado: 0 });
   });

@@ -102,3 +102,9 @@ O critério "O teto é imutável: nenhuma operação do buyer o altera, e a role
 - a seção 5 do README recomenda manter pouco USDC na carteira.
 
 Na #35, para recuperar o saldo de um processo que caiu entre a reserva e a assinatura, entra a transição `pendente` sem `nonce` → `liberada` pela conferência. Ela só vale com a reserva ainda sem `nonce` no momento da escrita e com idade mínima, porque o `nonce` é gravado antes do `kms:Sign`.
+
+Na #36, duas precisões sobre a blockchain, sem mudar o critério de que o gasto só é confirmado por ela:
+
+- o hash declarado pelo seller entra só como candidato. Ele é aceito apenas se o recibo dessa transação, lido do RPC, estiver com sucesso e tiver o log `AuthorizationUsed(carteira, nonce)` emitido pelo contrato USDC. Caso contrário, o hash é buscado nos logs. A confirmação continua dependendo só de `authorizationState`;
+- além de `eth_call` e `eth_getLogs`, o buyer usa `eth_getTransactionReceipt` (conferir o candidato) e `eth_getBlockByNumber` (converter a janela de tempo em blocos). Todas são leituras. O RPC público limita o `eth_getLogs` a 200 blocos por chamada, e a Base Sepolia fecha um bloco a cada 0,2 s (medido em 2026-12-14). Por isso a busca é feita em faixas de 200 blocos e a janela é limitada a 20 faixas;
+- liberar uma reserva usa o tempo da blockchain, não o do relógio local (emenda do ADR 0010).

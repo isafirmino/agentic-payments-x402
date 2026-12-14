@@ -9,6 +9,7 @@ import { bytesToHex, getAddress, keccak256 } from 'viem';
 import { publicKeyToAddress } from 'viem/accounts';
 import type { ClienteKms } from '../src/kms.js';
 import type { ClienteKmsAssinatura } from '../src/signer.js';
+import type { ConsultaBlockchain, PedidoDeHash } from '../src/blockchain.js';
 import type { ClienteDynamo } from '../src/tarefa.js';
 
 export const KEY_ID = '1234abcd-12ab-34cd-56ef-1234567890ab';
@@ -103,14 +104,64 @@ interface AtualizacaoFalsa {
   UpdateExpression: string;
   ConditionExpression: string;
   ExpressionAttributeValues: Record<string, unknown>;
+  ExpressionAttributeNames?: Record<string, string>;
+}
+
+export interface BlockchainFalsa extends ConsultaBlockchain {
+  usadas: Map<string, `0x${string}` | undefined>;
+  falhaDoEstado: string | undefined;
+  falhaDoHash: string | undefined;
+  instanteDaRede: number;
+  consultas: string[];
+  pedidosDeHash: PedidoDeHash[];
+}
+
+export function createBlockchainFalsa(): BlockchainFalsa {
+  const falsa: BlockchainFalsa = {
+    usadas: new Map(),
+    falhaDoEstado: undefined,
+    falhaDoHash: undefined,
+    instanteDaRede: Number.MAX_SAFE_INTEGER,
+    consultas: [],
+    pedidosDeHash: [],
+    getUsoAposVencimento(_carteira, nonce, liberavelApos) {
+      falsa.consultas.push(nonce);
+      if (falsa.falhaDoEstado !== undefined) {
+        return Promise.resolve({ ok: false, erro: falsa.falhaDoEstado, indisponivel: true });
+      }
+      if (falsa.instanteDaRede <= liberavelApos) {
+        return Promise.resolve({ ok: true, valor: 'no_prazo' });
+      }
+      return Promise.resolve({ ok: true, valor: falsa.usadas.has(nonce) ? 'usada' : 'nao_usada' });
+    },
+    isAutorizacaoUsada(_carteira, nonce) {
+      falsa.consultas.push(nonce);
+      return Promise.resolve(
+        falsa.falhaDoEstado === undefined
+          ? { ok: true, valor: falsa.usadas.has(nonce) }
+          : { ok: false, erro: falsa.falhaDoEstado, indisponivel: true },
+      );
+    },
+    getHashDaAutorizacao(pedido) {
+      falsa.pedidosDeHash.push(pedido);
+      return Promise.resolve(
+        falsa.falhaDoHash === undefined
+          ? { ok: true, valor: falsa.usadas.get(pedido.nonce) }
+          : { ok: false, erro: falsa.falhaDoHash, indisponivel: true },
+      );
+    },
+  };
+  return falsa;
 }
 
 export interface OrcamentoFalso {
   dynamo: ClienteDynamo;
   tarefaId: string;
+  consulta: ConsultaBlockchain;
+  blockchain: BlockchainFalsa;
   itens: Map<string, ItemDoOrcamento>;
   comandos: { tipo: string; entrada: unknown }[];
-  falhas: Partial<Record<'Get' | 'TransactWrite' | 'Update', Error>>;
+  falhas: Partial<Record<'Get' | 'TransactWrite' | 'Update' | 'Query', Error>>;
   conflitos: number;
   antesDaTransacao: (() => void) | undefined;
   getTarefa(): ItemDoOrcamento;
@@ -129,27 +180,41 @@ function createCancelamento(codigos: string[]): Error {
 
 export const TAREFA_FALSA = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 
+function getNome(atualizacao: AtualizacaoFalsa, nome: string): string {
+  return atualizacao.ExpressionAttributeNames?.[nome] ?? nome;
+}
+
 function isCondicaoAtendida(
   atualizacao: AtualizacaoFalsa,
   item: ItemDoOrcamento | undefined,
 ): boolean {
   const v = atualizacao.ExpressionAttributeValues;
-  const regras: [string, () => boolean][] = [
-    ['attribute_exists(pk)', () => item !== undefined],
-    ['attribute_not_exists(pk)', () => item === undefined],
-    ['attribute_not_exists(nonce)', () => item?.nonce === undefined],
-    ['estado = :pendente', () => item?.estado === v[':pendente']],
-    ['valor = :valor', () => item?.valor === v[':valor']],
-    ['disponivel >= :valor', () => (item?.disponivel as number) >= (v[':valor'] as number)],
-    ['reservado >= :valor', () => (item?.reservado as number) >= (v[':valor'] as number)],
-  ];
-  const clausulas = atualizacao.ConditionExpression.split(' AND ');
-  return clausulas.every((clausula) => {
-    const regra = regras.find(([texto]) => texto === clausula);
-    if (regra === undefined) {
-      throw new Error(`Condição desconhecida no falso: ${clausula}`);
+  return atualizacao.ConditionExpression.split(' AND ').every((clausula) => {
+    const existe = /^attribute_(not_)?exists\(([#\w]+)\)$/.exec(clausula);
+    if (existe) {
+      const presente = item?.[getNome(atualizacao, existe[2] ?? '')] !== undefined;
+      return existe[1] === undefined ? presente : !presente;
     }
-    return regra[1]();
+    const dentro = /^([#\w]+) IN \((.+)\)$/.exec(clausula);
+    if (dentro) {
+      const atual = item?.[getNome(atualizacao, dentro[1] ?? '')];
+      return (dentro[2] ?? '').split(', ').some((chave) => v[chave] === atual);
+    }
+    const comparacao = /^([#\w]+) (=|<|>=) (:\w+)$/.exec(clausula);
+    if (comparacao) {
+      const [, nome = '', operador, chave = ''] = comparacao;
+      const atual = item?.[getNome(atualizacao, nome)] as number | string | undefined;
+      const esperado = v[chave] as number | string;
+      if (atual === undefined) {
+        return false;
+      }
+      return operador === '='
+        ? atual === esperado
+        : operador === '<'
+          ? atual < esperado
+          : atual >= esperado;
+    }
+    throw new Error(`Condição desconhecida no falso: ${clausula}`);
   });
 }
 
@@ -162,9 +227,9 @@ function applyAtualizacao(atualizacao: AtualizacaoFalsa, item: ItemDoOrcamento):
     if (soma) {
       const [, base = '', sinal, chave = ''] = soma;
       const delta = (v[chave] as number) * (sinal === '-' ? -1 : 1);
-      item[alvo] = (item[base] as number) + delta;
+      item[getNome(atualizacao, alvo)] = (item[base] as number) + delta;
     } else {
-      item[alvo] = v[expressao];
+      item[getNome(atualizacao, alvo)] = v[expressao];
     }
   }
 }
@@ -182,8 +247,11 @@ export function createOrcamentoFalso(teto = 50_000): OrcamentoFalso {
     gastoConfirmado: 0,
     criadaEm: '2026-12-14T12:00:00.000Z',
   });
+  const blockchain = createBlockchainFalsa();
   const falso: OrcamentoFalso = {
     tarefaId: TAREFA_FALSA,
+    consulta: blockchain,
+    blockchain,
     itens,
     comandos: [],
     falhas: {},
@@ -204,6 +272,17 @@ export function createOrcamentoFalso(teto = 50_000): OrcamentoFalso {
           const { Key } = comando.input as { Key: { pk: string; sk: string } };
           const item = itens.get(chave(Key));
           return Promise.resolve({ Item: item === undefined ? undefined : { ...item } });
+        }
+        if (tipo === 'Query') {
+          const { ExpressionAttributeValues: v } = comando.input as {
+            ExpressionAttributeValues: Record<string, string>;
+          };
+          const prefixo = v[':reserva'] ?? '';
+          return Promise.resolve({
+            Items: [...itens.values()]
+              .filter((item) => item.pk === v[':pk'] && String(item.sk).startsWith(prefixo))
+              .map((item) => ({ ...item })),
+          });
         }
         if (tipo === 'Update') {
           const atualizacao = comando.input as AtualizacaoFalsa;

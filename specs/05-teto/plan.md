@@ -51,3 +51,12 @@ Os ADRs 0010 (gastos confirmados só pela blockchain) e 0011 (tabela única com 
 - O item da reserva ainda não grava `atualizadaEm`; entra na #36, junto das transições.
 - Se a liberação na hora falhar (por exemplo, sem acesso à tabela), a reserva fica `pendente` sem `nonce` e prende o saldo até a conferência da #36.
 - `npm run comprar` já cria a tarefa com o teto padrão, porque o cliente passou a exigir tarefa. Na #37 entra o script com teto por argumento.
+
+## Notas da #36 para as próximas tasks
+
+- Consultas reais ao RPC público, com a compra da Unidade 4: `authorizationState` devolve verdadeiro para o `nonce` usado e falso para outro; o log `AuthorizationUsed` aparece na transação `0xc6927cc9…`, no bloco 71455621; o `eth_getLogs` recusa faixas maiores que 200 blocos; o tempo de bloco medido é 0,2 s.
+- A liberação usa o tempo da blockchain: o último bloco precisa ter passado de `validBefore` + 60 s, e `authorizationState` é lido nesse bloco (emenda do ADR 0010). O relógio local só evita consultas antes da hora.
+- Para a Unidade 6: o `fetch` pagador informa o resultado da compra (`confirmada`, `incerta`, `pendente`) só por `aoConcluirCompra`. O agente vai precisar desse estado como retorno tipado, junto do contrato único de erros já pedido nas notas da #34.
+- O resumo da tarefa (#37) pode chamar `reconcileReservas` e mostrar o `ResumoDaConferencia`.
+- `npm run conferir -- <tarefaId>` roda a conferência com a role de pagamento e imprime os saldos.
+- A conferência antes de cada reserva roda dentro do gancho do x402. Uma falha dela só gera aviso, nunca bloqueia nem libera.

@@ -7,7 +7,7 @@ import {
 } from '@x402/core/http';
 import type { PaymentPayload, PaymentRequired, SettleResponse } from '@x402/core/types';
 import { AssinaturaRecusadaError, FalhaDaCarteiraError } from './signer.js';
-import { OfertaRecusadaError, REDE, isMesmoEndereco } from './validate-oferta.js';
+import { OfertaRecusadaError, REDE } from './validate-oferta.js';
 
 export const EXPLORADOR_DA_REDE = 'https://sepolia.basescan.org/tx/';
 
@@ -100,16 +100,6 @@ export function getLinkDaTransacao(liquidacao: SettleResponse): string | undefin
   return liquidacao.network === REDE && HASH_DA_TRANSACAO.test(liquidacao.transaction)
     ? `${EXPLORADOR_DA_REDE}${liquidacao.transaction}`
     : undefined;
-}
-
-export function isCompraLiquidada(registro: Registro, endereco: `0x${string}`): boolean {
-  const { status, liquidacao } = registro;
-  return (
-    status === 200 &&
-    liquidacao?.success === true &&
-    isMesmoEndereco(liquidacao.payer, endereco) &&
-    getLinkDaTransacao(liquidacao) !== undefined
-  );
 }
 
 export function getMensagemDaFalha(erro: unknown): string {

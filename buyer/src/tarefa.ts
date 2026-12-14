@@ -3,6 +3,8 @@ import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
 import type {
   GetCommandOutput,
   PutCommandOutput,
+  QueryCommand,
+  QueryCommandOutput,
   TransactWriteCommand,
   TransactWriteCommandOutput,
   UpdateCommand,
@@ -35,6 +37,7 @@ export interface ClienteDynamo {
   send(comando: PutCommand): Promise<PutCommandOutput>;
   send(comando: GetCommand): Promise<GetCommandOutput>;
   send(comando: UpdateCommand): Promise<UpdateCommandOutput>;
+  send(comando: QueryCommand): Promise<QueryCommandOutput>;
   send(comando: TransactWriteCommand): Promise<TransactWriteCommandOutput>;
 }
 
