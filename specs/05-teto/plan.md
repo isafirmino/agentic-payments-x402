@@ -42,3 +42,12 @@ Os ADRs 0010 (gastos confirmados só pela blockchain) e 0011 (tabela única com 
 - O signer e os ganchos são criados por chamada, com o valor esperado. Na #35, a reserva entra como último gancho, grava `id` e `valor`, e precisa ser liberada também quando o signer recusa depois dela (pelo `onPaymentCreationFailure`), com teste.
 - Na #35, definir um contrato de erro único para o `FetchPagador` que distinga pedido inválido (rota, tarefa), orçamento (teto) e oferta adulterada, antes que o agente da Unidade 6 dependa do formato atual.
 - Requisito para a Unidade 6: a interface que o agente usa recebe o `IdOferta` e os parâmetros, e o buyer monta a URL a partir da configuração. O agente nunca entrega uma URL.
+
+## Notas da #35 para as próximas tasks
+
+- O `nonce` e o `validBefore` são gravados na reserva antes do `kms:Sign`. Uma reserva `pendente` sem `nonce` nunca foi assinada até aquele instante, mas a compra pode estar em andamento. Na #36, a conferência só libera uma reserva `pendente` sem `nonce` com a condição `attribute_not_exists(nonce)` na própria escrita e com idade mínima (`criadaEm` mais uma margem maior que o tempo de uma compra), nunca reaproveitando `releaseReserva` sem essas condições. Sem isso, a conferência de uma compra B liberaria a reserva de uma compra A que grava o `nonce` e assina logo depois, furando o teto.
+- Uma reserva `pendente` com `nonce` e `validBefore` + 60 s vencido (o processo caiu depois de assinar, antes de marcar `incerta`) é conferida como se estivesse `incerta`.
+- O `@x402/fetch` só cria um segundo pagamento na mesma chamada quando um `onPaymentResponse` devolve `recovered`. Se a #36 registrar esse gancho, nunca devolver `recovered`, ou a `Tentativa` precisa guardar uma lista de reservas.
+- O item da reserva ainda não grava `atualizadaEm`; entra na #36, junto das transições.
+- Se a liberação na hora falhar (por exemplo, sem acesso à tabela), a reserva fica `pendente` sem `nonce` e prende o saldo até a conferência da #36.
+- `npm run comprar` já cria a tarefa com o teto padrão, porque o cliente passou a exigir tarefa. Na #37 entra o script com teto por argumento.

@@ -100,3 +100,5 @@ O critério "O teto é imutável: nenhuma operação do buyer o altera, e a role
 - o teto é imutável pelo código, com teste, e cada leitura confere `disponivel + reservado + gastoConfirmado = teto`, recusando a tarefa inconsistente;
 - a proteção contra o chat e o modelo é a fronteira entre agente e buyer: é requisito da Unidade 6 que o agente rode sem credencial que assuma a role de pagamento ou acesse a tabela;
 - a seção 5 do README recomenda manter pouco USDC na carteira.
+
+Na #35, para recuperar o saldo de um processo que caiu entre a reserva e a assinatura, entra a transição `pendente` sem `nonce` → `liberada` pela conferência. Ela só vale com a reserva ainda sem `nonce` no momento da escrita e com idade mínima, porque o `nonce` é gravado antes do `kms:Sign`.

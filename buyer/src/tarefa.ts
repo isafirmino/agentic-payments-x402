@@ -1,10 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { GetCommand, PutCommand } from '@aws-sdk/lib-dynamodb';
-import type { GetCommandOutput, PutCommandOutput } from '@aws-sdk/lib-dynamodb';
+import type {
+  GetCommandOutput,
+  PutCommandOutput,
+  TransactWriteCommand,
+  TransactWriteCommandOutput,
+  UpdateCommand,
+  UpdateCommandOutput,
+} from '@aws-sdk/lib-dynamodb';
 import { NOME_DA_TABELA } from './config.js';
 import { TETO_MAXIMO } from './teto.js';
 
 export const DIAS_DE_RETENCAO = 90;
+export const SEGUNDOS_DE_RETENCAO = DIAS_DE_RETENCAO * 86_400;
 export const USUARIO_LOCAL = 'local';
 
 const SEGUNDOS_POR_DIA = 86_400;
@@ -26,6 +34,8 @@ const MENSAGENS_DE_FALHA: Record<string, string> = {
 export interface ClienteDynamo {
   send(comando: PutCommand): Promise<PutCommandOutput>;
   send(comando: GetCommand): Promise<GetCommandOutput>;
+  send(comando: UpdateCommand): Promise<UpdateCommandOutput>;
+  send(comando: TransactWriteCommand): Promise<TransactWriteCommandOutput>;
 }
 
 export interface Tarefa {

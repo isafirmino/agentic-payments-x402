@@ -46,6 +46,7 @@ export interface OpcoesDoSigner {
   payTo: `0x${string}`;
   valor: bigint;
   agora?: () => number;
+  antesDeAssinar: (autorizacao: Autorizacao) => Promise<void>;
 }
 
 export type DadosTipados = Parameters<ClientEvmSigner['signTypedData']>[0];
@@ -195,7 +196,7 @@ async function signDigest(
 }
 
 export function createSignerKms(opcoes: OpcoesDoSigner): ClientEvmSigner {
-  const { kms, keyId, valor } = opcoes;
+  const { kms, keyId, valor, antesDeAssinar } = opcoes;
   const endereco = getAddress(opcoes.endereco);
   const payTo = getAddress(opcoes.payTo);
   const agora = opcoes.agora ?? (() => Math.floor(Date.now() / 1000));
@@ -206,6 +207,7 @@ export function createSignerKms(opcoes: OpcoesDoSigner): ClientEvmSigner {
       if (!resultado.ok) {
         throw new AssinaturaRecusadaError(resultado.recusa);
       }
+      await antesDeAssinar(resultado.autorizacao);
       const hash = hashAutorizacao(resultado.autorizacao, endereco, payTo);
       const { r, s } = getAssinaturaCompacta(await signDigest(kms, keyId, hash));
       for (const yParity of [0, 1]) {

@@ -13,8 +13,11 @@ import {
   formatEvidencia,
   isCompraLiquidada,
 } from '../src/evidencia.js';
+import { FalhaDoOrcamentoError, OrcamentoRecusadoError } from '../src/reserva.js';
+import { AssinaturaRecusadaError, FalhaDaCarteiraError } from '../src/signer.js';
 import { OfertaRecusadaError } from '../src/validate-oferta.js';
-import { KEY_ARN, createKmsAssinaturaFalso } from './apoio.js';
+import { KEY_ARN, createKmsAssinaturaFalso, createOrcamentoFalso } from './apoio.js';
+import type { OrcamentoFalso } from './apoio.js';
 
 const PAY_TO = '0x52908400098527886E0F7030069857D2E4169EE7';
 const USDC = '0x036CbD53842c5426634e7929541eC2318f3dCF7e';
@@ -88,6 +91,7 @@ function setup(seller: SellerFalso = createSellerFalso()) {
     carteira: { endereco: kms.endereco, keyId: KEY_ARN },
     payTo: PAY_TO,
     sellerUrl: 'http://localhost:3000',
+    orcamento: createOrcamentoFalso(1_000_000),
     fetch: createFetchRegistrado(seller.fetch, registro),
   });
   return { kms, registro, fetchPagador, seller };
@@ -189,6 +193,7 @@ describe('createClientePagador', () => {
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
       sellerUrl: 'http://localhost:3000',
+      orcamento: createOrcamentoFalso(1_000_000),
       fetch: async (entrada, init) => {
         const pedido = new Request(entrada, init);
         pedidos.push(pedido);
@@ -254,6 +259,7 @@ describe('createClientePagador', () => {
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
       sellerUrl: 'http://localhost:3000',
+      orcamento: createOrcamentoFalso(1_000_000),
       fetch: async (entrada, init) => {
         const pedido = new Request(entrada, init);
         const pagamento = pedido.headers.get('PAYMENT-SIGNATURE');
@@ -280,6 +286,7 @@ describe('createClientePagador', () => {
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
       sellerUrl: 'http://localhost:3000',
+      orcamento: createOrcamentoFalso(1_000_000),
       fetch: (entrada, init) => {
         const pedido = new Request(entrada, init);
         return pedido.url.includes('/agenda/') ? bilheteria.fetch(pedido) : agenda.fetch(pedido);
@@ -328,6 +335,7 @@ describe('createClientePagador', () => {
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
       sellerUrl: 'http://localhost:3000',
+      orcamento: createOrcamentoFalso(1_000_000),
       fetch: () => Promise.resolve(new Response('{}', { status: 402 })),
     });
     await expect(fetchPagador(URL_DA_AGENDA)).rejects.toThrow(
@@ -342,6 +350,7 @@ describe('createClientePagador', () => {
       carteira: { endereco: kms.endereco, keyId: KEY_ARN },
       payTo: PAY_TO,
       sellerUrl: 'http://localhost:3000',
+      orcamento: createOrcamentoFalso(1_000_000),
       fetch: () => Promise.resolve(new Response('livre', { status: 200 })),
     });
     const resposta = await fetchPagador(URL_DA_AGENDA);
@@ -398,5 +407,231 @@ describe('formatEvidencia do fluxo', () => {
     expect(texto).toContain(`https://sepolia.basescan.org/tx/${HASH}`);
     expect(texto).toContain('"evento": "Show"');
     expect(isCompraLiquidada(registro, kms.endereco)).toBe(true);
+  });
+});
+
+describe('orçamento no cliente pagador', () => {
+  function setupComOrcamento(orcamento: OrcamentoFalso, seller = createSellerFalso()) {
+    const kms = createKmsAssinaturaFalso();
+    const fetchPagador = createClientePagador({
+      kms,
+      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
+      payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
+      orcamento,
+      fetch: seller.fetch,
+    });
+    return { kms, fetchPagador, seller };
+  }
+
+  it('reserva antes de assinar e grava o nonce assinado, deixando a reserva pendente', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { kms, fetchPagador, seller } = setupComOrcamento(orcamento);
+    expect((await fetchPagador(URL_DA_AGENDA)).status).toBe(200);
+    expect(kms.pedidos).toHaveLength(1);
+    const { payload } = decodePaymentSignatureHeader(
+      seller.pedidos[1]?.headers.get('PAYMENT-SIGNATURE') ?? '',
+    );
+    const { authorization } = payload as { authorization: { nonce: string; validBefore: string } };
+    expect(orcamento.listReservas()).toEqual([
+      expect.objectContaining({
+        rota: 'agenda',
+        valor: 10_000,
+        estado: 'pendente',
+        nonce: authorization.nonce,
+        validBefore: Number(authorization.validBefore),
+      }) as unknown,
+    ]);
+    expect(orcamento.getTarefa()).toMatchObject({ disponivel: 40_000, reservado: 10_000 });
+  });
+
+  it('só usa leitura, atualização e transação com atualizações na tabela', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { fetchPagador } = setupComOrcamento(orcamento);
+    await fetchPagador(URL_DA_AGENDA);
+    expect(new Set(orcamento.comandos.map((c) => c.tipo))).toEqual(
+      new Set(['Get', 'TransactWrite', 'Update']),
+    );
+    for (const comando of orcamento.comandos.filter((c) => c.tipo === 'TransactWrite')) {
+      const itens = (comando.entrada as { TransactItems: Record<string, unknown>[] }).TransactItems;
+      expect(itens.every((item) => Object.keys(item).join() === 'Update')).toBe(true);
+    }
+  });
+
+  it.each<[string, number, string]>([
+    ['teto zero', 0, 'compras_desativadas'],
+    ['saldo menor que o preço', 5_000, 'saldo_insuficiente'],
+  ])('recusa com %s sem chamar o KMS', async (_caso, teto, motivo) => {
+    const orcamento = createOrcamentoFalso(teto);
+    const { kms, fetchPagador } = setupComOrcamento(orcamento);
+    const erro: unknown = await fetchPagador(URL_DA_AGENDA).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(OrcamentoRecusadoError);
+    expect((erro as OrcamentoRecusadoError).motivo).toBe(motivo);
+    expect(kms.pedidos).toHaveLength(0);
+    expect(orcamento.listReservas()).toEqual([]);
+  });
+
+  it('recusa uma tarefa inexistente sem chamar o KMS', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const kms = createKmsAssinaturaFalso();
+    const fetchPagador = createClientePagador({
+      kms,
+      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
+      payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
+      orcamento: { dynamo: orcamento.dynamo, tarefaId: '7a1b2c3d-4e5f-4a6b-9c7d-8e9f0a1b2c3d' },
+      fetch: createSellerFalso().fetch,
+    });
+    const erro: unknown = await fetchPagador(URL_DA_AGENDA).catch((e: unknown) => e);
+    expect((erro as OrcamentoRecusadoError).motivo).toBe('tarefa_inexistente');
+    expect(kms.pedidos).toHaveLength(0);
+  });
+
+  it('não reserva uma oferta adulterada', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { kms, fetchPagador } = setupComOrcamento(
+      orcamento,
+      createSellerFalso(buildPaymentRequired({ amount: '30000' })),
+    );
+    await expect(fetchPagador(URL_DA_AGENDA)).rejects.toBeInstanceOf(OfertaRecusadaError);
+    expect(orcamento.comandos.map((c) => c.tipo)).not.toContain('TransactWrite');
+    expect(kms.pedidos).toHaveLength(0);
+  });
+
+  it('libera a reserva na hora quando o KMS nega a assinatura', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { kms, fetchPagador } = setupComOrcamento(orcamento);
+    const negado = new Error('not authorized');
+    negado.name = 'AccessDeniedException';
+    kms.falha = negado;
+    await expect(fetchPagador(URL_DA_AGENDA)).rejects.toBeInstanceOf(FalhaDaCarteiraError);
+    expect(orcamento.getTarefa()).toMatchObject({ disponivel: 50_000, reservado: 0 });
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'liberada' });
+  });
+
+  it('libera a reserva na hora quando o signer recusa depois da reserva', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const kms = createKmsAssinaturaFalso();
+    const fetchPagador = createClientePagador({
+      kms,
+      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
+      payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
+      orcamento,
+      fetch: createSellerFalso().fetch,
+      agora: () => Math.floor(Date.now() / 1000) - 3_600,
+    });
+    const erro: unknown = await fetchPagador(URL_DA_AGENDA).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(AssinaturaRecusadaError);
+    expect((erro as AssinaturaRecusadaError).recusa.motivo).toBe('prazo');
+    expect(kms.pedidos).toHaveLength(0);
+    expect(orcamento.getTarefa()).toMatchObject({ disponivel: 50_000, reservado: 0 });
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'liberada' });
+  });
+
+  it('não assina e libera a reserva quando o nonce não pode ser gravado', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const { kms, fetchPagador } = setupComOrcamento(orcamento);
+    const falha = new Error('x');
+    falha.name = 'ThrottlingException';
+    orcamento.falhas.Update = falha;
+    const erro: unknown = await fetchPagador(URL_DA_AGENDA).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(FalhaDoOrcamentoError);
+    expect(erro).toMatchObject({
+      motivo: 'falha_de_acesso',
+      message: 'Falha ao acessar a tabela do orçamento (ThrottlingException).',
+    });
+    expect(kms.pedidos).toHaveLength(0);
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'liberada' });
+  });
+
+  it('avisa quando a liberação falha e mantém o erro original da compra', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const kms = createKmsAssinaturaFalso();
+    const avisos: string[] = [];
+    const fetchPagador = createClientePagador({
+      kms,
+      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
+      payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
+      orcamento,
+      fetch: createSellerFalso().fetch,
+      aoFalharLiberacao: (erro) => avisos.push(erro),
+    });
+    const negado = new Error('not authorized');
+    negado.name = 'AccessDeniedException';
+    kms.falha = negado;
+    const original = orcamento.dynamo.send.bind(orcamento.dynamo);
+    let transacoes = 0;
+    orcamento.dynamo.send = ((comando: { constructor: { name: string } }) => {
+      if (comando.constructor.name === 'TransactWriteCommand' && (transacoes += 1) === 2) {
+        const erro = new Error('x');
+        erro.name = 'ExpiredTokenException';
+        return Promise.reject(erro);
+      }
+      return (original as (c: unknown) => Promise<unknown>)(comando);
+    }) as typeof orcamento.dynamo.send;
+    await expect(fetchPagador(URL_DA_AGENDA)).rejects.toBeInstanceOf(FalhaDaCarteiraError);
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatch(
+      /^A reserva [0-9a-f-]{36} não foi liberada e prende 10000 unidades até a conferência: A sessão AWS expirou/,
+    );
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'pendente' });
+  });
+
+  it('dá falha do orçamento, e não recusa, quando a tabela está inacessível', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const negado = new Error('x');
+    negado.name = 'AccessDeniedException';
+    orcamento.falhas.Get = negado;
+    const { kms, fetchPagador } = setupComOrcamento(orcamento);
+    const erro: unknown = await fetchPagador(URL_DA_AGENDA).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(FalhaDoOrcamentoError);
+    expect((erro as FalhaDoOrcamentoError).motivo).toBe('falha_de_acesso');
+    expect(kms.pedidos).toHaveLength(0);
+  });
+
+  it('mantém a reserva quando a falha vem depois da assinatura', async () => {
+    const orcamento = createOrcamentoFalso(50_000);
+    const valido = createSellerFalso();
+    const { kms, fetchPagador } = setupComOrcamento(orcamento, {
+      pedidos: [],
+      fetch: (entrada, init) => {
+        const pedido = new Request(entrada, init);
+        return pedido.headers.get('PAYMENT-SIGNATURE') === null
+          ? valido.fetch(pedido)
+          : Promise.reject(new TypeError('fetch failed'));
+      },
+    });
+    await expect(fetchPagador(URL_DA_AGENDA)).rejects.toThrow();
+    expect(kms.pedidos).toHaveLength(1);
+    expect(orcamento.getTarefa()).toMatchObject({ disponivel: 40_000, reservado: 10_000 });
+    expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'pendente' });
+  });
+
+  it('com teto 0,03 compra a bilheteria e recusa a mobilidade sem chamar o KMS', async () => {
+    const orcamento = createOrcamentoFalso(30_000);
+    const kms = createKmsAssinaturaFalso();
+    const bilheteria = createSellerFalso(buildPaymentRequired({ amount: '30000' }));
+    const mobilidade = createSellerFalso(buildPaymentRequired({ amount: '20000' }));
+    const fetchPagador = createClientePagador({
+      kms,
+      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
+      payTo: PAY_TO,
+      sellerUrl: 'http://localhost:3000',
+      orcamento,
+      fetch: (entrada, init) => {
+        const pedido = new Request(entrada, init);
+        return pedido.url.includes('/bilheteria/')
+          ? bilheteria.fetch(pedido)
+          : mobilidade.fetch(pedido);
+      },
+    });
+    expect((await fetchPagador('http://localhost:3000/bilheteria/cotacoes')).status).toBe(200);
+    const erro: unknown = await fetchPagador(
+      'http://localhost:3000/mobilidade/tempo-de-trajeto',
+    ).catch((e: unknown) => e);
+    expect((erro as OrcamentoRecusadoError).motivo).toBe('saldo_insuficiente');
+    expect(kms.pedidos).toHaveLength(1);
   });
 });
