@@ -15,6 +15,7 @@ import {
   readDado,
   sanitizeTexto,
 } from '../src/evidencia.js';
+import { FalhaDoOrcamentoError, OrcamentoRecusadoError } from '../src/reserva.js';
 import { AssinaturaRecusadaError, FalhaDaCarteiraError } from '../src/signer.js';
 import { OfertaRecusadaError } from '../src/validate-oferta.js';
 
@@ -78,6 +79,8 @@ describe('getMensagemDaFalha', () => {
     new OfertaRecusadaError({ motivo: 'valor', mensagem: 'Valor recusado.' }),
     new AssinaturaRecusadaError({ motivo: 'prazo', mensagem: 'Prazo recusado.' }),
     new FalhaDaCarteiraError('Sem permissão para assinar com a chave da carteira.'),
+    new OrcamentoRecusadoError('saldo_insuficiente', 'Saldo insuficiente na tarefa.'),
+    new FalhaDoOrcamentoError('falha_de_acesso', 'Sem acesso à tabela do orçamento.'),
   ])('repete a mensagem das falhas do próprio buyer', (erro) => {
     expect(getMensagemDaFalha(erro)).toBe(erro.message);
   });

@@ -7,6 +7,7 @@ import {
 } from '@x402/core/http';
 import type { PaymentPayload, PaymentRequired, SettleResponse } from '@x402/core/types';
 import { AssinaturaRecusadaError, FalhaDaCarteiraError } from './signer.js';
+import { FalhaDoOrcamentoError, OrcamentoRecusadoError } from './reserva.js';
 import { OfertaRecusadaError, REDE } from './validate-oferta.js';
 
 export const EXPLORADOR_DA_REDE = 'https://sepolia.basescan.org/tx/';
@@ -105,6 +106,8 @@ export function getLinkDaTransacao(liquidacao: SettleResponse): string | undefin
 export function getMensagemDaFalha(erro: unknown): string {
   if (
     erro instanceof OfertaRecusadaError ||
+    erro instanceof OrcamentoRecusadoError ||
+    erro instanceof FalhaDoOrcamentoError ||
     erro instanceof AssinaturaRecusadaError ||
     erro instanceof FalhaDaCarteiraError
   ) {

@@ -10,9 +10,9 @@ import {
 import { reconcileReservas } from '../conferencia.js';
 import { REGIAO, loadConfig } from '../config.js';
 import { getEnderecoCarteira } from '../kms.js';
+import { formatResumoDaConferencia, formatSaldoDaTarefa } from '../resumo.js';
 import { assumeRolePagamento } from '../sessao.js';
 import { getTarefa } from '../tarefa.js';
-import { formatUsdc } from '../teto.js';
 
 function encerrar(mensagem: string): never {
   console.error(mensagem);
@@ -54,18 +54,12 @@ const resultado = await reconcileReservas({
 if (!resultado.ok) {
   encerrar(resultado.erro);
 }
-const { confirmadas, liberadas, aguardando, mantidas, hashes, avisos } = resultado.resumo;
-console.log(
-  `Conferência da tarefa ${tarefaId}: ${String(confirmadas)} confirmada(s), ${String(liberadas)} liberada(s), ${String(aguardando)} aguardando o prazo, ${String(mantidas)} mantida(s) por falha do RPC, ${String(hashes)} hash(es) gravado(s).`,
-);
-avisos.forEach((aviso) => {
+console.log(formatResumoDaConferencia(tarefaId, resultado.resumo));
+resultado.resumo.avisos.forEach((aviso) => {
   console.error(aviso);
 });
 const depois = await getTarefa(dynamo, tarefaId);
 if (!depois.ok) {
   encerrar(depois.erro);
 }
-const { teto, disponivel, reservado, gastoConfirmado } = depois.tarefa;
-console.log(
-  `Teto ${formatUsdc(teto)} USDC: ${formatUsdc(gastoConfirmado)} gasto confirmado, ${formatUsdc(reservado)} reservado, ${formatUsdc(disponivel)} disponível.`,
-);
+console.log(formatSaldoDaTarefa(depois.tarefa));

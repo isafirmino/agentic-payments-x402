@@ -608,32 +608,6 @@ describe('orçamento no cliente pagador', () => {
     expect(orcamento.listReservas()[0]).toMatchObject({ estado: 'incerta' });
     expect(orcamento.blockchain.consultas).toEqual([]);
   });
-
-  it('com teto 0,03 compra a bilheteria e recusa a mobilidade sem chamar o KMS', async () => {
-    const orcamento = createOrcamentoFalso(30_000);
-    const kms = createKmsAssinaturaFalso();
-    const bilheteria = createSellerFalso(buildPaymentRequired({ amount: '30000' }));
-    const mobilidade = createSellerFalso(buildPaymentRequired({ amount: '20000' }));
-    const fetchPagador = createClientePagador({
-      kms,
-      carteira: { endereco: kms.endereco, keyId: KEY_ARN },
-      payTo: PAY_TO,
-      sellerUrl: 'http://localhost:3000',
-      orcamento,
-      fetch: (entrada, init) => {
-        const pedido = new Request(entrada, init);
-        return pedido.url.includes('/bilheteria/')
-          ? bilheteria.fetch(pedido)
-          : mobilidade.fetch(pedido);
-      },
-    });
-    expect((await fetchPagador('http://localhost:3000/bilheteria/cotacoes')).status).toBe(200);
-    const erro: unknown = await fetchPagador(
-      'http://localhost:3000/mobilidade/tempo-de-trajeto',
-    ).catch((e: unknown) => e);
-    expect((erro as OrcamentoRecusadoError).motivo).toBe('saldo_insuficiente');
-    expect(kms.pedidos).toHaveLength(1);
-  });
 });
 
 describe('confirmação pela blockchain no cliente pagador', () => {

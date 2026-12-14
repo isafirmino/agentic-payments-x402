@@ -10,6 +10,7 @@ export default defineConfig({
         'src/scripts/show-endereco.ts',
         'src/scripts/buy-agenda.ts',
         'src/scripts/reconcile-tarefa.ts',
+        'src/scripts/buy-with-teto.ts',
       ],
       reporter: ['text', 'lcov'],
       thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },

@@ -60,3 +60,9 @@ Os ADRs 0010 (gastos confirmados só pela blockchain) e 0011 (tabela única com 
 - O resumo da tarefa (#37) pode chamar `reconcileReservas` e mostrar o `ResumoDaConferencia`.
 - `npm run conferir -- <tarefaId>` roda a conferência com a role de pagamento e imprime os saldos.
 - A conferência antes de cada reserva roda dentro do gancho do x402. Uma falha dela só gera aviso, nunca bloqueia nem libera.
+
+## Notas da #37
+
+- O critério "a role de pagamento não tem permissão de IAM para escrever o teto" foi substituído pela emenda de 2026-12-14 (ADR 0012). O teste do fluxo prova que nenhuma operação do buyer escreve o teto e que só a criação da tarefa usa `Put`. O teste de infra prova que a role não tem `PutItem`.
+- As consultas do `comprar-com-teto` são as mesmas de `seller/test/x402.test.ts`, conferidas por teste. Se o seller mudar a validação, o teste do buyer falha antes da execução real.
+- O teste de consistência das consultas lê `seller/test/x402.test.ts` como texto. Se a forma desse arquivo mudar sem mudar o contrato, o teste do buyer quebra. A saída, quando incomodar, é mover as consultas válidas para `seller/src`.
