@@ -99,6 +99,8 @@ _A preencher nas Unidades 4, 5 e 10 ([#24](https://github.com/isafirmino/agentic
 - Onde o teto é configurado, fora do chat
 - Uma compra autorizada e uma compra bloqueada
 
+**Primeira compra autorizada (Unidade 4):** em 13/12/2026, o buyer pagou 0,01 USDC pela agenda na Base Sepolia, assinando pela chave do KMS com a role `AgenticPayments-Pagamento`. A evidência traz o `402`, o pagamento com a assinatura truncada, a [transação no Basescan](https://sepolia.basescan.org/tx/0xc6927cc938167ac0fa8aa22954923f38706b39d8ab8f4c75fa218a08e14dc48a), o dado entregue e o evento `Sign` no CloudTrail: [`docs/evidencias/unidade-4.md`](docs/evidencias/unidade-4.md).
+
 ## 6. Cenários
 
 _A preencher na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
