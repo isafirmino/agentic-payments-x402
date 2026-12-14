@@ -38,3 +38,5 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0010](0010-confirmar-gastos-so-pela-blockchain.md) | Confirmar gastos só pela blockchain | aceita |
 | [0011](0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md) | Guardar o orçamento em tabela única com reserva atômica | substituída em parte por 0012 |
 | [0012](0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md) | Proteger o teto pela fronteira entre agente e buyer, não pelo IAM da tabela | aceita |
+| [0013](0013-separar-agente-e-buyer-por-contrato-http.md) | Separar agente e buyer por um contrato HTTP | aceita |
+| [0014](0014-decidir-a-compra-pelo-modelo-com-criterios-explicitos.md) | Decidir a compra pelo modelo, com critérios explícitos e total pelo código | aceita |
