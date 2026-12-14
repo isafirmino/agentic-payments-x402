@@ -34,8 +34,8 @@ Um cliente simples, rodando localmente com a role de pagamento, faz a primeira c
 - [ ] O signer assina o pagamento x402 via KMS, e a assinatura é válida para o endereço derivado (`s` normalizado, `v` recuperado).
 - [ ] O signer recusa, antes de chamar o KMS, oferta com rede diferente de `eip155:84532`, ativo diferente do USDC da Base Sepolia, `payTo` diferente de `SELLER_PAY_TO` ou valor acima de 30000 unidades (0,03 USDC).
 - [ ] Nenhuma chave privada, frase de recuperação, ARN de conta ou credencial em variáveis de ambiente, arquivos, Git, prompts ou logs.
-- [ ] Carteira abastecida com USDC de teste pelo faucet da Circle.
-- [ ] Primeira compra real (agenda, 0,01 USDC) registrada com o `402` decodificado, o pagamento com a assinatura truncada, o hash da transação com link para o Basescan, o dado entregue e o evento `Sign` do CloudTrail feito pela role.
+- [x] Carteira abastecida com USDC de teste pelo faucet da Circle.
+- [x] Primeira compra real (agenda, 0,01 USDC) registrada com o `402` decodificado, o pagamento com a assinatura truncada, o hash da transação com link para o Basescan, o dado entregue e o evento `Sign` do CloudTrail feito pela role.
 - [ ] Documentação de quem pode assinar e de como o acesso é auditado (Event history do CloudTrail).
 - [ ] Pacote `buyer` na matriz do `quality` e no Dependabot, com cobertura ≥ 80%.
 
