@@ -1,0 +1,61 @@
+{
+  "pedido": "/bilheteria/cotacoes?tipo=barco&pessoas=4",
+  "status": 200,
+  "dado": {
+    "fonte": "bilheteria",
+    "simulado": true,
+    "atualizadoEm": "2026-12-14T12:00:00-03:00",
+    "fuso": "America/Sao_Paulo",
+    "moeda": "BRL",
+    "data": "2026-12-14",
+    "pessoas": 4,
+    "atracoes": [
+      {
+        "id": "barco-baia",
+        "nome": "Passeio de barco pela baía",
+        "tipo": "barco",
+        "sessoes": [
+          {
+            "horario": "14:30",
+            "vagas": 6,
+            "precoBaseCentavos": 12000,
+            "taxaDeServicoCentavos": 1200,
+            "ajusteCentavos": 0,
+            "precoFinalCentavos": 13200
+          },
+          {
+            "horario": "16:00",
+            "vagas": 8,
+            "precoBaseCentavos": 12000,
+            "taxaDeServicoCentavos": 1200,
+            "ajusteCentavos": 0,
+            "precoFinalCentavos": 13200
+          },
+          {
+            "horario": "17:30",
+            "vagas": 12,
+            "precoBaseCentavos": 12000,
+            "taxaDeServicoCentavos": 1200,
+            "ajusteCentavos": 3000,
+            "precoFinalCentavos": 16200
+          }
+        ]
+      },
+      {
+        "id": "barco-lagoa",
+        "nome": "Passeio de barco na lagoa",
+        "tipo": "barco",
+        "sessoes": [
+          {
+            "horario": "10:00",
+            "vagas": 10,
+            "precoBaseCentavos": 8000,
+            "taxaDeServicoCentavos": 800,
+            "ajusteCentavos": 0,
+            "precoFinalCentavos": 8800
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "pedido": "/mobilidade/tempo-de-trajeto?origem=museu-historico&destino=barco-baia&saida=14:00",
+  "status": 200,
+  "dado": {
+    "fonte": "mobilidade",
+    "simulado": true,
+    "atualizadoEm": "2026-12-14T12:00:00-03:00",
+    "fuso": "America/Sao_Paulo",
+    "origem": {
+      "id": "museu-historico",
+      "nome": "Museu Histórico",
+      "tipo": "museu"
+    },
+    "destino": {
+      "id": "barco-baia",
+      "nome": "Passeio de barco pela baía",
+      "tipo": "barco"
+    },
+    "saida": "14:00",
+    "pico": false,
+    "trajetos": [
+      {
+        "meio": "carro",
+        "duracaoMinutos": 45,
+        "chegada": "14:45",
+        "chegadaNoDiaSeguinte": false
+      },
+      {
+        "meio": "onibus",
+        "duracaoMinutos": 68,
+        "chegada": "15:08",
+        "chegadaNoDiaSeguinte": false
+      }
+    ]
+  }
+}

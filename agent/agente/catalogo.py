@@ -1,52 +1,20 @@
 import time
-import unicodedata
 from collections.abc import Callable
-from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
 import httpx
-from pydantic import (
-    AfterValidator,
-    BaseModel,
-    ConfigDict,
-    Field,
-    StringConstraints,
-    ValidationError,
-    model_validator,
-)
+from pydantic import Field, StringConstraints, ValidationError, model_validator
 from strands import tool
 from strands.types.tools import AgentTool
 
+from agente.esquema import Data, Fuso, Identificador, Modelo, TextoCurto, TextoLongo
 from agente.fornecedor import build_erro_da_ferramenta, wrap_dado_do_fornecedor
 
 PRAZO_TOTAL_SEGUNDOS = 10.0
 PRAZO_POR_OPERACAO = httpx.Timeout(5.0)
 TAMANHO_MAXIMO_BYTES = 64 * 1024
-CATEGORIAS_PROIBIDAS = frozenset({"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"})
 UNIDADES_POR_USDC = Decimal(1_000_000)
-
-
-def check_texto_visivel(texto: str) -> str:
-    if any(unicodedata.category(caractere) in CATEGORIAS_PROIBIDAS for caractere in texto):
-        raise ValueError("texto com caractere de controle ou invisível")
-    return texto
-
-
-def check_data(texto: str) -> str:
-    date.fromisoformat(texto)
-    return texto
-
-
-Identificador = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9-]{0,39}$")]
-Data = Annotated[str, StringConstraints(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"), AfterValidator(check_data)]
-TextoCurto = Annotated[str, StringConstraints(max_length=80), AfterValidator(check_texto_visivel)]
-TextoLongo = Annotated[str, StringConstraints(max_length=300), AfterValidator(check_texto_visivel)]
-Fuso = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_]{1,30}/[A-Za-z_]{1,30}$")]
-
-
-class Modelo(BaseModel):
-    model_config = ConfigDict(extra="ignore", frozen=True, populate_by_name=True)
 
 
 class Preco(Modelo):

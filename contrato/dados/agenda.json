@@ -1,0 +1,55 @@
+{
+  "pedido": "/agenda/cotacoes?data=2026-12-21&tipo=barco",
+  "status": 200,
+  "dado": {
+    "fonte": "agenda",
+    "simulado": true,
+    "atualizadoEm": "2026-12-14T06:00:00-03:00",
+    "fuso": "America/Sao_Paulo",
+    "moeda": "BRL",
+    "datas": [
+      {
+        "data": "2026-12-21",
+        "atracoes": [
+          {
+            "id": "barco-baia",
+            "nome": "Passeio de barco pela baía",
+            "tipo": "barco",
+            "precoBaseCentavos": 12000,
+            "sessoes": [
+              {
+                "horario": "09:00"
+              },
+              {
+                "horario": "11:00"
+              },
+              {
+                "horario": "14:30"
+              },
+              {
+                "horario": "16:00"
+              },
+              {
+                "horario": "17:30"
+              }
+            ]
+          },
+          {
+            "id": "barco-lagoa",
+            "nome": "Passeio de barco na lagoa",
+            "tipo": "barco",
+            "precoBaseCentavos": 8000,
+            "sessoes": [
+              {
+                "horario": "10:00"
+              },
+              {
+                "horario": "15:00"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

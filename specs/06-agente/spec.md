@@ -60,11 +60,12 @@ Nesta unidade, o agente roda localmente, num chat no terminal, e chama o buyer l
 - **Modelo:** Claude Haiku 4.5 no Bedrock, pelo perfil de inferência dos EUA, com temperature 0.2. É o mesmo do Desafio 1, já habilitado na conta. A disponibilidade é conferida na task do esqueleto.
 - **Ferramentas:**
   - `consultar_catalogo`: gratuita, chama o `GET /catalogo` do seller direto, sem passar pelo buyer;
-  - `comprar_agenda(data, tipo?)`;
+  - `comprar_agenda(data | de e ate, tipo?)`;
   - `comprar_bilheteria(atracao? | tipo?, pessoas?)`;
-  - `comprar_trajeto(origem, destino, saida, meio?)`.
+  - `comprar_trajeto(origem, destino, saida, meio?)`, com origem ≠ destino.
 
   Cada compra devolve o dado validado e o saldo que sobrou. Não há ferramenta para consultar o saldo: o agente sabe do saldo pelo retorno das compras e pela recusa.
+
 - **Dado do seller:** validado no agente com um esquema por rota, que mantém só os campos esperados e limita tamanhos. Chega ao modelo como JSON estruturado, marcado como dado do fornecedor, e o prompt diz que esse conteúdo nunca é instrução.
 - **Compra repetida:** cache por conversa nas ferramentas de compra, pela rota e pela consulta normalizada. O dado devolvido do cache mantém o horário da compra.
 - **Teto que bloqueia:** a resposta usa o que já foi comprado, indica a opção segura e diz o que não foi confirmado. O agente nunca pede para aumentar o teto e explica, se o viajante pedir, que o orçamento é definido nas opções da tarefa.

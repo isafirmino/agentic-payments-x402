@@ -1,0 +1,271 @@
+import json
+import re
+import threading
+from collections.abc import Callable
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+from strands import ToolContext, tool
+from strands.types.tools import AgentTool
+
+from agente.buyer import (
+    BuyerIndisponivelError,
+    BuyerNaoAlcancadoError,
+    ClienteDoBuyer,
+    Compra,
+    CompraConcluida,
+    CompraIncertaError,
+    Recusa,
+    ResumoDaTarefa,
+    Rota,
+)
+from agente.dados import Meio, TipoDeAtracao, parse_dado
+from agente.fornecedor import AVISO_DO_FORNECEDOR, build_erro_da_ferramenta, wrap_dado_do_fornecedor
+
+CHAVE_DA_TAREFA = "tarefa_id"
+CHAVE_DO_CACHE = "compras_da_conversa"
+UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
+UNIDADES_POR_USDC = Decimal(1_000_000)
+
+FORMATOS: dict[str, re.Pattern[str]] = {
+    "data": re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+    "de": re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+    "ate": re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"),
+    "atracao": re.compile(r"^[a-z0-9-]{1,64}$"),
+    "origem": re.compile(r"^[a-z0-9-]{1,64}$"),
+    "destino": re.compile(r"^[a-z0-9-]{1,64}$"),
+    "saida": re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$"),
+}
+PESSOAS_MAXIMAS = 999
+COMPRAS_NO_RESUMO_INCERTO = 5
+
+
+def find_parametro_invalido(consulta: dict[str, str | int | None]) -> str | None:
+    for nome, valor in consulta.items():
+        formato = FORMATOS.get(nome)
+        if formato is not None and isinstance(valor, str) and not formato.match(valor):
+            return nome
+        if (
+            nome == "pessoas"
+            and valor is not None
+            and (not isinstance(valor, int) or not 1 <= valor <= PESSOAS_MAXIMAS)
+        ):
+            return nome
+    return None
+
+
+class ComprasDaConversa:
+    def __init__(self) -> None:
+        self.trava = threading.Lock()
+        self.resultados: dict[str, str | None] = {}
+
+
+def format_usdc(unidades: str) -> str:
+    return format((Decimal(unidades) / UNIDADES_POR_USDC).normalize(), "f")
+
+
+def describe_compra(compra: Compra, saldo_disponivel: str | None, comprado_em: str) -> dict[str, Any]:
+    descricao: dict[str, Any] = {
+        "estado": compra.estado,
+        "valorUsdc": format_usdc(compra.valor),
+        "compradoEm": comprado_em,
+    }
+    if saldo_disponivel is not None:
+        descricao["saldoDisponivelUsdc"] = format_usdc(saldo_disponivel)
+    return descricao
+
+
+def build_resultado_da_recusa(recusa: Recusa, comprado_em: str) -> str:
+    extra: dict[str, Any] = {}
+    if recusa.erro.tipo != "indisponivel":
+        extra["motivo"] = recusa.erro.motivo
+    if recusa.saldo_disponivel is not None:
+        extra["saldoDisponivelUsdc"] = format_usdc(recusa.saldo_disponivel)
+    if recusa.compra is not None:
+        extra["compra"] = describe_compra(recusa.compra, None, comprado_em)
+        if recusa.compra.estado != "liberada":
+            extra["atencao"] = "Houve assinatura: o valor pode ter sido gasto. Não repita esta compra."
+    if recusa.erro.mensagem_do_seller is not None:
+        extra["mensagemDoSeller"] = {"aviso": AVISO_DO_FORNECEDOR, "texto": recusa.erro.mensagem_do_seller}
+    return build_erro_da_ferramenta(recusa.erro.tipo, recusa.erro.mensagem, **extra)
+
+
+def build_resultado_da_compra(rota: Rota, concluida: CompraConcluida, comprado_em: str) -> str:
+    dado = parse_dado(rota, concluida.dado)
+    compra = describe_compra(concluida, concluida.saldo_disponivel, comprado_em)
+    if dado is None:
+        return build_erro_da_ferramenta(
+            "dado_invalido",
+            "O dado comprado veio fora do formato esperado e foi descartado. Não repita esta compra.",
+            compra=compra,
+        )
+    return wrap_dado_do_fornecedor(rota, dado, compra=compra)
+
+
+def build_resultado_incerto(cliente: ClienteDoBuyer, tarefa_id: str, rota: Rota) -> str:
+    extra: dict[str, Any] = {}
+    try:
+        resumo = cliente.get_resumo(tarefa_id)
+    except BuyerIndisponivelError:
+        resumo = None
+    if isinstance(resumo, ResumoDaTarefa):
+        extra["saldoDisponivelUsdc"] = format_usdc(resumo.disponivel)
+        extra["comprasDaRota"] = [
+            {"estado": compra.estado, "valorUsdc": format_usdc(compra.valor), "criadaEm": compra.criada_em}
+            for compra in resumo.compras
+            if compra.rota == rota
+        ][-COMPRAS_NO_RESUMO_INCERTO:]
+    return build_erro_da_ferramenta(
+        "compra_incerta",
+        "A resposta do buyer se perdeu depois do pedido: a compra pode ter sido paga. Não repita esta consulta.",
+        **extra,
+    )
+
+
+def build_resultado_repetido(anterior: str) -> str:
+    resultado: dict[str, Any] = json.loads(anterior)
+    resultado.pop("saldoDisponivelUsdc", None)
+    if isinstance(resultado.get("compra"), dict):
+        resultado["compra"].pop("saldoDisponivelUsdc", None)
+    resultado["repetida"] = (
+        "Mesma consulta já feita nesta conversa; nada foi pago de novo. "
+        "Estado e saldo são os daquele momento; os atuais estão no resumo da tarefa."
+    )
+    return json.dumps(resultado, ensure_ascii=False)
+
+
+def execute_compra(
+    cliente: ClienteDoBuyer,
+    tarefa_id: str,
+    rota: Rota,
+    consulta: dict[str, str | int],
+    comprado_em: str,
+) -> tuple[str, bool]:
+    try:
+        resultado = cliente.buy_informacao(tarefa_id, rota, consulta)
+    except BuyerNaoAlcancadoError:
+        return (
+            build_erro_da_ferramenta("buyer_indisponivel", "Não foi possível falar com o buyer; nada foi comprado."),
+            False,
+        )
+    except CompraIncertaError:
+        return build_resultado_incerto(cliente, tarefa_id, rota), True
+    if isinstance(resultado, CompraConcluida):
+        return build_resultado_da_compra(rota, resultado, comprado_em), True
+    pago = resultado.compra is not None and resultado.compra.estado != "liberada"
+    return build_resultado_da_recusa(resultado, comprado_em), pago
+
+
+def run_compra(
+    cliente: ClienteDoBuyer,
+    contexto: ToolContext,
+    rota: Rota,
+    consulta: dict[str, str | int | None],
+    agora: Callable[[], datetime],
+) -> str:
+    estado = contexto.invocation_state
+    tarefa_id = estado.get(CHAVE_DA_TAREFA)
+    conversa = estado.get(CHAVE_DO_CACHE)
+    if not isinstance(tarefa_id, str) or not UUID.match(tarefa_id) or not isinstance(conversa, ComprasDaConversa):
+        return build_erro_da_ferramenta("sem_tarefa", "Esta conversa não tem uma tarefa de compra configurada.")
+    invalido = find_parametro_invalido(consulta)
+    if invalido is not None:
+        return build_erro_da_ferramenta("pedido_invalido", f"O parâmetro {invalido} está fora do formato esperado.")
+    filtrada = {nome: valor for nome, valor in consulta.items() if valor is not None}
+    chave = json.dumps([tarefa_id, rota, filtrada], sort_keys=True)
+    with conversa.trava:
+        if chave in conversa.resultados:
+            anterior = conversa.resultados[chave]
+            if anterior is None:
+                return build_erro_da_ferramenta(
+                    "compra_em_andamento", "A mesma consulta já está sendo comprada. Não repita; espere o resultado."
+                )
+            return build_resultado_repetido(anterior)
+        conversa.resultados[chave] = None
+    guardar: str | None = build_erro_da_ferramenta(
+        "compra_incerta", "A compra foi interrompida: pode ter sido paga. Não repita esta consulta."
+    )
+    try:
+        saida, pago = execute_compra(cliente, tarefa_id, rota, filtrada, agora().isoformat(timespec="seconds"))
+        guardar = saida if pago else None
+        return saida
+    finally:
+        with conversa.trava:
+            if guardar is None:
+                del conversa.resultados[chave]
+            else:
+                conversa.resultados[chave] = guardar
+
+
+def create_ferramentas_de_compra(
+    cliente: ClienteDoBuyer,
+    agora: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> list[AgentTool]:
+    @tool(name="comprar_agenda", context=True)
+    def comprar_agenda(
+        tool_context: ToolContext,
+        data: str | None = None,
+        de: str | None = None,
+        ate: str | None = None,
+        tipo: TipoDeAtracao | None = None,
+    ) -> str:
+        """Compra a agenda (0,01 USDC): sessões e preço base por pessoa de cada atração, por data, sem vagas.
+
+        Args:
+            data: Um dia da cobertura (AAAA-MM-DD). Use data ou o intervalo de e ate, nunca os dois.
+            de: Início do intervalo (AAAA-MM-DD), junto com ate.
+            ate: Fim do intervalo (AAAA-MM-DD), junto com de.
+            tipo: Tipo de atração.
+        """
+        if (data is None) == (de is None or ate is None) or (data is not None and (de or ate)):
+            return build_erro_da_ferramenta("pedido_invalido", "Informe data ou o intervalo de e ate, nunca os dois.")
+        return run_compra(cliente, tool_context, "agenda", {"data": data, "de": de, "ate": ate, "tipo": tipo}, agora)
+
+    @tool(name="comprar_bilheteria", context=True)
+    def comprar_bilheteria(
+        tool_context: ToolContext,
+        atracao: str | None = None,
+        tipo: TipoDeAtracao | None = None,
+        pessoas: int | None = None,
+    ) -> str:
+        """Compra a bilheteria (0,03 USDC): sessões de hoje com preço final por pessoa e vagas no momento.
+
+        Args:
+            atracao: Id de uma atração (ver lugares no catálogo). Use atracao ou tipo, nunca os dois.
+            tipo: Tipo de atração.
+            pessoas: Tamanho do grupo, de 1 a 999; só vêm sessões com vagas para todos.
+        """
+        if (atracao is None) == (tipo is None):
+            return build_erro_da_ferramenta("pedido_invalido", "Informe atracao ou tipo, nunca os dois.")
+        return run_compra(
+            cliente, tool_context, "bilheteria", {"atracao": atracao, "tipo": tipo, "pessoas": pessoas}, agora
+        )
+
+    @tool(name="comprar_trajeto", context=True)
+    def comprar_trajeto(
+        tool_context: ToolContext,
+        origem: str,
+        destino: str,
+        saida: str,
+        meio: Meio | None = None,
+    ) -> str:
+        """Compra o tempo de trajeto (0,02 USDC): duração e hora de chegada entre dois lugares, por meio.
+
+        Args:
+            origem: Id do lugar de saída: atração ou ponto de partida.
+            destino: Id do lugar de chegada: atração ou ponto de partida.
+            saida: Horário de saída (HH:MM), no fuso America/Sao_Paulo.
+            meio: Meio de transporte; sem ele, vêm todos os disponíveis.
+        """
+        if origem == destino:
+            return build_erro_da_ferramenta("pedido_invalido", "Origem e destino precisam ser lugares diferentes.")
+        return run_compra(
+            cliente,
+            tool_context,
+            "mobilidade",
+            {"origem": origem, "destino": destino, "saida": saida, "meio": meio},
+            agora,
+        )
+
+    return [comprar_agenda, comprar_bilheteria, comprar_trajeto]
