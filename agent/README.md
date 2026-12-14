@@ -25,3 +25,24 @@ O `uv.lock` só aceita versões publicadas há pelo menos 7 dias (`exclude-newer
 As duas URLs aceitam `https`, ou `http` só em `127.0.0.1`, `localhost` ou `::1`, sem caminho, credenciais, query ou fragmento. A região fica no código (`us-east-1`, [ADR 0009](../docs/adr/0009-usar-us-east-1-na-conta-do-desafio-1.md)), não no perfil da AWS, porque o perfil de inferência `us.` só existe nos EUA.
 
 Enquanto o buyer for local, qualquer processo da máquina pode pedir compra ao serviço dele, sempre dentro do teto de uma tarefa existente ([ADR 0013](../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)).
+
+## Ferramentas
+
+| Ferramenta           | Custo    | O que faz                                                                                                      |
+| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
+| `consultar_catalogo` | Gratuita | Lê o `GET /catalogo` do seller: preço, conteúdo, atualização e cobertura de cada informação paga, e os lugares |
+
+Todo dado que vem do seller passa por um esquema antes de chegar ao modelo:
+
+- só os campos que o agente usa, com tamanho limitado;
+- ids, datas (válidas, com dígitos ASCII), fuso e preço no formato esperado, com `usdc` e `unidades` iguais entre si;
+- texto sem caracteres de controle, invisíveis ou de direção (categorias Unicode Cc, Cf, Co, Cs, Cn, Zl e Zp);
+- ofertas e lugares sem id repetido.
+
+Campo inesperado é descartado, e catálogo fora do esquema é recusado inteiro. O resultado vai ao modelo marcado como dado do fornecedor, nunca como instrução.
+
+O pedido ao seller tem prazo total de 10 s (5 s por operação), aceita no máximo 64 KB, pede o corpo sem compressão e recusa resposta comprimida (contra bomba de gzip), e não segue redirecionamento, qualquer que seja o cliente HTTP.
+
+Erros de ferramenta têm sempre a forma `{"erro": {"tipo", "mensagem"}}`, a mesma das recusas do buyer.
+
+O esquema é conferido contra [`contrato/catalogo.json`](../contrato/catalogo.json), um retrato do catálogo real que o teste do seller compara com o que ele serve.

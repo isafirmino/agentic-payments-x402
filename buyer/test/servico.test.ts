@@ -356,7 +356,7 @@ describe('compra pelo serviço', () => {
     const base = cenario.seller.fetch;
     const servico = createServico({
       ...opcoesDoCenario(cenario),
-      tempoMaximoDaCompraMs: 50,
+      tempoMaximoDaCompraMs: 1_000,
       fetch: async (entrada, init) => {
         const pedido = new Request(entrada, init);
         if (pedido.headers.get('PAYMENT-SIGNATURE') === null) {
@@ -364,6 +364,10 @@ describe('compra pelo serviço', () => {
         }
         await base(entrada, init);
         return new Promise<Response>((_resolve, rejeitar) => {
+          if (pedido.signal.aborted) {
+            rejeitar(pedido.signal.reason as Error);
+            return;
+          }
           pedido.signal.addEventListener('abort', () => {
             rejeitar(pedido.signal.reason as Error);
           });

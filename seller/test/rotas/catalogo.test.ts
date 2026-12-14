@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { config, createFacilitadorFalso } from '../apoio.js';
@@ -155,5 +156,15 @@ describe('GET /catalogo', () => {
     for (const lugar of catalogo.lugares) {
       expect(Object.keys(lugar).sort()).toEqual(['id', 'nome', 'tipo']);
     }
+  });
+});
+
+describe('retrato do catálogo usado pelo agente', () => {
+  it('é igual ao catálogo servido no mesmo instante', async () => {
+    const retrato: unknown = JSON.parse(
+      readFileSync(new URL('../../../contrato/catalogo.json', import.meta.url), 'utf8'),
+    );
+    const { catalogo } = await getCatalogo(new Date('2026-12-14T15:00:00Z'));
+    expect(catalogo).toEqual(retrato);
   });
 });

@@ -39,3 +39,14 @@ Fatos a confirmar na implementação, com consulta externa autorizada pela usuá
 - Falha do KMS vira `503 indisponivel`, e a recusa da segunda barreira (signer) vira `502 oferta_recusada`. Leitura do corpo que falha depois do pagamento vira `502 fornecedor` com a `compra`, nunca um `500` sem estado.
 - Para a #40: o cliente nunca repete o `POST` (ele não é idempotente) e trata `502 fornecedor` com `compra` como possível gasto.
 - Para a #44: dentro do Docker, `127.0.0.1` é o próprio container, e o buyer recusa outro `Host`. O teste local do container usa um buyer falso, ou `--network host`.
+
+## Notas da #39
+
+- `httpx` e `pydantic` entram como dependências diretas do `agent/`. Os dois já vinham com o `strands-agents` (`httpx` 0.29, `pydantic` 2.14), então não há pacote novo no lock.
+- O esquema do catálogo mantém só o que o modelo usa para decidir. Os parâmetros em JSON Schema, a rota, a rede e o ativo ficam de fora: as ferramentas de compra (#40) já são tipadas, e rede e ativo são conferidos pelo buyer.
+- O retrato `contrato/catalogo.json` liga o seller e o agente sem import entre pacotes: o seller confere o retrato, e o agente valida o retrato.
+- `agente/fornecedor.py` marca todo dado do seller com o mesmo aviso, para as ferramentas de compra (#40) usarem o mesmo formato.
+- O prazo do pedido ao catálogo é total (10 s), conferido a cada parte do corpo, além do limite de 5 s por operação do `httpx`: só o limite por operação deixaria um seller que goteja bytes segurar o agente por horas.
+- Erros de ferramenta seguem `{"erro": {"tipo", "mensagem"}}`, alinhados ao `contrato/README.md`, para o prompt (#41) tratar um formato só.
+- O "quando usar" do catálogo fica só no prompt (#41, ADR 0014); a descrição da ferramenta diz só o que ela faz e quanto custa.
+- Para a #40: um teste compara a assinatura de cada ferramenta de compra com `parametros` de `contrato/catalogo.json` (nomes, obrigatórios, valores aceitos e formatos). Assim, mudança nos parâmetros do seller quebra o teste do agente, não a execução.
