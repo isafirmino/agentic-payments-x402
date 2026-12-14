@@ -166,7 +166,7 @@ HTTP 200. Trecho do início da resposta; as demais atrações do dia seguem no m
 
 ## Auditoria
 
-Evento do Event history do CloudTrail (us-east-1), lido de `userIdentity.sessionIssuer`:
+Evento do Event history do CloudTrail (us-east-1), lido de `userIdentity.sessionContext.sessionIssuer`:
 
 | Horário (UTC) | Horário (São Paulo) | Evento | Assinado por |
 |---|---|---|---|

@@ -82,7 +82,7 @@ curl -si 'localhost:3000/mobilidade/tempo-de-trajeto?origem=museu-historico&dest
 `amount` está em unidades de 6 casas (20000 = 0,02 USDC). A resposta também traz a extensão `bazaar` com o JSON Schema dos parâmetros, o mesmo publicado em `/catalogo`. O endereço acima é fictício; o real (`SELLER_PAY_TO`, [ADR 0007](docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)) entra na Unidade 4.
 
 - [x] Ofertas `402` das três rotas
-- [ ] Compra confirmada na Base Sepolia, com o dado entregue ao buyer (Unidade 4)
+- [x] Compra confirmada na Base Sepolia, com o dado entregue ao buyer (Unidade 4, [evidência](docs/evidencias/unidade-4.md))
 
 ## 4. Teste de acesso
 
@@ -93,13 +93,69 @@ _A preencher na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments
 
 ## 5. Carteira e orçamento
 
-_A preencher nas Unidades 4, 5 e 10 ([#24](https://github.com/isafirmino/agentic-payments-x402/issues/24), [#32](https://github.com/isafirmino/agentic-payments-x402/issues/32), [#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
+_Teto e compra bloqueada a preencher nas Unidades 5 e 10 ([#32](https://github.com/isafirmino/agentic-payments-x402/issues/32), [#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
 
-- Forma de custódia e permissões de assinatura
 - Onde o teto é configurado, fora do chat
-- Uma compra autorizada e uma compra bloqueada
+- Uma compra bloqueada
 
-**Primeira compra autorizada (Unidade 4):** em 13/12/2026, o buyer pagou 0,01 USDC pela agenda na Base Sepolia, assinando pela chave do KMS com a role `AgenticPayments-Pagamento`. A evidência traz o `402`, o pagamento com a assinatura truncada, a [transação no Basescan](https://sepolia.basescan.org/tx/0xc6927cc938167ac0fa8aa22954923f38706b39d8ab8f4c75fa218a08e14dc48a), o dado entregue e o evento `Sign` no CloudTrail: [`docs/evidencias/unidade-4.md`](docs/evidencias/unidade-4.md).
+### Custódia
+
+A carteira do buyer é uma chave AWS KMS `ECC_SECG_P256K1` de assinatura (`SIGN_VERIFY`), alias `alias/agentic-payments-buyer`, em `us-east-1` ([ADR 0008](docs/adr/0008-custodiar-a-chave-do-buyer-no-kms.md), [ADR 0009](docs/adr/0009-usar-us-east-1-na-conta-do-desafio-1.md)). A chave privada nunca sai do KMS: o buyer manda o hash EIP-712 da autorização de pagamento, e o KMS devolve a assinatura. Por isso a chave não existe em `.env`, arquivo, Git, prompt ou log. O endereço da carteira é derivado da chave pública.
+
+Antes de pedir a assinatura, o buyer confere a oferta (rede, USDC, destinatário, valor e prazo) e o próprio signer confere de novo o que vai assinar ([`buyer/README.md`](buyer/README.md#antes-de-assinar)).
+
+### Quem pode assinar
+
+A key policy é explícita; a padrão do CDK, que dá `kms:*` à conta, não é usada.
+
+| Principal | Pode | Não pode |
+|---|---|---|
+| Principais IAM da conta com permissão de administração | Administrar a chave (inclusive desativar e agendar a exclusão) e ler a chave pública | Assinar (`kms:Sign`) nem criar grants |
+| Role `AgenticPayments-Pagamento` | `kms:Sign` e `kms:GetPublicKey` | Nada além disso: foi criada sem permissões próprias de IAM |
+| Qualquer outro principal | — | `kms:Sign`, por um `Deny` explícito, mesmo com `kms:Sign` ou `kms:*` por IAM |
+
+A role de pagamento só pode ser assumida por sessões da role SSO do conjunto de permissões informado no deploy (`-c pagadorLocal=<ARN>`, nunca versionado). Essa role é do conjunto de permissões, não da pessoa: quem receber o mesmo conjunto nesta conta também consegue assumir a role de pagamento. Na conta do desafio, só a usuária tem esse conjunto. Sem o contexto, a trust policy só tem um `Deny`. A sessão dura no máximo 1 hora; o script de compra pede 15 minutos.
+
+Caminho de uma compra: login SSO → `AssumeRole` na role de pagamento → `kms:Sign` sobre o hash da autorização EIP-3009 → o facilitador liquida a transferência de USDC na Base Sepolia.
+
+**Limites:**
+
+- Quem administra a conta consegue reescrever a key policy (`kms:PutKeyPolicy`), a trust policy da role (`iam:UpdateAssumeRolePolicy`) ou dar permissões à role, e só então assinar. A conta precisa manter `kms:PutKeyPolicy`, senão a chave fica sem administração possível.
+- Quem administra o IAM Identity Center consegue atribuir o mesmo conjunto de permissões a outra pessoa ou mudá-lo, sem tocar na key policy nem na role.
+- Quem administra a conta também consegue desativar a chave ou agendar a exclusão dela. Passados os 7 dias da exclusão, o USDC da carteira fica inacessível para sempre.
+
+A defesa é a trilha: todas essas mudanças ficam registradas no CloudTrail.
+
+### Como o acesso é auditado
+
+Pelo **Event history do CloudTrail**, grátis por 90 dias, sem trail nem bucket S3. No console, região **us-east-1**, CloudTrail → Event history, filtrando por **Event name**. O Event history aceita um filtro por vez, e o filtro padrão "Read-only: false" esconde `AssumeRole` e `Sign`, que o CloudTrail classifica como leitura. O `AssumeRole` fica na região do STS usado pelo script, que é `us-east-1`. Tentativas negadas também aparecem, com `errorCode: AccessDenied`.
+
+| Evento | O que mostra |
+|---|---|
+| `Sign` | Cada assinatura, com horário e a role que assinou (`userIdentity.sessionContext.sessionIssuer`); com `AccessDenied`, uma tentativa barrada pelo `Deny` |
+| `AssumeRole` | Quem assumiu a role de pagamento e quando (`roleSessionName` `agentic-payments-compra` no script) |
+| `PutKeyPolicy` | Mudança na key policy |
+| `UpdateAssumeRolePolicy` | Mudança em quem pode assumir a role |
+| `PutRolePolicy` / `AttachRolePolicy` | Permissões novas dadas à role de pagamento |
+| `CreateAlias` / `UpdateAlias` / `DeleteAlias` | Alias da carteira apontado para outra chave: o buyer passaria a usar outra carteira |
+| `CreateGrant` | Tentativa de delegar a chave (a key policy não permite) |
+| `DisableKey` / `EnableKey` | Carteira trancada ou destravada |
+| `ScheduleKeyDeletion` / `CancelKeyDeletion` | Exclusão agendada ou cancelada da chave; depois de 7 dias, a perda do USDC é definitiva |
+| `CreateAccountAssignment`, `PutInlinePolicyToPermissionSet`, `AttachManagedPolicyToPermissionSet` | Mudanças no conjunto de permissões do SSO; ficam na região do IAM Identity Center, que pode não ser `us-east-1` |
+
+Na primeira compra, o `Sign` de 2026-12-14T01:49:51Z (UTC; 22:49:51 de 13/12 em São Paulo) foi feito pela role `AgenticPayments-Pagamento`, e o horário bate com o `validBefore` da autorização menos o prazo de 300 s.
+
+### Primeira compra autorizada
+
+Em 13/12/2026, o buyer pagou 0,01 USDC pela agenda na Base Sepolia, assinando pela chave do KMS com a role `AgenticPayments-Pagamento`. A evidência traz o `402`, o pagamento com a assinatura truncada, a [transação no Basescan](https://sepolia.basescan.org/tx/0xc6927cc938167ac0fa8aa22954923f38706b39d8ab8f4c75fa218a08e14dc48a), o dado entregue e o evento `Sign` no CloudTrail: [`docs/evidencias/unidade-4.md`](docs/evidencias/unidade-4.md).
+
+### Limpeza no fim do desafio
+
+A chave custa cerca de US$ 1 por mês enquanto existir e fica retida num `cdk destroy`, para um destroy por engano não trancar o USDC. No fim do desafio: rodar `cdk destroy` e agendar a exclusão da chave pelo `ChaveId` guardado no deploy, com 7 dias para cancelar. Os comandos estão em [`infra/README.md`](infra/README.md#limpeza-no-fim-do-desafio).
+
+O saldo que sobrar na carteira fica nela. O buyer não sabe transferir para fora: o signer só assina pagamentos ao `SELLER_PAY_TO`, até 0,03 USDC por vez, e a carteira não tem ETH para gás. Como é USDC de teste, sem valor, aceitar perder o saldo é o caminho esperado. Dentro dos 7 dias, a exclusão ainda pode ser cancelada (`CancelKeyDeletion`); voltar a assinar com essa chave exige reescrever a key policy (`PutKeyPolicy`), porque o deploy novo cria outra role e outra chave.
+
+A stack `CDKToolkit` do bootstrap fica fora do `cdk destroy`. Ela é da conta e da região, e o Desafio 1 também usa o CDK em `us-east-1`; só remova se nenhum dos dois projetos for mais usar o CDK.
 
 ## 6. Cenários
 
