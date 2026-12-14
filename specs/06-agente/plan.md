@@ -64,3 +64,12 @@ Fatos a confirmar na implementação, com consulta externa autorizada pela usuá
 - Requisito para a #44: no AgentCore, cada invocação chega com estado novo. Manter um objeto por `session_id` dentro do processo, até a persistência da Unidade 7.
 - Retratos das três respostas pagas em `contrato/dados/`, conferidos pelo seller. Os esquemas do agente conferem também a soma do preço final da bilheteria.
 - `tests/apoio.py` traz o modelo roteirizado do Desafio 1, usado aqui para provar que a tarefa chega pelo `invocation_state`, e reaproveitado na #43.
+
+## Notas da #41
+
+- O prompt fica em `agente/prompt.py`, como texto puro, e é montado no `Agent` pela #42 (`system_prompt=build_prompt(agora)`, temperatura 0.2 no `BedrockModel`). `build_prompt` recebe um instante com fuso e converte para America/Sao_Paulo, como o seller (ADR 0006): um container em UTC às 22h de Brasília não pode dizer que já é o dia seguinte. A hora entra porque a regra do trajeto depende dela.
+- Requisito para a #42 e a #44: remontar o prompt a cada turno (`agente.system_prompt = build_prompt(agora)`), para a data e a hora não envelhecerem numa conversa longa.
+- Lugar citado que corresponde a mais de um lugar do catálogo (dois museus): o agente pergunta qual. É a escolha conservadora (nenhuma compra no escuro); um caso de KPI de um turno só precisa citar o lugar sem ambiguidade.
+- A regra das 2 horas vale para a grade atual: o pior trajeto com pico (158 min) não cai antes de nenhuma sessão, porque a última é às 18h e o pico começa às 17h. Se houver sessão depois das 19h, a regra precisa ser revista.
+- Decisões aprovadas com o plano: o modelo não informa total gasto nem saldo (o resumo do buyer aparece depois de cada turno); falha sem pagamento tem no máximo mais uma tentativa; o prompt pede uma compra por vez, e a trava da #40 continua sendo a proteção real.
+- `agente/prompt.py` fica fora do limite de linha do ruff (E501), porque é texto corrido.
