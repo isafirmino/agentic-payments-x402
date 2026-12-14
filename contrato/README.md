@@ -37,3 +37,7 @@ Regras para o cliente:
 ## Catálogo do seller
 
 [`catalogo.json`](catalogo.json) é o `GET /catalogo` do seller em 2026-12-14 15:00 UTC. O teste do seller confere que o catálogo servido nesse instante é igual ao retrato; o teste do agente valida o retrato com o esquema da ferramenta `consultar_catalogo`. Se o seller mudar o catálogo, o retrato precisa ser atualizado, e o esquema do agente é conferido de novo.
+
+## Respostas pagas do seller
+
+[`dados/`](dados/) tem a resposta de cada rota paga para uma consulta fixa, no mesmo instante do catálogo. O teste do seller confere que a resposta servida é igual ao retrato; o agente valida cada retrato com o esquema da rota (`agent/agente/dados.py`).

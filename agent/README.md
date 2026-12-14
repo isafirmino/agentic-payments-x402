@@ -28,9 +28,12 @@ Enquanto o buyer for local, qualquer processo da máquina pode pedir compra ao s
 
 ## Ferramentas
 
-| Ferramenta           | Custo    | O que faz                                                                                                      |
-| -------------------- | -------- | -------------------------------------------------------------------------------------------------------------- |
-| `consultar_catalogo` | Gratuita | Lê o `GET /catalogo` do seller: preço, conteúdo, atualização e cobertura de cada informação paga, e os lugares |
+| Ferramenta           | Custo     | O que faz                                                                                                      |
+| -------------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| `consultar_catalogo` | Gratuita  | Lê o `GET /catalogo` do seller: preço, conteúdo, atualização e cobertura de cada informação paga, e os lugares |
+| `comprar_agenda`     | 0,01 USDC | Sessões e preço base por data, sem vagas (`data`, ou `de` e `ate`; `tipo`)                                     |
+| `comprar_bilheteria` | 0,03 USDC | Sessões de hoje com preço final e vagas (`atracao` ou `tipo`; `pessoas`)                                       |
+| `comprar_trajeto`    | 0,02 USDC | Duração e chegada entre dois lugares (`origem`, `destino`, `saida`; `meio`)                                    |
 
 Todo dado que vem do seller passa por um esquema antes de chegar ao modelo:
 
@@ -46,3 +49,35 @@ O pedido ao seller tem prazo total de 10 s (5 s por operação), aceita no máxi
 Erros de ferramenta têm sempre a forma `{"erro": {"tipo", "mensagem"}}`, a mesma das recusas do buyer.
 
 O esquema é conferido contra [`contrato/catalogo.json`](../contrato/catalogo.json), um retrato do catálogo real que o teste do seller compara com o que ele serve.
+
+### Compras
+
+As ferramentas de compra não compram nada sozinhas: pedem ao serviço do buyer (`BUYER_URL`), pelo contrato de [`contrato/`](../contrato/README.md), e o buyer aplica o teto, valida a oferta e assina.
+
+- **Tarefa e conversa:** o código da conversa (#42) põe no estado da invocação o id da tarefa (`invocation_state["tarefa_id"]`) e um objeto `ComprasDaConversa` (`invocation_state["compras_da_conversa"]`), com uma trava e os resultados já obtidos. O objeto é criado uma vez por conversa e passado a cada turno. O modelo não vê nem escolhe nenhum dos dois. Sem tarefa válida ou sem o objeto, a ferramenta devolve `sem_tarefa` e nada é comprado.
+- **Parâmetros:** os formatos (datas, ids, horário, tamanho do grupo) e as combinações (`data` ou `de` e `ate`; `atracao` ou `tipo`; `origem` diferente de `destino`) são conferidos antes de chamar o buyer. Um teste compara a assinatura de cada ferramenta com os parâmetros que o seller publica no catálogo.
+- **Dado comprado:** validado pelo esquema da rota (`agente/dados.py`) e entregue como dado do fornecedor. Dado fora do esquema é descartado, mas a compra aparece, porque foi paga.
+- **Recusas:** chegam ao modelo como `{"erro": {"tipo", "mensagem"}}`, com o motivo e o saldo quando houver. Quando já houve assinatura, a resposta traz a compra e avisa para não repetir.
+- **Uma compra por consulta:** a chave da memória é a tarefa, a rota e a consulta. Ela é reservada sob a trava antes do `POST`. Uma chamada igual em paralelo recebe `compra_em_andamento`, sem chamar o buyer.
+- **Não alcançado ou incerto:** se a conexão com o buyer nem se abre, nada foi enviado. A ferramenta devolve `buyer_indisponivel`, a chave é liberada e a consulta pode ser tentada de novo. Qualquer falha depois do envio (timeout de leitura, prazo total de 90 s, resposta grande demais ou fora do contrato) é incerta: o buyer pode ter assinado. A ferramenta consulta `GET /tarefas/{id}`, devolve `compra_incerta` com o saldo e as últimas compras da rota, e guarda o resultado na memória.
+- **Repetição:** o cliente nunca repete o pedido ao buyer e não segue redirecionamento. Na mesma conversa, a mesma consulta devolve o resultado guardado, sem pagar de novo. Esse resultado vem sem saldo e com o aviso de que o estado é o daquele momento; os atuais estão no resumo da tarefa. Recusa sem pagamento e compra `liberada` (reserva devolvida, nada gasto) não entram na memória e podem ser tentadas de novo.
+- **Valores:** mostrados ao modelo em USDC, sem arredondar (`"0.03"`, `"0.0451"`). O total gasto que o viajante vê vem do resumo do buyer (#42), não do modelo.
+
+### Erros das ferramentas
+
+Todo erro chega como `{"erro": {"tipo", "mensagem"}}`. Os tipos ficam em `TipoDeErroDaFerramenta` (`agente/fornecedor.py`).
+
+| Tipo                    | Significado                                                                       | Pode repetir?                        |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------ |
+| `catalogo_indisponivel` | O catálogo do seller não respondeu ou veio fora do esquema                        | Sim, é gratuito                      |
+| `pedido_invalido`       | Parâmetro fora do formato ou combinação inválida, conferido no agente ou no buyer | Sim, com os parâmetros corrigidos    |
+| `orcamento`             | Saldo da tarefa insuficiente, teto zero ou tarefa inexistente                     | Não; responder com o que já se sabe  |
+| `consulta_recusada`     | O seller recusou a consulta; `mensagemDoSeller` vem marcada como dado             | Sim, com outra consulta              |
+| `oferta_recusada`       | A oferta do seller não bateu com o esperado e não foi assinada                    | Não                                  |
+| `fornecedor`            | O seller falhou; com `compra`, depois de assinar                                  | Sem `compra`, sim; com `compra`, não |
+| `indisponivel`          | O buyer não conseguiu usar o orçamento ou a carteira; nada foi assinado           | Sim, mais tarde                      |
+| `buyer_indisponivel`    | A conexão com o buyer não se abriu; nada foi enviado                              | Sim                                  |
+| `compra_incerta`        | A resposta se perdeu depois do pedido; pode ter sido paga                         | Não                                  |
+| `compra_em_andamento`   | A mesma consulta está sendo comprada agora                                        | Não; esperar o resultado             |
+| `dado_invalido`         | Compra paga, mas o dado veio fora do esquema e foi descartado                     | Não                                  |
+| `sem_tarefa`            | A conversa não tem tarefa ou memória de compras configurada                       | Não                                  |
