@@ -75,3 +75,7 @@ Uma CLI usa a mesma API, com o mesmo login, para quem prefere configurar o teto 
 ## Emenda — 2026-12-15
 
 A MFA do user pool do Cognito passou de obrigatória (`Mfa.REQUIRED`) para opcional (`Mfa.OPTIONAL`, apenas TOTP, sem SMS), conforme o [ADR 0019](../../docs/adr/0019-tornar-mfa-opcional-no-cognito.md). O cadastro fechado só por convite, a política de senha forte (12+ caracteres), o fluxo Authorization Code com PKCE e a validação do access token na API permanecem inalterados.
+
+## Emenda — 2026-12-15
+
+A resposta da mensagem passa a ser transmitida, com as etapas do agente, a quem pede `Accept: text/event-stream` ([ADR 0021](../../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)). Reverte "de uma vez, sem streaming" para a tela; sem o cabeçalho, inclusive na CLI, a resposta continua única.

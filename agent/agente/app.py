@@ -96,7 +96,7 @@ async def stream_resposta(sessao: Sessao, pergunta: str, cliente: ClienteDoBuyer
         try:
             async with aclosing(stream_turno(sessao.agente, sessao.conversa, pergunta)) as trechos:
                 async for trecho in trechos:
-                    yield trecho
+                    yield trecho if isinstance(trecho, str) else {"etapa": trecho}
         except Exception as erro:
             logger.warning("turno interrompido: %s", type(erro).__name__)
             yield build_erro_do_app(

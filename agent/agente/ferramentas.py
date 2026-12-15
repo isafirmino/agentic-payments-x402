@@ -2,6 +2,7 @@ import json
 import re
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -45,7 +46,7 @@ COMPRAS_NO_RESUMO_INCERTO = 5
 def find_parametro_invalido(consulta: dict[str, str | int | None]) -> str | None:
     for nome, valor in consulta.items():
         formato = FORMATOS.get(nome)
-        if formato is not None and isinstance(valor, str) and not formato.match(valor):
+        if formato is not None and isinstance(valor, str) and not formato.fullmatch(valor):
             return nome
         if (
             nome == "pessoas"
@@ -60,6 +61,8 @@ class ComprasDaConversa:
     def __init__(self) -> None:
         self.trava = threading.Lock()
         self.resultados: dict[str, str | None] = {}
+        self.por_chamada: dict[str, Compra] = {}
+        self.pedidas: set[str] = set()
 
 
 def format_usdc(unidades: str) -> str:
@@ -136,26 +139,35 @@ def build_resultado_repetido(anterior: str) -> str:
     return json.dumps(resultado, ensure_ascii=False)
 
 
+@dataclass(frozen=True)
+class PedidoDeCompra:
+    tarefa_id: str
+    rota: Rota
+    consulta: dict[str, str | int]
+    comprado_em: str
+
+
 def execute_compra(
     cliente: ClienteDoBuyer,
-    tarefa_id: str,
-    rota: Rota,
-    consulta: dict[str, str | int],
-    comprado_em: str,
+    pedido: PedidoDeCompra,
+    registrar: Callable[[Compra], None],
 ) -> tuple[str, bool]:
     try:
-        resultado = cliente.buy_informacao(tarefa_id, rota, consulta)
+        resultado = cliente.buy_informacao(pedido.tarefa_id, pedido.rota, pedido.consulta)
     except BuyerNaoAlcancadoError:
         return (
             build_erro_da_ferramenta("buyer_indisponivel", "Não foi possível falar com o buyer; nada foi comprado."),
             False,
         )
     except CompraIncertaError:
-        return build_resultado_incerto(cliente, tarefa_id, rota), True
+        return build_resultado_incerto(cliente, pedido.tarefa_id, pedido.rota), True
+    compra = resultado if isinstance(resultado, CompraConcluida) else resultado.compra
+    if compra is not None:
+        registrar(compra)
     if isinstance(resultado, CompraConcluida):
-        return build_resultado_da_compra(rota, resultado, comprado_em), True
+        return build_resultado_da_compra(pedido.rota, resultado, pedido.comprado_em), True
     pago = resultado.compra is not None and resultado.compra.estado != "liberada"
-    return build_resultado_da_recusa(resultado, comprado_em), pago
+    return build_resultado_da_recusa(resultado, pedido.comprado_em), pago
 
 
 def run_compra(
@@ -184,11 +196,17 @@ def run_compra(
                 )
             return build_resultado_repetido(anterior)
         conversa.resultados[chave] = None
+    chamada = contexto.tool_use["toolUseId"]
     guardar: str | None = build_erro_da_ferramenta(
         "compra_incerta", "A compra foi interrompida: pode ter sido paga. Não repita esta consulta."
     )
     try:
-        saida, pago = execute_compra(cliente, tarefa_id, rota, filtrada, agora().isoformat(timespec="seconds"))
+        conversa.pedidas.add(chamada)
+        saida, pago = execute_compra(
+            cliente,
+            PedidoDeCompra(tarefa_id, rota, filtrada, agora().isoformat(timespec="seconds")),
+            lambda compra: conversa.por_chamada.update({chamada: compra}),
+        )
         guardar = saida if pago else None
         return saida
     finally:

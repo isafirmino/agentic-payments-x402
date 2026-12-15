@@ -1,4 +1,4 @@
-import { handle } from '@hono/aws-lambda';
+import { streamHandle } from '@hono/aws-lambda';
 import { loadConfig } from './config.js';
 import { createAppDaConfig } from './montagem.js';
 
@@ -7,4 +7,4 @@ if (!resultado.ok) {
   throw new Error(`Configuração inválida: ${resultado.erros.join(' ')}`);
 }
 
-export const handler = handle(createAppDaConfig(resultado.config));
+export const handler = streamHandle(createAppDaConfig(resultado.config));

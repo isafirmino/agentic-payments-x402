@@ -21,16 +21,27 @@ export function logRequisicoes(escrever: EscreverLog): MiddlewareHandler<Ambient
   return async (c, next) => {
     const inicio = performance.now();
     await next();
-    const tarefaCriada = c.get('tarefaCriada');
-    escrever(
-      JSON.stringify({
-        metodo: c.req.method,
-        ...describeCaminho(c.req.path),
-        ...(tarefaCriada === undefined ? {} : { tarefaId: tarefaCriada }),
-        status: c.res.status,
-        duracaoMs: Math.round(performance.now() - inicio),
-        ...c.get('recusa'),
-      }),
-    );
+    const writeLinha = (): void => {
+      const tarefaCriada = c.get('tarefaCriada');
+      escrever(
+        JSON.stringify({
+          metodo: c.req.method,
+          ...describeCaminho(c.req.path),
+          ...(tarefaCriada === undefined ? {} : { tarefaId: tarefaCriada }),
+          status: c.res.status,
+          duracaoMs: Math.round(performance.now() - inicio),
+          ...c.get('recusa'),
+        }),
+      );
+    };
+    const fluxo = c.get('fluxo');
+    if (fluxo === undefined) {
+      writeLinha();
+      return;
+    }
+    void fluxo.then(() => {
+      writeLinha();
+      c.get('closeFluxo')?.();
+    });
   };
 }

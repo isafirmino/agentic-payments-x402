@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "descricao": "Exemplos da invocação do agente pela API (ADR 0015). O pedido vai para POST /invocations, com a tarefa também como id da sessão. A resposta 200 é um fluxo SSE, um evento JSON por linha data:. Trechos de texto vizinhos formam a resposta, e o último evento é o resumo lido do buyer.",
+  "descricao": "Exemplos da invocação do agente pela API (ADR 0015). O pedido vai para POST /invocations, com a tarefa também como id da sessão. A resposta 200 é um fluxo SSE, um evento JSON por linha data:. Trechos de texto vizinhos formam a resposta, cada etapa mostra uma consulta ou compra do agente, e o último evento é o resumo lido do buyer.",
   "exemplos": [
     {
       "nome": "turno_com_compra",
@@ -14,6 +14,30 @@
       "resposta": {
         "status": 200,
         "eventos": [
+          {
+            "etapa": {
+              "id": 1,
+              "acao": "bilheteria",
+              "consulta": {
+                "tipo": "barco",
+                "pessoas": 4
+              },
+              "situacao": "iniciada"
+            }
+          },
+          {
+            "etapa": {
+              "id": 1,
+              "acao": "bilheteria",
+              "consulta": {
+                "tipo": "barco",
+                "pessoas": 4
+              },
+              "situacao": "paga",
+              "valor": "30000",
+              "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+            }
+          },
           "Há vagas às 15h.",
           {
             "resumo": {

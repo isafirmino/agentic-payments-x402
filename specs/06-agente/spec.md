@@ -94,3 +94,7 @@ Nesta unidade, o agente roda localmente, num chat no terminal, e chama o buyer l
 
 - O histórico da conversa **não** é persistido na Unidade 7, ao contrário do que esta spec previa. Uma tarefa é uma conversa, em memória; tarefa, reservas e compras continuam gravadas pelo buyer ([ADR 0015](../../docs/adr/0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md)).
 - O serviço do buyer não recebe token na Unidade 7: o token do usuário para na API.
+
+## Emenda — 2026-12-15
+
+A resposta da mensagem passa a ser transmitida, com as etapas do agente, a quem pede `Accept: text/event-stream` ([ADR 0021](../../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)). O fluxo do agente ganha o evento `etapa`, montado a partir da resposta do buyer e nunca do texto do modelo.

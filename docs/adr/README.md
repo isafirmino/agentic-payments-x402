@@ -46,3 +46,4 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0018](0018-construir-o-frontend-com-react-vite-e-token-em-memoria.md) | Construir o frontend com React, Vite e token em memória | aceita |
 | [0019](0019-tornar-mfa-opcional-no-cognito.md) | Tornar MFA opcional no Cognito | aceita |
 | [0020](0020-publicar-servicos-com-function-urls-e-agentcore.md) | Publicar serviços com Lambda Function URLs, ECR e Bedrock AgentCore | aceita |
+| [0021](0021-transmitir-a-resposta-e-as-etapas-do-agente.md) | Transmitir a resposta e as etapas do agente | aceita |

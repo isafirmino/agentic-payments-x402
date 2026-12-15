@@ -12,5 +12,7 @@ export interface Ambiente {
     tarefa: Tarefa;
     tarefaCriada?: string;
     recusa?: RecusaRegistrada;
+    fluxo?: Promise<void>;
+    closeFluxo?: () => void;
   };
 }

@@ -87,7 +87,8 @@ def describe_erro_do_modelo(erro: BaseException) -> str:
 async def write_turno(agente: Agent, conversa: Conversa, texto: str, escrever: Callable[[str], None]) -> None:
     async with aclosing(stream_turno(agente, conversa, texto)) as trechos:
         async for trecho in trechos:
-            escrever(trecho)
+            if isinstance(trecho, str):
+                escrever(trecho)
 
 
 def run_turno(agente: Agent, conversa: Conversa, texto: str, terminal: Terminal) -> None:

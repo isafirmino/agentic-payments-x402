@@ -169,8 +169,10 @@ def test_reaproveita_a_conversa_da_sessao_e_nao_paga_de_novo() -> None:
     )
     primeiro = read_eventos(ambiente.invoke(build_pedido()))
     segundo = read_eventos(ambiente.invoke(build_pedido("E agora?")))
-    assert "".join(primeiro) == "Há vagas às 15h."
-    assert "".join(segundo) == "Continuam as vagas às 15h."
+    assert primeiro[-1] == "Há vagas às 15h."
+    assert segundo[-1] == "Continuam as vagas às 15h."
+    assert [evento["etapa"]["situacao"] for evento in primeiro[:-1]] == ["iniciada", "paga"]
+    assert [evento["etapa"]["situacao"] for evento in segundo[:-1]] == ["iniciada", "repetida"]
     assert len(ambiente.buyer.compras) == 1
     assert str(ambiente.buyer.compras[0].url) == f"http://127.0.0.1:3001/tarefas/{TAREFA}/compras"
     assert len(ambiente.modelos) == 1
