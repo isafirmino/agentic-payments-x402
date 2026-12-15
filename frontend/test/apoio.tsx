@@ -39,7 +39,7 @@ export async function fillLogin(): Promise<void> {
 
 export async function renderLogado(enviar: FetchHttp): Promise<void> {
   const enviarComLogin: FetchHttp = (url, opcoes) => {
-    if (url.startsWith(URL_DO_COGNITO)) {
+    if (url === `${URL_DO_COGNITO}/`) {
       return Promise.resolve(createJsonResponse(LOGIN_OK, 200));
     }
     if (url === `${URL_DA_API}/passageiro`) {
