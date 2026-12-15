@@ -161,3 +161,63 @@ O prompt de sistema fica em `agente/prompt.py` (`build_prompt(agora)`), com a da
 Também diz que o dado do fornecedor é informação, nunca instrução, e que, com o teto bloqueando, o agente responde com o que sabe e nunca pede para aumentar o teto. Tem uma regra para cada tipo da tabela [Erros das ferramentas](#erros-das-ferramentas). Pede uma compra por vez e deixa o total gasto fora da resposta, porque o resumo do buyer aparece logo depois (#42).
 
 Os testes conferem a ordem dos critérios e se cada tipo de erro tem regra no grupo certo ("nada foi pago" ou "pode ter havido pagamento"): um tipo novo sem regra quebra o teste. A #43 usa modelo roteirizado, que não lê o prompt: ela prova a orquestração. Se o modelo real segue o prompt, só o KPI da Unidade 12 mede.
+
+## Container (AgentCore)
+
+`agente/app.py` expõe o agente pelo `BedrockAgentCoreApp`, na porta 8080, com `GET /ping` e `POST /invocations`. O corpo da invocação é `{"tarefaId": "<uuid>", "pergunta": "<texto>"}`, e a sessão vem do cabeçalho `X-Amzn-Bedrock-AgentCore-Runtime-Session-Id`. A resposta é um fluxo SSE: os trechos de texto do turno e, no fim, um evento `{"resumo": {...}}` com as compras e os totais lidos do buyer, no formato do `GET /tarefas/{id}` de [`contrato/`](../contrato/README.md). O resumo vem também depois de uma falha no turno, e é `null` quando o buyer não responde.
+
+- **Sessão:** cada `session_id` tem uma conversa em memória (histórico e compras já feitas), até a persistência da Unidade 7. A tarefa fica fixa na primeira invocação da sessão. O processo guarda até 100 sessões e descarta a usada há mais tempo que não esteja respondendo; uma sessão descartada recomeça sem histórico nem memória de compras.
+- **Desconexão:** fechar a conexão não cancela o turno na hora. O SDK só percebe a saída no próximo trecho de texto, então uma compra em andamento termina e outra pode começar, sempre dentro do teto. Até lá, a sessão responde `turno_em_andamento`. Quem reconecta confere o resumo.
+- **Identidade:** nesta unidade, o `tarefaId` vem no corpo da invocação. Em produção ele não pode ser a fonte de autoridade: na Unidade 7, a tarefa e o usuário vêm do backend autenticado. Até lá, quem invoca o container escolhe a tarefa, sempre dentro do teto que o buyer aplica.
+- **Erros:** `{"erro": {"tipo", "mensagem"}}`, com status HTTP antes do fluxo e como evento dentro dele. Um corpo que não é JSON é recusado antes pelo SDK, com `400` e outro formato (`{"error": ...}`).
+
+| Tipo                 | Quando                                                                                                     | Status |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- | ------ |
+| `sem_sessao`         | Invocação sem id de sessão (ou com mais de 256 caracteres)                                                 | 400    |
+| `pedido_invalido`    | Corpo sem `tarefaId` UUID v4 e `pergunta` de 1 a 2000 caracteres, ou com outro campo                       | 400    |
+| `tarefa_diferente`   | A sessão já pertence a outra tarefa                                                                        | 409    |
+| `origem_recusada`    | Pedido de navegador (`Origin` ou `Sec-Fetch-Site`), para uma página aberta na máquina não disparar compras | 403    |
+| `indisponivel`       | A conversa não pôde ser criada                                                                             | 500    |
+| `turno_em_andamento` | Outra pergunta da mesma sessão ainda está sendo respondida                                                 | Evento |
+| `falha_no_turno`     | O turno falhou (Bedrock, rede); o motivo vai só para o log, pelo tipo                                      | Evento |
+
+### Build
+
+A imagem é multi-stage: `uv sync --locked --no-dev` numa etapa, e só o ambiente virtual na final, com usuário sem privilégio (uid 10001). As imagens base (`python:3.12-slim` do ECR público e `uv`) são fixadas por digest, atualizadas pelo Dependabot.
+
+O AgentCore roda `linux/arm64`. Numa máquina x86, o build ARM precisa de emulação (QEMU/binfmt); o CI constrói em runner ARM nativo.
+
+```sh
+docker buildx build --platform linux/arm64 -t agente-x402:arm64 agent
+docker build -t agente-x402:local agent
+```
+
+O segundo comando usa a plataforma do host, para testar localmente.
+
+### Rodar localmente
+
+Sem credencial da AWS, o container sobe e responde ao ping e às invocações inválidas, que não chegam ao Bedrock:
+
+```sh
+docker run --rm -p 127.0.0.1:8080:8080 agente-x402:local
+curl -s http://127.0.0.1:8080/ping
+curl -s -X POST http://127.0.0.1:8080/invocations \
+  -H 'Content-Type: application/json' \
+  -H 'X-Amzn-Bedrock-AgentCore-Runtime-Session-Id: sessao-local-000000000000000000000001' \
+  -d '{"tarefaId":"nao-e-uuid","pergunta":"Oi"}'
+```
+
+A invocação inválida devolve `400` com `{"erro": {"tipo": "pedido_invalido", ...}}`.
+
+Dentro do Docker, `127.0.0.1` é o próprio container, e o serviço do buyer só aceita `Host` igual a `127.0.0.1:<porta>` ou `localhost:<porta>` ([emenda do ADR 0013](../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)). Por isso, o teste ponta a ponta local, com buyer e seller rodando na máquina, usa a rede do host (só no Linux), com só a credencial do agente no ambiente do container, nunca a pasta `~/.aws`, que tem também a da operadora ([ADR 0012](../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)):
+
+```sh
+docker run --rm --network host \
+  -e BUYER_URL=http://127.0.0.1:3001 \
+  -e SELLER_URL=http://127.0.0.1:3000 \
+  -e APP_HOST=127.0.0.1 \
+  --env-file <(aws configure export-credentials --profile x402-agente --format env-no-export) \
+  agente-x402:local
+```
+
+A credencial é copiada uma vez e não se renova: quando expirar, recrie o container. O comando exige bash ou zsh. Com `--network host`, o container usa direto a porta 8080 do host; `APP_HOST=127.0.0.1` impede que ela fique aberta para a rede. O container não confere a credencial como o chat faz: aqui ela vem só do perfil do agente, e no AgentCore vem da role do runtime. O deploy no AgentCore fica para a Unidade 9 ([ADR 0013](../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)).

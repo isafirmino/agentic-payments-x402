@@ -80,10 +80,40 @@ jobs:
       - run: uv run mypy
       - run: uv run pytest
 
+  container-agent:
+    name: container-agent
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Construir a imagem do agente (linux/arm64, sem push)
+        run: docker build --platform linux/arm64 -t agente-x402:ci agent
+      - name: Testar ping e invocação inválida sem AWS
+        run: |
+          set -euo pipefail
+          docker run -d --name agente-x402 -p 127.0.0.1:8080:8080 agente-x402:ci
+          for tentativa in $(seq 1 30); do
+            curl -sf -o /dev/null http://127.0.0.1:8080/ping && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8080/ping | grep -q '"Healthy"'
+          status=$(curl -s -o resposta.json -w '%{http_code}' -X POST http://127.0.0.1:8080/invocations \
+            -H 'Content-Type: application/json' \
+            -H 'X-Amzn-Bedrock-AgentCore-Runtime-Session-Id: sessao-ci-00000000000000000000000001' \
+            -d '{"tarefaId":"nao-e-uuid","pergunta":"Oi"}')
+          cat resposta.json
+          [ "$status" = "400" ]
+          grep -q '"pedido_invalido"' resposta.json
+      - name: Logs do container
+        if: always()
+        run: docker logs agente-x402 || true
+
   quality:
     name: quality
     if: always()
-    needs: [quality-node, quality-python]
+    needs: [quality-node, quality-python, container-agent]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
