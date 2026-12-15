@@ -64,19 +64,32 @@ Seller, buyer, agente e API respondem pela AWS, sem nenhum deles rodando na máq
 
 ## Verificações
 
-| Verificação                                           | Esperado                                                     | Resultado     |
-| ----------------------------------------------------- | ------------------------------------------------------------ | ------------- |
-| `cdk diff` antes de publicar                          | Nenhuma troca ou remoção da chave, da tabela ou do user pool | _a preencher_ |
-| Portas 3000, 3001 e 3002 na máquina                   | Nada escutando                                               | _a preencher_ |
-| Catálogo do seller, sem login                         | `200`                                                        | _a preencher_ |
-| Bilheteria do seller, sem pagar                       | `402`                                                        | _a preencher_ |
-| Buyer, sem assinatura IAM                             | `403`                                                        | _a preencher_ |
-| API, sem login                                        | `401`                                                        | _a preencher_ |
-| Pergunta respondida, com as compras no resumo         | Gasto dentro do teto                                         | _a preencher_ |
-| `Sign` no CloudTrail                                  | `Username` é `AgenticPayments-Buyer`                         | _a preencher_ |
-| `assume-role` na role de pagamento, depois do passo 7 | `AccessDenied`                                               | _a preencher_ |
-| Nova compra depois do passo 7                         | Confirmada                                                   | _a preencher_ |
+| Verificação                                           | Esperado                                                     | Resultado                                                                |
+| ----------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `cdk diff` antes de publicar                          | Nenhuma troca ou remoção da chave, da tabela ou do user pool | _a preencher_                                                            |
+| Portas 3000, 3001 e 3002 na máquina                   | Nada escutando                                               | OK: nada escutando                                                       |
+| Catálogo do seller, sem login                         | `200`                                                        | OK: `200`                                                                |
+| Bilheteria do seller, sem pagar                       | `402`                                                        | OK: `402`                                                                |
+| Buyer, sem assinatura IAM                             | `403`                                                        | OK: `403`                                                                |
+| API, sem login                                        | `401`                                                        | OK: `401`                                                                |
+| Pergunta respondida, com as compras no resumo         | Gasto dentro do teto                                         | OK: gasto de 0,05 com teto de 0,05 ([Unidade 8](unidade-8.md#conversas)) |
+| `Sign` no CloudTrail                                  | `Username` é `AgenticPayments-Buyer`                         | OK: os cinco mais recentes são de `AgenticPayments-Buyer`                |
+| `assume-role` na role de pagamento, depois do passo 7 | `AccessDenied`                                               | _a preencher_                                                            |
+| Nova compra depois do passo 7                         | Confirmada                                                   | _a preencher_                                                            |
+
+## Assinaturas no CloudTrail
+
+| `Sign` (America/Sao_Paulo) | `Username`              | Compra na [Unidade 8](unidade-8.md#transações-no-basescan) |
+| -------------------------- | ----------------------- | ---------------------------------------------------------- |
+| 19:50:05                   | `AgenticPayments-Buyer` | Teto de 0,03: bilheteria                                   |
+| 19:52:17 e 19:52:18        | `AgenticPayments-Buyer` | Teto de 0,10: bilheteria e agenda                          |
+| 20:19:12 e 20:19:44        | `AgenticPayments-Buyer` | Compra útil: bilheteria e mobilidade                       |
+
+A compra é associada pelo horário da conversa; o CloudTrail não mostra a tarefa.
 
 ## Transações no Basescan
 
-_A preencher._
+| Compra                | Transação                                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Bilheteria, 0,03 USDC | [`0x7526791b…b0b7`](https://sepolia.basescan.org/tx/0x7526791b7822ece511a3491688573b4cab2e403a34287d751707b6ef5f13b0b7) |
+| Mobilidade, 0,02 USDC | [`0x8cd8d593…8255`](https://sepolia.basescan.org/tx/0x8cd8d593f9bb5a22f9b809186cb7020a10a51851c1cf99430f31c9d60f478255) |
