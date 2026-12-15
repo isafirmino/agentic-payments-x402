@@ -57,3 +57,16 @@ Guia de implementação; o contrato é o [`spec.md`](spec.md).
 - **Para a Unidade 9:** o AgentCore não é só outra `AGENTE_URL`: pede caminho com o ARN do runtime e assinatura SigV4. Trocar o invocador (`InvocarAgente`), rever o mapa de status (um `429` hoje vira `resposta_invalida`) e tornar o endereço obrigatório na Lambda, sem o padrão local. Se o limite de tempo da AWS exigir streaming ou processamento assíncrono, o contrato muda e pede ADR.
 - `contrato/agente.json` é verificado dos dois lados: o `agent/` gera os eventos, e o `api/` os lê.
 - O agente continua aceitando chamadas de qualquer processo da máquina até a Unidade 9 (ADR 0015).
+
+## Notas da #48
+
+- **Camadas:** `conversar.ts` só liga as dependências reais; `run-comando.ts` segue a ordem teto → configuração → login → tarefa → conversa. Do `buyer/`, a CLI importa diretamente só `teto.ts`. `test/fronteira.test.ts` passou a varrer também as subpastas de `api/src`.
+- **HTTP sem `fetch`:** o `fetch` do Node desiste depois de 5 minutos sem cabeçalhos de resposta, e o prazo de uma mensagem é de 6. `send-pedido.ts` usa `node:http` e `node:https`, que não têm esse limite nem seguem redirecionamento, com uma conexão nova por pedido.
+- **Retorno do login:** só conta um `GET /entrar` com o `Host` local exato e o `state` certo. Um erro do Cognito sem `state` também é ignorado, para outra página não cancelar o login; nesse caso o navegador orienta a encerrar com Ctrl+C. Falta conferir no login real se o Cognito devolve o `state` nos erros.
+- **Dúvida sobre compra:** falha de rede, prazo, resposta fora do contrato e `5xx` que não seja do agente levam ao mesmo aviso e à leitura do resumo. Os motivos do agente também, mesmo com resumo, menos `falha_no_turno`: nos outros, ele ainda pode estar comprando. Só um `4xx` com o erro tipado da API quer dizer que o turno não começou; sem ele, pode ter vindo de um intermediário.
+- **Ctrl+C durante a resposta:** a CLI deixa de esperar e mostra o resumo, mas o turno continua no agente. Uma compra posterior não aparece nesse resumo.
+- **Digitação durante a espera:** é descartada com aviso, para uma pergunta repetida por impaciência não virar outra compra logo depois de uma falha.
+- **Textos de fora:** perdem sequências de terminal, caracteres de controle e de direção de texto, e são cortados em 20.000 caracteres (resposta) ou 300 (demais campos). Cada linha da resposta do agente sai com uma margem (`│ `), já quebrada na largura do terminal, para não imitar o resumo.
+- **Refresh token:** o Cognito o envia junto, e a CLI o descarta sem usar nem revogar.
+- **Para a Unidade 8:** a tela reaproveita o contrato e o comportamento, não o código (ADR 0003): `contrato/api.json` nos testes, a classificação das falhas, nunca reenviar um `POST`, esperar mais que os 290 s da API, pedir novo login no `401` e mostrar a resposta como texto, nunca HTML.
+- **Para a Unidade 9:** o bundle parte de `lambda.ts`, que não alcança a CLI (testado).

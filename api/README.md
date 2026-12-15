@@ -2,12 +2,13 @@
 
 API autenticada na frente do agente, em Hono: cria a tarefa com o teto que o convidado escolher, leva as mensagens ao agente e mostra o resumo. É a única entrada de usuários ([ADR 0015](../docs/adr/0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md), [ADR 0016](../docs/adr/0016-entrar-com-cognito-por-convite-e-mfa.md)). Spec: [`specs/07-api/spec.md`](../specs/07-api/spec.md).
 
-| Comando                    | O que faz                                                           |
-| -------------------------- | ------------------------------------------------------------------- |
-| `npm --prefix ../buyer ci` | Instala o `buyer/`, de onde vêm a tarefa, o teto e as reservas      |
-| `npm ci`                   | Instala exatamente o lockfile, sem scripts de instalação (`.npmrc`) |
-| `npm run dev`              | Sobe a API em `http://127.0.0.1:3002` (AWS real ao usar a tabela)   |
-| `npm run check`            | Formatação, lint, tipos e testes com cobertura mínima de 80%        |
+| Comando                    | O que faz                                                            |
+| -------------------------- | -------------------------------------------------------------------- |
+| `npm --prefix ../buyer ci` | Instala o `buyer/`, de onde vêm a tarefa, o teto e as reservas       |
+| `npm ci`                   | Instala exatamente o lockfile, sem scripts de instalação (`.npmrc`)  |
+| `npm run dev`              | Sobe a API em `http://127.0.0.1:3002` (AWS real ao usar a tabela)    |
+| `npm run conversar`        | CLI: entra com o Cognito, cria a tarefa com o teto e abre a conversa |
+| `npm run check`            | Formatação, lint, tipos e testes com cobertura mínima de 80%         |
 
 ## Configuração
 
@@ -56,6 +57,26 @@ Cada pedido gera uma linha JSON de log com método, rota, status, duração e, s
 - **Resposta do agente:** tem tamanho e formato conferidos. Conteúdo fora do contrato vira `502`, sem ser repassado.
 
 Para conversar de verdade, são quatro processos: seller, buyer (`npm run servico`), agente (`agente.app`, com o perfil `x402-agente`) e API (perfil da operadora).
+
+## CLI
+
+`npm run conversar -- --teto 0,05` usa as mesmas rotas pelo terminal. Sem `--teto`, vale o padrão da API. A API precisa estar no ar.
+
+| Variável               | Obrigatória | O que é                                                                                                  |
+| ---------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| `COGNITO_URL_DE_LOGIN` | Sim         | URL `https` completa da tela de login, sem caminho (saída `UrlDeLogin` da stack)                         |
+| `COGNITO_CLIENT_ID`    | Sim         | O mesmo id usado pela API (saída `AplicativoId`)                                                         |
+| `API_URL`              | Não         | Endereço da API, sem caminho: `https`, ou `http` só na própria máquina (padrão: `http://127.0.0.1:3002`) |
+
+```bash
+COGNITO_URL_DE_LOGIN=https://exemplo.auth.us-east-1.amazoncognito.com COGNITO_CLIENT_ID=cliente1exemplo npm run conversar -- --teto 0,05
+```
+
+1. O comando confere o teto e a configuração e mostra o link de login. Abra-o no navegador da mesma máquina, em até 5 minutos. O retorno chega em `127.0.0.1:8976`; a senha e o código da MFA ficam só na tela do Cognito.
+2. Cada linha é uma pergunta, de até 2000 caracteres. O que for digitado ou colado durante a espera é descartado, com aviso; só a entrada vinda de um arquivo ou pipe forma fila. A resposta vem com as compras e os saldos, e pode demorar até 6 minutos.
+3. `sair`, Ctrl+D ou Ctrl+C encerram com o resumo final. Um segundo Ctrl+C sai na hora.
+
+O access token fica só na memória do processo e vence em 1 hora. Depois disso, rode o comando de novo: ele cria outra tarefa, com outra conversa e outro teto. Nenhum `POST` é repetido sozinho. Se a resposta de uma pergunta não chegar, o comando avisa que pode ter havido compra e lê o resumo da tarefa.
 
 ## Lambda
 

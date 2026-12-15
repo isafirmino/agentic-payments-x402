@@ -53,6 +53,18 @@ describe('fronteira com o buyer', () => {
     .map((nome) => new URL(nome, SRC_DA_API));
   const { arquivos, pacotes } = collectImportacoes(entradas);
 
+  it('inclui a CLI na varredura', () => {
+    expect([...arquivos]).toContain(new URL('cli/conversar.ts', SRC_DA_API).href);
+  });
+
+  it('a Lambda e o servidor não alcançam a CLI', () => {
+    const daApi = collectImportacoes(
+      ['lambda.ts', 'server.ts'].map((nome) => new URL(nome, SRC_DA_API)),
+    );
+    expect([...daApi.arquivos]).toContain(new URL('app.ts', SRC_DA_API).href);
+    expect([...daApi.arquivos].filter((arquivo) => arquivo.includes('/src/cli/'))).toEqual([]);
+  });
+
   it('alcança só os módulos do buyer sem KMS', () => {
     const doBuyer = [...arquivos]
       .filter((arquivo) => arquivo.startsWith(SRC_DO_BUYER.href))
