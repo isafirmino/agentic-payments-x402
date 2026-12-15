@@ -13,7 +13,7 @@ API da trilha Viagens que vende informação via x402 v2 na Base Sepolia, em Hon
 | Variável          | Obrigatória | O que é                                                                                                                                                                           |
 | ----------------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SELLER_PAY_TO`   | Sim         | Endereço que recebe os pagamentos, com checksum EIP-55 válido (ou todo em minúsculas) ([ADR 0007](../docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)). Não é segredo. |
-| `FACILITATOR_URL` | Não         | Facilitador x402, `https` (padrão: `https://x402.org/facilitator`)                                                                                                                |
+| `FACILITATOR_URL` | Não         | Facilitador x402, `https` (padrão: `https://facilitator.payai.network`, [ADR 0017](../docs/adr/0017-liquidar-pelo-facilitador-do-payai.md))                                       |
 | `PORT`            | Não         | Porta do servidor local, inteiro de 1 a 65535 (padrão: 3000). Ignorada na Lambda.                                                                                                 |
 
 O seller se recusa a iniciar se a configuração for inválida. Rede, ativo e preços ficam no código.
@@ -109,7 +109,7 @@ As três rotas pagas usam `@x402/hono` 2.33 com `ExactEvmScheme` em `eip155:8453
 
 Se o facilitador estiver fora do ar antes da rota, a resposta é `503 facilitador_indisponivel` no formato de erro do seller, sem cobrança, e o motivo vai para o log. O cliente do facilitador tem timeout de 15 s, abaixo do limite de 29 s do API Gateway. `payTo` sai sempre com checksum EIP-55, mesmo que `SELLER_PAY_TO` esteja em minúsculas.
 
-O facilitador público paga a taxa da rede com ETH de teste próprio, que pode acabar. Nesse caso, a verificação passa, mas a liquidação pode falhar com `invalid_exact_evm_transaction_failed`, e o buyer mantém o valor reservado como `incerta` até conferir a blockchain. Antes de uma demonstração, confira no Basescan o saldo do endereço que enviou a última liquidação. Se ele estiver quase vazio, envie ETH de teste de um faucet da Base Sepolia para ele ou troque `FACILITATOR_URL`.
+O facilitador paga a taxa da rede com ETH de teste próprio, que pode acabar. Nesse caso, a verificação passa, mas a liquidação pode falhar com `invalid_exact_evm_transaction_failed`, e o buyer mantém o valor reservado como `incerta` até conferir a blockchain. Aconteceu com o `https://x402.org/facilitator`, e por isso o padrão mudou ([ADR 0017](../docs/adr/0017-liquidar-pelo-facilitador-do-payai.md)). Antes de uma demonstração, confira no Basescan o saldo do endereço que enviou a última liquidação. Se ele estiver quase vazio, troque `FACILITATOR_URL`.
 
 Cada requisição gera uma linha JSON de log com `metodo`, `rota`, `status`, `duracaoMs` e, quando a liquidação foi confirmada (`success: true`), `transacao` (o hash). Assinatura e payload do pagamento nunca entram no log.
 

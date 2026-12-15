@@ -7,14 +7,14 @@ describe('loadConfig', () => {
   it('aceita um endereço válido e usa o facilitador padrão', () => {
     expect(loadConfig({ SELLER_PAY_TO: ENDERECO })).toEqual({
       ok: true,
-      config: { payTo: ENDERECO, facilitatorUrl: 'https://x402.org/facilitator', porta: 3000 },
+      config: { payTo: ENDERECO, facilitatorUrl: 'https://facilitator.payai.network', porta: 3000 },
     });
   });
 
   it('trata variáveis opcionais vazias como ausentes', () => {
     const resultado = loadConfig({ SELLER_PAY_TO: ENDERECO, FACILITATOR_URL: '', PORT: '' });
     expect(resultado.ok && resultado.config).toMatchObject({
-      facilitatorUrl: 'https://x402.org/facilitator',
+      facilitatorUrl: 'https://facilitator.payai.network',
       porta: 3000,
     });
   });
