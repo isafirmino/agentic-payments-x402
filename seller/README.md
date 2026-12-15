@@ -109,6 +109,8 @@ As três rotas pagas usam `@x402/hono` 2.33 com `ExactEvmScheme` em `eip155:8453
 
 Se o facilitador estiver fora do ar antes da rota, a resposta é `503 facilitador_indisponivel` no formato de erro do seller, sem cobrança, e o motivo vai para o log. O cliente do facilitador tem timeout de 15 s, abaixo do limite de 29 s do API Gateway. `payTo` sai sempre com checksum EIP-55, mesmo que `SELLER_PAY_TO` esteja em minúsculas.
 
+O facilitador público paga a taxa da rede com ETH de teste próprio, que pode acabar. Nesse caso, a verificação passa, mas a liquidação pode falhar com `invalid_exact_evm_transaction_failed`, e o buyer mantém o valor reservado como `incerta` até conferir a blockchain. Antes de uma demonstração, confira no Basescan o saldo do endereço que enviou a última liquidação. Se ele estiver quase vazio, envie ETH de teste de um faucet da Base Sepolia para ele ou troque `FACILITATOR_URL`.
+
 Cada requisição gera uma linha JSON de log com `metodo`, `rota`, `status`, `duracaoMs` e, quando a liquidação foi confirmada (`success: true`), `transacao` (o hash). Assinatura e payload do pagamento nunca entram no log.
 
 ```bash

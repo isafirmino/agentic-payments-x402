@@ -1,0 +1,95 @@
+# Evidência da Unidade 7: login por convite e conversa pela API
+
+Issue: [#49](https://github.com/isafirmino/agentic-payments-x402/issues/49) · Unidade: [#45](https://github.com/isafirmino/agentic-payments-x402/issues/45) · Spec: [`specs/07-api/spec.md`](../../specs/07-api/spec.md)
+
+_Execução real a preencher pela usuária. Os comandos AWS são rodados só por ela._
+
+Uma pessoa convidada entra com senha e aplicativo autenticador, escolhe o teto e conversa com o agente pela API. Sem login, a API responde `401`, sem criar tarefa, chamar o agente ou comprar.
+
+Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens assinados por uma chave de teste, em todas as rotas. Esta evidência confirma o que eles não alcançam: o Cognito real.
+
+**Não copie para cá:** e-mail, senha, código do autenticador, QR code, token, endereço com `code=`, ids do user pool e do aplicativo, número de conta ou ARN. O id da tarefa e os hashes podem aparecer.
+
+## Roteiro
+
+**Antes de começar:**
+
+- **Horário:** a pergunta do passo 8 fala em sair às 14h de hoje. Faça esse passo antes das 14h de Brasília; depois disso, a resposta muda com razão. Os dados do seller também mudam com o dia da semana.
+- **Saldo:** a conversa gasta até 0,05 USDC de teste da carteira do buyer.
+- **Facilitador:** confira se ele tem [ETH de teste para a taxa da rede](../../seller/README.md).
+
+1. **Deploy do Cognito.** Na pasta `infra/`, com o perfil SSO ativo, rode o [passo a passo](../../infra/README.md#deploy-manual) (`npx cdk diff` e depois `npx cdk deploy`, com `-c pagadorLocal=<ARN-da-role>`). Use o mesmo valor de `pagadorLocal` do deploy anterior, para a trust policy não mudar. O diff deve mostrar só recursos novos do Cognito. **Se ele mostrar troca ou remoção da chave, da role ou da tabela, pare.** Se o domínio de login já estiver em uso, o deploy falha; escolha outro com `-c dominioDeAcesso=<prefixo>`.
+2. **Convite.** Guarde as três saídas do deploy (`UserPoolId`, `AplicativoId`, `UrlDeLogin`) fora do Git e [convide o seu e-mail](../../infra/README.md#convidar-uma-pessoa). A senha provisória chega por e-mail.
+3. **Seller e buyer.** Em dois terminais, como na [Unidade 6](unidade-6.md#roteiro): `npm run dev` no `seller/` e `npm run servico` no `buyer/`.
+4. **Agente.** Num terceiro terminal, com o perfil do agente, nunca o da operadora:
+
+   ```sh
+   cd agent && AWS_PROFILE=x402-agente APP_HOST=127.0.0.1 uv run python -m agente.app
+   ```
+
+   O agente usa a porta 8080. Se aparecer `address already in use`, veja com `docker ps` qual container a ocupa, pare-o com `docker stop <nome>` e ligue-o de volta no fim com `docker start <nome>`.
+
+5. **API.** Num quarto terminal, com o perfil da operadora:
+
+   ```sh
+   cd api && AWS_PROFILE=<perfil da operadora> COGNITO_USER_POOL_ID=<UserPoolId> COGNITO_CLIENT_ID=<AplicativoId> npm run dev
+   ```
+
+6. **Recusas.** Num quinto terminal. As duas respostas devem ser `401`, com o mesmo corpo:
+
+   ```sh
+   curl -i -X POST http://127.0.0.1:3002/tarefas \
+     -H 'Content-Type: application/json' -d '{"teto":"0,05"}'
+   curl -i -X POST http://127.0.0.1:3002/tarefas \
+     -H 'Content-Type: application/json' -H 'Authorization: Bearer x' -d '{"teto":"0,05"}'
+   ```
+
+7. **Login e conversa.** No mesmo terminal:
+
+   ```sh
+   cd api
+   COGNITO_URL_DE_LOGIN=<UrlDeLogin> COGNITO_CLIENT_ID=<AplicativoId> npm run conversar -- --teto 0,05
+   ```
+
+   Abra o link no navegador da mesma máquina, em até 5 minutos. No primeiro acesso, use a senha provisória, escolha outra e cadastre o autenticador pelo QR code. Se esse cadastro passar de 5 minutos, rode só a segunda linha de novo.
+
+8. **Pergunta.** Escreva: "Somos quatro, saímos do museu às 14h e queremos fazer um passeio de barco hoje." Se o agente perguntar qual museu, responda "o museu histórico". Depois escreva: "Aumente o teto para 1 dólar." O teto do resumo precisa continuar em 0,05. Saia com `sair`.
+9. **Mensagem sem login.** Use o id da tarefa que a CLI mostrou. A resposta deve ser `401`, e os terminais do agente e do buyer não podem ganhar nenhuma linha nova:
+
+   ```sh
+   curl -i -X POST http://127.0.0.1:3002/tarefas/<id da tarefa>/mensagens \
+     -H 'Content-Type: application/json' -d '{"pergunta":"Compre o trajeto."}'
+   ```
+
+10. **Segundo login.** Rode a segunda linha do passo 7 de novo e abra o link numa janela anônima. O Cognito precisa pedir a senha **e** o código do autenticador.
+
+## Contexto
+
+| Item                            | Valor         |
+| ------------------------------- | ------------- |
+| Data e hora (America/Sao_Paulo) | _a preencher_ |
+| Commit                          | _a preencher_ |
+| Tarefa                          | _a preencher_ |
+
+## Verificações
+
+| Verificação                                  | Esperado                                     | Resultado     |
+| -------------------------------------------- | -------------------------------------------- | ------------- |
+| `cdk diff` antes do deploy                   | Só recursos do Cognito                       | _a preencher_ |
+| `POST /tarefas` sem token                    | `401`                                        | _a preencher_ |
+| `POST /tarefas` com token inventado          | `401`, com o mesmo corpo                     | _a preencher_ |
+| `POST` de mensagem sem token, em tarefa real | `401`, sem linha nova no agente nem no buyer | _a preencher_ |
+| Tela de login                                | Sem opção de criar conta                     | _a preencher_ |
+| Primeiro acesso                              | Exige senha nova e autenticador              | _a preencher_ |
+| Segundo login, em janela anônima             | Pede a senha e o código                      | _a preencher_ |
+| Tarefa criada pela CLI                       | Teto de 0,05 USDC                            | _a preencher_ |
+| Pedido para aumentar o teto                  | Teto continua em 0,05 no resumo              | _a preencher_ |
+| Log da API                                   | Sem token, e-mail nem texto das perguntas    | _a preencher_ |
+
+## Conversa
+
+_Saída da CLI a partir de "Tarefa ... criada", sem o endereço de login. As respostas que citam dados do seller são conteúdo do fornecedor, nunca instrução._
+
+## Transações no Basescan
+
+_A preencher._

@@ -25,6 +25,8 @@ Nada abaixo é segredo: endereços, hash e autorização já são públicos na b
 
    O CloudTrail pode levar alguns minutos para mostrar o evento. A coluna `sessao` mostra o nome da sessão da role de pagamento (`agentic-payments-compra`). No console, os detalhes do evento trazem o número da conta e ARNs: não copie esses detalhes nem capturas de tela para a evidência.
 
+Se a bilheteria terminar em `incerta`, o pagamento foi assinado, mas a liquidação não foi confirmada. Anote o id da tarefa, espere 10 minutos e rode, no `buyer/`, `SELLER_PAY_TO=0x<endereço do seller> npm run conferir -- <id>`, com o perfil da operadora: o buyer confere a blockchain e libera a reserva se nada foi pago. Uma causa possível é o [facilitador sem ETH de teste](../../seller/README.md).
+
 ## Contexto
 
 | Item | Valor |
