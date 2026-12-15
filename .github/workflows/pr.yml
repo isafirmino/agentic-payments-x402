@@ -151,6 +151,13 @@ jobs:
           cache-dependency-path: infra/package-lock.json
       - run: npm ci --ignore-scripts
       - run: npm run synth
+      - name: Gerar os bundles das Lambdas
+        run: |
+          for pacote in buyer seller api; do
+            (cd "../$pacote" && npm ci --ignore-scripts && npm run build:lambda)
+          done
+      - name: Synth da aplicação completa
+        run: npm run synth -- -c sellerPayTo=0x000000000000000000000000000000000000dEaD -c tagAgente=ci
       - name: Upload cdk-nag report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

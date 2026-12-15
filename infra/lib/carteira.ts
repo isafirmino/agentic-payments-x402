@@ -34,6 +34,7 @@ const FORMATO_DO_PAGADOR =
 
 export interface CarteiraProps {
   readonly pagadorLocal?: string;
+  readonly assinaPorLambda?: boolean;
 }
 
 function validatePagador(stack: Stack, pagador: string): void {
@@ -50,13 +51,26 @@ function validatePagador(stack: Stack, pagador: string): void {
   }
 }
 
+function getQuemAssume({ pagadorLocal, assinaPorLambda }: CarteiraProps): iam.IPrincipal {
+  const lambda = new iam.ServicePrincipal('lambda.amazonaws.com');
+  if (pagadorLocal === undefined) {
+    return assinaPorLambda === true ? lambda : new iam.AccountRootPrincipal();
+  }
+  const pessoa = new iam.AccountRootPrincipal().withConditions({
+    ArnLike: { 'aws:PrincipalArn': pagadorLocal },
+  });
+  return assinaPorLambda === true ? new iam.CompositePrincipal(lambda, pessoa) : pessoa;
+}
+
 export class Carteira extends Construct {
   readonly chave: kms.Key;
   readonly rolePagamento: iam.Role;
+  readonly temPagadorLocal: boolean;
 
   constructor(scope: Construct, id: string, props: CarteiraProps = {}) {
     super(scope, id);
     const stack = Stack.of(this);
+    this.temPagadorLocal = props.pagadorLocal !== undefined;
     if (props.pagadorLocal !== undefined) {
       validatePagador(stack, props.pagadorLocal);
     }
@@ -65,14 +79,9 @@ export class Carteira extends Construct {
       roleName: NOME_DA_ROLE,
       description: 'Única role que pode assinar com a chave da carteira do buyer.',
       maxSessionDuration: Duration.hours(1),
-      assumedBy:
-        props.pagadorLocal === undefined
-          ? new iam.AccountRootPrincipal()
-          : new iam.AccountRootPrincipal().withConditions({
-              ArnLike: { 'aws:PrincipalArn': props.pagadorLocal },
-            }),
+      assumedBy: getQuemAssume(props),
     });
-    if (props.pagadorLocal === undefined) {
+    if (props.pagadorLocal === undefined && props.assinaPorLambda !== true) {
       (this.rolePagamento.node.defaultChild as iam.CfnRole).addPropertyOverride(
         'AssumeRolePolicyDocument',
         {
