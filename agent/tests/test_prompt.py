@@ -6,6 +6,7 @@ import pytest
 
 from agente.ferramentas import CHAVE_DA_TAREFA
 from agente.fornecedor import TipoDeErroDaFerramenta
+from agente.horario import CHAVE_DA_REGRA
 from agente.prompt import build_prompt
 
 AGORA = datetime(2026, 12, 14, 15, 0, tzinfo=UTC)
@@ -124,6 +125,10 @@ def test_diz_o_dia_e_as_datas_da_proxima_semana(dia: int, nome: str, semana: str
     prompt = build_prompt(datetime(2026, 12, dia, 15, 0, tzinfo=UTC))
     assert f"Agora é {nome}, 2026-12-{dia}," in prompt
     assert f"vai de {semana}." in prompt
+
+
+def test_manda_seguir_a_regra_calculada_pelo_sistema() -> None:
+    assert f'traz "{CHAVE_DA_REGRA}", calculada pelo sistema, não pelo fornecedor' in PROMPT
 
 
 def test_trajeto_so_para_sessao_depois_da_saida() -> None:

@@ -38,3 +38,7 @@ O modelo também é a parte mais fácil de enganar: o chat ou um dado do seller 
 - Os cenários da seção 8 viram testes com modelo falso, que verificam a orquestração. A qualidade da decisão com o modelo real é medida no KPI da Unidade 12.
 - Se o KPI mostrar decisões ruins, o ajuste é no prompt ou no modelo, sem mudar o código que protege o dinheiro.
 - O limite de 2 horas depende dos dados do seller (ADR 0006). Se a grade de trajetos mudar, o limite é revisto.
+
+## Emenda — 2026-12-15
+
+Na execução real, o modelo comprou certo, mas errou ao comparar a chegada com o início da sessão, mesmo com a regra no prompt. O código passa a calcular, no resultado do `comprar_trajeto`, a partir de que horas uma sessão serve para aquele destino: pela chegada, ou com 2 horas de folga quando o trajeto não foi comprado. A decisão de comprar continua com o modelo. O limite de 2 horas fica agora em dois lugares, no prompt e em `agent/agente/horario.py`, e os dois mudam juntos.
