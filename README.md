@@ -91,6 +91,8 @@ _A preencher na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments
 - Chamada à API do buyer sem token: `401`, sem tarefa criada e sem compra iniciada
 - Mesma chamada com o token de uma conta convidada: tarefa em execução
 
+A API autenticada fica em [`api/`](api/README.md): cria a tarefa com o teto escolhido e mostra o resumo, só para a dona ou o dono dela.
+
 ## 5. Carteira e orçamento
 
 ### Teto por tarefa

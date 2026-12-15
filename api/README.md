@@ -1,0 +1,49 @@
+# api
+
+API autenticada na frente do agente, em Hono: cria a tarefa com o teto que o convidado escolher e mostra o resumo dela. É a única entrada de usuários ([ADR 0015](../docs/adr/0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md), [ADR 0016](../docs/adr/0016-entrar-com-cognito-por-convite-e-mfa.md)). Spec: [`specs/07-api/spec.md`](../specs/07-api/spec.md).
+
+| Comando                    | O que faz                                                           |
+| -------------------------- | ------------------------------------------------------------------- |
+| `npm --prefix ../buyer ci` | Instala o `buyer/`, de onde vêm a tarefa, o teto e as reservas      |
+| `npm ci`                   | Instala exatamente o lockfile, sem scripts de instalação (`.npmrc`) |
+| `npm run dev`              | Sobe a API em `http://127.0.0.1:3002` (AWS real ao usar a tabela)   |
+| `npm run check`            | Formatação, lint, tipos e testes com cobertura mínima de 80%        |
+
+## Configuração
+
+| Variável               | Obrigatória | O que é                                                                                                                                           |
+| ---------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COGNITO_USER_POOL_ID` | Sim         | Id do user pool, em `us-east-1`. Não é segredo.                                                                                                   |
+| `COGNITO_CLIENT_ID`    | Sim         | Id do cliente público do user pool. Token de outro cliente é recusado. Não é segredo.                                                             |
+| `API_PORT`             | Não         | Porta do servidor local, inteiro de 1 a 65535 (padrão: `3002`). Ignorada na Lambda.                                                               |
+| `ORIGEM_DO_FRONTEND`   | Não         | Única origem aceita pelo CORS. `https`, ou `http` só para `localhost`, sem caminho, credenciais, query ou fragmento. Sem ela, nenhuma é liberada. |
+
+A API se recusa a iniciar se a configuração for inválida. Região e nome da tabela vêm do `buyer/src/config.ts`. Localmente, a tabela é acessada com o perfil da AWS ativo no terminal.
+
+```bash
+COGNITO_USER_POOL_ID=us-east-1_Exemplo12 COGNITO_CLIENT_ID=cliente1exemplo npm run dev
+curl -i -X POST 127.0.0.1:3002/tarefas   # 401: sem token
+```
+
+## Rotas
+
+| Rota                | O que faz                                                                   |
+| ------------------- | --------------------------------------------------------------------------- |
+| `POST /tarefas`     | Cria a tarefa do usuário, com `{teto?}` em texto decimal (`"0,05"`); `201`  |
+| `GET /tarefas/{id}` | Teto, saldos e compras gravadas da tarefa, sem conferir a blockchain; `200` |
+
+Formatos, erros e exemplos verificados nos testes: [`contrato/README.md`](../contrato/README.md#api).
+
+## Acesso
+
+1. **Login** (`src/token.ts`): só `Authorization: Bearer`, nunca cookie ou URL. O `aws-jwt-verify` confere assinatura, emissor, validade, uso `access` e id do cliente. Isso acontece antes de ler o corpo e de acessar a tabela, em qualquer rota sob `/tarefas`. Token ausente ou recusado recebe sempre o mesmo `401`. Se as chaves públicas do Cognito não puderem ser buscadas, a resposta é `503`.
+2. **Dono** (`src/acesso.ts`): o `sub` do token é gravado na criação da tarefa e conferido em cada leitura. Tarefa de outra pessoa, inexistente ou com id malformado recebem o mesmo `404`.
+3. **Teto:** só é definido na criação. Nenhuma rota o altera.
+
+A API não importa nada do KMS, do STS nem do x402; `test/fronteira.test.ts` confere todas as importações, inclusive as que passam pelo `buyer/`.
+
+Cada pedido gera uma linha JSON de log com método, rota, status, duração e, se houver, o id da tarefa e o motivo da recusa. Token, usuário, corpo e query nunca entram no log.
+
+## Lambda
+
+`src/lambda.ts` expõe o mesmo aplicativo como handler, testado com um evento do API Gateway. O deploy é da Unidade 9.

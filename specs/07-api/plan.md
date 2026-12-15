@@ -33,3 +33,17 @@ Guia de implementação; o contrato é o [`spec.md`](spec.md).
 - O cdk-nag desta versão não tem a regra COG3; a equivalente é a COG8, que pede o plano Plus, suprimida com motivo.
 - O Cognito não obriga o PKCE num cliente público: só confere quando recebe o `code_challenge`. A #48 e a Unidade 8 precisam enviar `code_challenge` S256 e `state`, com teste.
 - O access token vale 1 hora e continua aceito até vencer, mesmo depois de remover a pessoa: a API confere a assinatura, sem perguntar ao Cognito a cada pedido.
+
+## Notas da #47
+
+- **Reuso do buyer:** `"buyer": "file:../buyer"`, com importação direta dos arquivos (`buyer/src/tarefa.js`), sem build nem `exports` no `buyer/`. O npm cria um link, e as dependências dos módulos do buyer vêm do `buyer/node_modules`. Por isso o `buyer/` é instalado antes do `api/`, aqui e no CI.
+- **Sem KMS:** `test/fronteira.test.ts` segue as importações a partir de `api/src` e fixa os cinco módulos do buyer alcançados (`config`, `precos`, `reserva`, `tarefa` e `teto`). Ela cobre importação, não permissão: quem impede a assinatura na AWS é a role da API (Unidade 9).
+- **Lockfile:** o `api/package-lock.json` copia a lista de dependências do `buyer/`. Se o `buyer/` mudar de versão sem atualizar essa cópia, o `npm ci` do `api/` continua passando (testado), porque as dependências reais vêm do lockfile do `buyer/`. `@aws-sdk/client-dynamodb` e `lib-dynamodb` ficam na mesma versão nos dois pacotes.
+- **Empacotamento na Unidade 9:** a Lambda precisa de um bundle, com o `buyer/` instalado antes. Um zip só do `api/` leva um link quebrado e arquivos `.ts`. Na revisão, o esbuild em CJS carregou e respondeu `401`; em ESM, só funciona com `createRequire` no banner. Testar o arquivo empacotado.
+- **Autenticação:** `authenticateUsuario` vale para tudo sob `/tarefas`, inclusive rota desconhecida, antes de ler o corpo. As rotas novas, como a de mensagens (#140), já nascem protegidas, e só precisam acrescentar `checkDonoDaTarefa`, que põe a tarefa no contexto.
+- **Respostas de login:** todo `401` é igual; o log separa `ausente`, `vencido` e `recusado`. Falha ao buscar ou ler o JWKS é `503`. Depois de um `kid` desconhecido, a biblioteca espera 10 s para buscar as chaves de novo, e nesse tempo outra chave nova também recebe `401`; as chaves já guardadas continuam valendo.
+- **Emissor:** o `aws-jwt-verify` 5.2.1 aceita os dois formatos de emissor do mesmo user pool, o regional e o `issuer-cognito-idp`.
+- **Tarefa inconsistente:** `getTarefa` não diz de quem é uma tarefa com dados inválidos. A API responde o mesmo `404`, para não revelar que ela existe, e o log traz `tarefa_inconsistente`.
+- **Log:** a rota aparece como modelo (`/tarefas/{id}`), e o id da tarefa só entra se for um UUID. Caminho livre, query, `sub` e token ficam fora.
+- **Para a Unidade 9:** limitar a quantidade de pedidos, porque a biblioteca não faz pausa quando a busca do JWKS falha, e tokens forjados prenderiam a execução por alguns segundos cada; e conferir que o gateway barra cabeçalho com caractere de controle, que o adaptador da Lambda registraria no log.
+- **CORS:** a requisição prévia (`OPTIONS`) é respondida antes da autenticação, porque o navegador não manda o token nela. Sem `ORIGEM_DO_FRONTEND`, nenhum cabeçalho de CORS é enviado.
