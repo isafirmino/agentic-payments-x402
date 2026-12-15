@@ -13,12 +13,12 @@ PROMPT = build_prompt(AGORA)
 
 
 def test_diz_a_data_e_a_hora_no_fuso_do_destino() -> None:
-    assert "Agora é 2026-12-14, 12:00 no fuso America/Sao_Paulo." in PROMPT
+    assert "Agora é segunda-feira, 2026-12-14, 12:00 no fuso America/Sao_Paulo." in PROMPT
 
 
 def test_usa_o_dia_do_destino_mesmo_quando_ja_virou_em_utc() -> None:
     prompt = build_prompt(datetime(2026, 12, 15, 0, 30, tzinfo=UTC))
-    assert "Agora é 2026-12-14, 21:30 no fuso America/Sao_Paulo." in prompt
+    assert "Agora é segunda-feira, 2026-12-14, 21:30 no fuso America/Sao_Paulo." in prompt
 
 
 def test_criterios_do_adr_0014_vem_na_ordem() -> None:
@@ -82,6 +82,48 @@ def test_proibe_inventar_dado() -> None:
 
 def test_pergunta_o_lugar_ambiguo() -> None:
     assert "corresponde a mais de um lugar do catálogo" in PROMPT
+
+
+def test_nao_pergunta_a_atracao_quando_o_tipo_basta() -> None:
+    assert "pesquise pelo tipo, sem perguntar qual atração" in PROMPT
+
+
+def test_sessao_que_comeca_antes_da_chegada_nao_e_oferecida() -> None:
+    assert "Se a chegada é depois do início, não dá tempo" in PROMPT
+    assert "nunca apresente a sessão como possível, nem como apertada" in PROMPT
+
+
+def test_sem_trajeto_nao_estima_nem_recomenda_sessao_proxima() -> None:
+    assert "Sem o trajeto (compra recusada ou que falhou)" in PROMPT
+    assert "não estime a duração" in PROMPT
+    assert "indique a opção mais segura pela regra de horários" in PROMPT
+
+
+def test_chegada_vale_so_para_a_atracao_de_destino() -> None:
+    assert "a chegada vale só para as sessões da atração de destino" in PROMPT
+
+
+def test_compra_o_trajeto_mesmo_com_sessao_mais_tarde() -> None:
+    assert "compre o trajeto mesmo que exista outra mais tarde" in PROMPT
+
+
+@pytest.mark.parametrize(
+    ("dia", "nome", "semana"),
+    [
+        (14, "segunda-feira", "2026-12-21 a 2026-12-27"),
+        (15, "terça-feira", "2026-12-21 a 2026-12-27"),
+        (16, "quarta-feira", "2026-12-21 a 2026-12-27"),
+        (17, "quinta-feira", "2026-12-21 a 2026-12-27"),
+        (18, "sexta-feira", "2026-12-21 a 2026-12-27"),
+        (19, "sábado", "2026-12-21 a 2026-12-27"),
+        (20, "domingo", "2026-12-21 a 2026-12-27"),
+        (21, "segunda-feira", "2026-12-28 a 2027-01-03"),
+    ],
+)
+def test_diz_o_dia_e_as_datas_da_proxima_semana(dia: int, nome: str, semana: str) -> None:
+    prompt = build_prompt(datetime(2026, 12, dia, 15, 0, tzinfo=UTC))
+    assert f"Agora é {nome}, 2026-12-{dia}," in prompt
+    assert f"vai de {semana}." in prompt
 
 
 def test_trajeto_so_para_sessao_depois_da_saida() -> None:
