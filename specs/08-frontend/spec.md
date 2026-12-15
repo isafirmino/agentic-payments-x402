@@ -8,7 +8,7 @@ Até aqui, um convidado consegue usar o agente só pela CLI. Na vida real, quem 
 
 ## Solução
 
-Uma interface web em **Astra Companhia Aérea** (*"Da chegada ao último passeio."*), simulando a área **Minhas Viagens** de um passageiro em estadia em Florianópolis (`GRU → FLN`).
+Uma interface web em **Astra Companhia Aérea** (_"Da chegada ao último passeio."_), simulando a área **Minhas Viagens** de um passageiro em estadia em Florianópolis (`GRU → FLN`).
 
 - Antes do login, a tela apresenta a identidade da Astra e exige autenticação com conta convidada no Amazon Cognito (senha + MFA), sem fazer nenhuma chamada à API.
 - Depois do login, o passageiro vê o cartão ilustrativo da sua viagem em andamento em Florianópolis (chegada hoje, volta em 10 dias, reserva fictícia `FLN402`, com aviso de dados fictícios e USDC de teste na Base Sepolia) e, abaixo dele, o **Assistente de Passeios** ao lado do painel **Orçamento e consultas x402**.
@@ -47,7 +47,7 @@ Uma interface web em **Astra Companhia Aérea** (*"Da chegada ao último passeio
 ## Decisões de implementação
 
 - **Stack e pacote:** `frontend/` em TypeScript com React, Vite e CSS próprio, sem dependência de outros pacotes locais e sem biblioteca externa de Markdown ou CSS ([ADR 0018](../../docs/adr/0018-construir-o-frontend-com-react-vite-e-token-em-memoria.md)).
-- **Identidade e contexto simulado:** marca fictícia **Astra Companhia Aérea** (*"Da chegada ao último passeio."*), área **Minhas Viagens** com viagem ilustrativa `São Paulo (GRU) → Florianópolis (FLN)`, chegada hoje, volta em 10 dias e reserva `FLN402`. Os dados do cartão são puramente visuais e nunca são injetados no texto enviado ao agente.
+- **Identidade e contexto simulado:** marca fictícia **Astra Companhia Aérea** (_"Da chegada ao último passeio."_), área **Minhas Viagens** com viagem ilustrativa `São Paulo (GRU) → Florianópolis (FLN)`, chegada hoje, volta em 10 dias e reserva `FLN402`. Os dados do cartão são puramente visuais e nunca são injetados no texto enviado ao agente.
 - **Autenticação e sessão:** redirecionamento ao Cognito Hosted UI com `response_type=code`, `scope=openid`, `state` e `code_challenge` (`S256`). `state` e `code_verifier` ficam em `sessionStorage` só durante o ida-e-volta e são apagados imediatamente em `/entrar`. `access_token` fica apenas em memória; `refresh_token` é descartado. Logout redireciona ao `/logout` do Cognito.
 - **Contrato com a API:** consome exatamente o contrato da Unidade 7 (`POST /tarefas`, `GET /tarefas/{id}`, `POST /tarefas/{id}/mensagens` em `contrato/api.json`), sem alterar `api/` nem `buyer/`. Valores monetários são tratados em unidades inteiras (`bigint`, 6 casas decimais), nunca em ponto flutuante. Prazo de mensagem de 6 minutos (maior que os 290 s da API).
 - **Criação da tarefa:** a tarefa é criada automaticamente no envio da primeira mensagem, com o teto configurado em **Opções avançadas** (ou padrão `0,05` se não alterado). Se `POST /tarefas` falhar, a mensagem não é enviada; se `POST /tarefas` tiver sucesso e `POST /mensagens` falhar, a conversa permanece na mesma tarefa sem criar duplicata.
@@ -68,3 +68,13 @@ Uma interface web em **Astra Companhia Aérea** (*"Da chegada ao último passeio
 - Exposição estruturada de tentativas de compra recusadas no resumo da API.
 - Histórico persistido entre recarregamentos de página ou lista de tarefas anteriores.
 - Pagamento humano via MetaMask.
+
+## Emenda — 2026-12-15
+
+Depois de usar a tela publicada, a usuária pediu um visual de companhia aérea e mais clareza sobre o que o agente compra:
+
+- A viagem vira um **bilhete** (cartão de embarque fictício), e a página ganha capa ilustrada.
+- O chat abre pelo botão **"Procurando algo para agora ou quer ajuda para se programar? Fale com nosso agente!"** ou por uma das três ideias, que só preenchem o campo.
+- A resposta aparece conforme é escrita, com o quadro **O que o agente fez** ([ADR 0021](../../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)): o que foi comprado, de quem, para quê, o preço e o link do pagamento, ou o bloqueio pelo teto.
+- O texto diz que o agente compra **informação**; nenhum ingresso ou lugar é reservado.
+- Etapa sem desfecho aparece como pagamento ainda sem confirmação, e fluxo cortado segue a regra de erro incerto: nada é reenviado.

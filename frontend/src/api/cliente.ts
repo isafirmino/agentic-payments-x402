@@ -65,6 +65,50 @@ const esquemaDaFalhaDoAgente = z.object({
   resumo: esquemaDoResumo.nullable(),
 });
 
+const textoDaConsulta = z.string().max(64).optional();
+
+const esquemaDaEtapa = z.object({
+  id: z.number().int(),
+  acao: z.enum(['catalogo', 'agenda', 'bilheteria', 'mobilidade']),
+  situacao: z.enum(['iniciada', 'concluida', 'paga', 'incerta', 'bloqueada', 'repetida', 'falhou']),
+  consulta: z.object({
+    data: textoDaConsulta,
+    de: textoDaConsulta,
+    ate: textoDaConsulta,
+    tipo: textoDaConsulta,
+    atracao: textoDaConsulta,
+    pessoas: z.number().int().optional(),
+    origem: textoDaConsulta,
+    destino: textoDaConsulta,
+    saida: textoDaConsulta,
+    meio: textoDaConsulta,
+  }),
+  valor: unidades.optional(),
+  reservaId: z.string().optional(),
+});
+
+const esquemaDoEvento = z.union([
+  z.object({ texto: z.string() }),
+  z.object({ etapa: esquemaDaEtapa }),
+  z.object({
+    fim: z.object({
+      erro: z
+        .object({ tipo: z.literal('agente'), motivo: z.string(), mensagem: z.string() })
+        .nullable(),
+      resumo: esquemaDoResumo.nullable(),
+    }),
+  }),
+]);
+
+export type EtapaDoAgente = z.infer<typeof esquemaDaEtapa>;
+
+export interface ProgressoDaResposta {
+  readonly texto: string;
+  readonly etapas: readonly EtapaDoAgente[];
+}
+
+export type ReceberProgresso = (progresso: ProgressoDaResposta) => void;
+
 export type Compra = z.infer<typeof esquemaDaCompra>;
 export type Resumo = z.infer<typeof esquemaDoResumo>;
 export type RespostaDoAgente = z.infer<typeof esquemaDaResposta>;
@@ -89,13 +133,26 @@ export type ResultadoDaMensagem = { ok: true; resposta: RespostaDoAgente } | Fal
 export interface ClienteDaApi {
   createTarefa: (teto: string | undefined) => Promise<ResultadoDoResumo>;
   getResumo: (tarefaId: string) => Promise<ResultadoDoResumo>;
-  sendMensagem: (tarefaId: string, pergunta: string) => Promise<ResultadoDaMensagem>;
+  sendMensagem: (
+    tarefaId: string,
+    pergunta: string,
+    aoReceber?: ReceberProgresso,
+  ) => Promise<ResultadoDaMensagem>;
 }
 
-type RespostaHttp =
-  { ok: true; status: number; corpo: unknown } | { ok: false; motivo: 'rede' | 'prazo' };
+interface FalhaHttp {
+  ok: false;
+  motivo: 'rede' | 'prazo';
+}
+type RespostaHttp = { ok: true; status: number; corpo: unknown } | FalhaHttp;
+type RespostaAberta = { ok: true; resposta: Response } | FalhaHttp;
 
-async function sendPedido(
+function classifyErroDeRede(erro: unknown): FalhaHttp {
+  const prazo = erro instanceof DOMException && erro.name === 'TimeoutError';
+  return { ok: false, motivo: prazo ? 'prazo' : 'rede' };
+}
+
+async function openPedido(
   enviar: FetchHttp,
   url: string,
   opcoes: {
@@ -103,11 +160,15 @@ async function sendPedido(
     token: string;
     corpo?: unknown;
     prazoMs: number;
+    aceita?: string;
   },
-): Promise<RespostaHttp> {
+): Promise<RespostaAberta> {
   const cabecalhos: Record<string, string> = {
     Authorization: `Bearer ${opcoes.token}`,
   };
+  if (opcoes.aceita !== undefined) {
+    cabecalhos.Accept = opcoes.aceita;
+  }
   const init: RequestInit = {
     method: opcoes.metodo,
     headers: cabecalhos,
@@ -119,14 +180,14 @@ async function sendPedido(
     init.body = JSON.stringify(opcoes.corpo);
   }
 
-  let resposta: Response;
   try {
-    resposta = await enviar(url, init);
+    return { ok: true, resposta: await enviar(url, init) };
   } catch (erro) {
-    const prazo = erro instanceof DOMException && erro.name === 'TimeoutError';
-    return { ok: false, motivo: prazo ? 'prazo' : 'rede' };
+    return classifyErroDeRede(erro);
   }
+}
 
+async function readJson(resposta: Response): Promise<RespostaHttp> {
   let corpo: unknown;
   try {
     corpo = await resposta.json();
@@ -135,6 +196,11 @@ async function sendPedido(
   }
 
   return { ok: true, status: resposta.status, corpo };
+}
+
+async function sendPedido(...argumentos: Parameters<typeof openPedido>): Promise<RespostaHttp> {
+  const aberta = await openPedido(...argumentos);
+  return aberta.ok ? readJson(aberta.resposta) : aberta;
 }
 
 function classifyFalha(resultado: RespostaHttp): FalhaDaApi {
@@ -216,6 +282,77 @@ function readMensagem(resultado: RespostaHttp): ResultadoDaMensagem {
   return classifyFalha(resultado);
 }
 
+function parseEvento(bloco: string): z.infer<typeof esquemaDoEvento> | null {
+  if (!bloco.startsWith('data: ')) {
+    return null;
+  }
+  try {
+    const evento = esquemaDoEvento.safeParse(JSON.parse(bloco.slice('data: '.length)));
+    return evento.success ? evento.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function replaceEtapa(etapas: readonly EtapaDoAgente[], nova: EtapaDoAgente): EtapaDoAgente[] {
+  return etapas.some((etapa) => etapa.id === nova.id)
+    ? etapas.map((etapa) => (etapa.id === nova.id ? nova : etapa))
+    : [...etapas, nova];
+}
+
+async function readFluxo(
+  corpo: ReadableStream<Uint8Array>,
+  aoReceber: ReceberProgresso,
+): Promise<ResultadoDaMensagem> {
+  const leitor = corpo.getReader();
+  const decodificador = new TextDecoder();
+  let pendente = '';
+  let texto = '';
+  let etapas: readonly EtapaDoAgente[] = [];
+  let separarTexto = false;
+  const desfecho: { resultado: ResultadoDaMensagem | null } = { resultado: null };
+
+  function readBloco(bloco: string): void {
+    const evento = parseEvento(bloco);
+    if (evento === null) {
+      return;
+    }
+    if ('texto' in evento) {
+      texto += separarTexto && texto !== '' ? `\n\n${evento.texto}` : evento.texto;
+      separarTexto = false;
+    } else if ('etapa' in evento) {
+      etapas = replaceEtapa(etapas, evento.etapa);
+      separarTexto = true;
+    } else {
+      const { erro, resumo } = evento.fim;
+      const limpo = resumo === null ? null : sanitizeResumo(resumo);
+      desfecho.resultado =
+        erro === null
+          ? { ok: true, resposta: { resposta: cleanTexto(texto), resumo: limpo } }
+          : {
+              ok: false,
+              motivo: 'agente',
+              mensagem: cleanLinha(erro.mensagem),
+              emAndamento: erro.motivo !== 'falha_no_turno',
+              resumo: limpo,
+            };
+      return;
+    }
+    aoReceber({ texto: cleanTexto(texto), etapas });
+  }
+
+  try {
+    for (let parte = await leitor.read(); !parte.done; parte = await leitor.read()) {
+      const blocos = (pendente + decodificador.decode(parte.value, { stream: true })).split('\n\n');
+      pendente = blocos.pop() ?? '';
+      blocos.forEach(readBloco);
+    }
+  } catch (erro) {
+    return desfecho.resultado ?? classifyFalha(classifyErroDeRede(erro));
+  }
+  return desfecho.resultado ?? classifyFalha({ ok: false, motivo: 'rede' });
+}
+
 export function createClienteDaApi(enviar: FetchHttp, apiUrl: string, token: string): ClienteDaApi {
   return {
     createTarefa: async (teto) =>
@@ -237,14 +374,27 @@ export function createClienteDaApi(enviar: FetchHttp, apiUrl: string, token: str
         }),
         200,
       ),
-    sendMensagem: async (tarefaId, pergunta) =>
-      readMensagem(
-        await sendPedido(enviar, `${apiUrl}/tarefas/${encodeURIComponent(tarefaId)}/mensagens`, {
+    sendMensagem: async (tarefaId, pergunta, aoReceber = () => undefined) => {
+      const aberta = await openPedido(
+        enviar,
+        `${apiUrl}/tarefas/${encodeURIComponent(tarefaId)}/mensagens`,
+        {
           metodo: 'POST',
           token,
           corpo: { pergunta },
           prazoMs: PRAZO_DA_MENSAGEM_MS,
-        }),
-      ),
+          aceita: 'text/event-stream',
+        },
+      );
+      if (!aberta.ok) {
+        return classifyFalha(aberta);
+      }
+      const { resposta } = aberta;
+      const emFluxo = resposta.headers.get('Content-Type')?.startsWith('text/event-stream');
+      if (resposta.status === 200 && emFluxo === true && resposta.body !== null) {
+        return readFluxo(resposta.body, aoReceber);
+      }
+      return readMensagem(await readJson(resposta));
+    },
   };
 }

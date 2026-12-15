@@ -69,9 +69,8 @@ async function renderAutenticado(enviar: FetchHttp, redirecionar = vi.fn()) {
     />,
   );
 
-  await waitFor(() => {
-    expect(screen.getByText('Assistente de Passeios em Florianópolis')).toBeInTheDocument();
-  });
+  await userEvent.click(await screen.findByRole('button', { name: /Fale com nosso agente/i }));
+  expect(screen.getByText('Assistente de Passeios em Florianópolis')).toBeInTheDocument();
 }
 
 describe('Tela de viagem e chat', () => {
@@ -93,13 +92,14 @@ describe('Tela de viagem e chat', () => {
 
     await renderAutenticado(enviar);
 
-    expect(screen.getByText(/São Paulo \(GRU\)/)).toBeInTheDocument();
-    expect(screen.getByText('Reserva FLN402')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Viagem em andamento' })).toHaveTextContent(
+      /GRU.*São Paulo.*FLN.*Florianópolis.*FLN402/,
+    );
 
     await user.click(screen.getByRole('button', { name: /Passeio hoje com horário apertado/i }));
     const campo = screen.getByLabelText('Descreva seu pedido de roteiro');
     expect(campo).toHaveValue(
-      'Somos quatro, saímos do museu às 14h e queremos fazer um passeio de barco hoje.',
+      'Somos quatro, saímos do museu histórico às 14h e queremos fazer um passeio de barco hoje.',
     );
     expect(enviar).toHaveBeenCalledTimes(1);
 

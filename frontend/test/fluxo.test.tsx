@@ -60,9 +60,8 @@ async function renderLogado(enviar: FetchHttp) {
     />,
   );
 
-  await waitFor(() => {
-    expect(screen.getByText('Assistente de Passeios em Florianópolis')).toBeInTheDocument();
-  });
+  await userEvent.click(await screen.findByRole('button', { name: /Fale com nosso agente/i }));
+  expect(screen.getByText('Assistente de Passeios em Florianópolis')).toBeInTheDocument();
 }
 
 describe('Fluxo principal completo do frontend', () => {

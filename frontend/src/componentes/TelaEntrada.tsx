@@ -1,3 +1,6 @@
+import { Marca } from './Marca.js';
+import { Paisagem } from './Paisagem.js';
+
 export interface PropsDaTelaEntrada {
   readonly processando: boolean;
   readonly erro: string | null;
@@ -8,37 +11,29 @@ export interface PropsDaTelaEntrada {
 export function TelaEntrada({ processando, erro, desabilitado, onEntrar }: PropsDaTelaEntrada) {
   return (
     <div className="pagina-entrada">
+      <Paisagem />
       <header className="barra-topo">
-        <div className="marca">
-          <span className="marca-emblema" aria-hidden="true">
-            A
-          </span>
-          <div>
-            <p className="marca-nome">Astra Companhia Aérea</p>
-            <p className="marca-slogan">Da chegada ao último passeio.</p>
-          </div>
-        </div>
-        <span className="selo-ambiente">Ambiente simulado · Base Sepolia</span>
+        <Marca />
+        <span className="selo-ambiente">Demonstração · dados fictícios</span>
       </header>
 
       <main className="entrada-conteudo">
+        <div className="entrada-chamada">
+          <h1>Florianópolis espera por você.</h1>
+          <p>
+            Veja sua viagem e peça ao nosso agente um passeio que caiba no seu dia. Ele procura,
+            compara e responde dentro do limite que você definir.
+          </p>
+        </div>
+
         <section className="cartao-entrada" aria-labelledby="titulo-entrada">
           <p className="etiqueta-secao">Minhas Viagens</p>
-          <h1 id="titulo-entrada" className="entrada-titulo">
-            Acesse sua viagem a Florianópolis
-          </h1>
+          <h2 id="titulo-entrada" className="entrada-titulo">
+            Acesse sua viagem
+          </h2>
           <p className="entrada-texto">
-            Entre com sua conta convidada para acompanhar sua estadia e usar o Assistente de
-            Passeios com consultas x402 dentro do orçamento que você definir fora do chat.
+            O acesso é só para contas convidadas. Você entra com senha em uma página segura.
           </p>
-
-          <ul className="lista-seguranca">
-            <li>
-              Acesso exclusivo para contas convidadas no Amazon Cognito, sem cadastro público.
-            </li>
-            <li>Autenticação com senha forte pela tela do Cognito (MFA opcional).</li>
-            <li>Viagem e atrações fictícias; pagamentos em USDC de teste na Base Sepolia.</li>
-          </ul>
 
           {erro !== null && (
             <div role="alert" className="alerta-erro">
@@ -54,6 +49,9 @@ export function TelaEntrada({ processando, erro, desabilitado, onEntrar }: Props
           >
             {processando ? 'Concluindo entrada...' : 'Entrar com conta convidada'}
           </button>
+          <p className="entrada-nota">
+            Viagem e atrações fictícias. Pagamentos em USDC de teste na Base Sepolia.
+          </p>
         </section>
       </main>
     </div>

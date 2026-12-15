@@ -1,4 +1,5 @@
 import type { Compra, Resumo } from '../api/cliente.js';
+import { buildLinkBasescan } from '../dominio/basescan.js';
 import { formatUsdc, parseTeto } from '../dominio/teto.js';
 
 export interface PropsDoPainelOrcamento {
@@ -9,8 +10,6 @@ export interface PropsDoPainelOrcamento {
   readonly desabilitado: boolean;
   readonly onAtualizar: () => void;
 }
-
-const HASH_VALIDO = /^0x[0-9a-f]{64}$/i;
 
 const ROTAS_LEGIVEIS = new Map<string, string>([
   ['agenda', 'Agenda (diária)'],
@@ -43,13 +42,6 @@ function calculatePercentualUsado(resumo: Resumo): number {
   }
   const percentual = Number((usado * 100n) / resumo.teto);
   return Math.min(100, Math.max(0, percentual));
-}
-
-function buildLinkBasescan(hash: string | undefined): string | null {
-  if (hash === undefined || !HASH_VALIDO.test(hash)) {
-    return null;
-  }
-  return `https://sepolia.basescan.org/tx/${hash}`;
 }
 
 function renderCompra(compra: Compra, indice: number) {
