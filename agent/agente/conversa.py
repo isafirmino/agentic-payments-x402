@@ -1,0 +1,67 @@
+from collections.abc import AsyncGenerator, Callable
+from contextlib import aclosing
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, cast
+
+import boto3
+import httpx
+from strands import Agent
+from strands.models import Model
+from strands.models.bedrock import BedrockModel
+from strands.types.tools import AgentTool
+
+from agente.buyer import ClienteDoBuyer
+from agente.catalogo import create_consultar_catalogo
+from agente.config import Config
+from agente.ferramentas import CHAVE_DA_TAREFA, CHAVE_DO_CACHE, ComprasDaConversa, create_ferramentas_de_compra
+from agente.prompt import build_prompt
+
+TEMPERATURA = 0.2
+
+
+@dataclass
+class Conversa:
+    tarefa_id: str
+    compras: ComprasDaConversa = field(default_factory=ComprasDaConversa)
+
+
+def build_estado_do_turno(conversa: Conversa) -> dict[str, Any]:
+    return {CHAVE_DA_TAREFA: conversa.tarefa_id, CHAVE_DO_CACHE: conversa.compras}
+
+
+def create_ferramentas(config: Config, cliente_http: httpx.Client) -> list[AgentTool]:
+    cliente_do_buyer = ClienteDoBuyer(config.url_do_buyer, cliente_http)
+    return [
+        create_consultar_catalogo(config.url_do_seller, cliente_http),
+        *create_ferramentas_de_compra(cliente_do_buyer),
+    ]
+
+
+def create_agente(modelo: Model, ferramentas: list[AgentTool]) -> Agent:
+    return Agent(model=modelo, tools=list(ferramentas), callback_handler=None)
+
+
+def create_modelo(config: Config, sessao: boto3.Session) -> BedrockModel:
+    return BedrockModel(model_id=config.modelo, temperature=TEMPERATURA, boto_session=sessao)
+
+
+def get_agora() -> datetime:
+    return datetime.now(UTC)
+
+
+async def stream_turno(
+    agente: Agent, conversa: Conversa, texto: str, relogio: Callable[[], datetime] = get_agora
+) -> AsyncGenerator[str]:
+    agente.system_prompt = build_prompt(relogio())
+    anteriores = list(agente.messages)
+    fluxo = agente.stream_async(texto, invocation_state=build_estado_do_turno(conversa))
+    try:
+        async with aclosing(cast(AsyncGenerator[Any], fluxo)) as eventos:
+            async for evento in eventos:
+                trecho = evento.get("data") if isinstance(evento, dict) else None
+                if isinstance(trecho, str) and trecho:
+                    yield trecho
+    except BaseException:
+        agente.messages[:] = anteriores
+        raise
