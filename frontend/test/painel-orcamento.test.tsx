@@ -188,9 +188,7 @@ describe('PainelOrcamento', () => {
       />,
     );
 
-    await waitFor(() => {
-      expect(screen.getByText('Assistente de Passeios em Florianópolis')).toBeInTheDocument();
-    });
+    await user.click(await screen.findByRole('button', { name: /Fale com nosso agente/i }));
 
     await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));

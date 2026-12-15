@@ -57,9 +57,8 @@ async function renderAutenticado(enviar: FetchHttp) {
     />,
   );
 
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: /Opções avançadas/i })).toBeInTheDocument();
-  });
+  await userEvent.click(await screen.findByRole('button', { name: /Fale com nosso agente/i }));
+  expect(screen.getByRole('button', { name: /Opções avançadas/i })).toBeInTheDocument();
 }
 
 describe('Opções avançadas e teto da tarefa', () => {
