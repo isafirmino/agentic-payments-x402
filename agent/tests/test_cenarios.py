@@ -102,7 +102,7 @@ def test_roteiro_compra_util_o_codigo_compra_bilheteria_e_trajeto_pela_tarefa_do
     assert trajeto[0] == "comprar_trajeto"
     check_dado_do_fornecedor(trajeto[1], "mobilidade")
     assert trajeto[1]["dado"] == DADOS["mobilidade"]
-    assert "antes das 14:45 não dão tempo" in trajeto[1]["regraDeHorario"]
+    assert "antes das 14:45: não dá tempo" in trajeto[1]["regraDeHorario"]
     assert "compradoEm" in trajeto[1]["compra"]
     del trajeto[1]["compra"]["compradoEm"]
     assert trajeto[1]["compra"] == {

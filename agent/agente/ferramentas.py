@@ -268,6 +268,6 @@ def create_ferramentas_de_compra(
             {"origem": origem, "destino": destino, "saida": saida, "meio": meio},
             agora,
         )
-        return add_regra_de_horario(resultado, saida)
+        return add_regra_de_horario(resultado, destino, saida, meio)
 
     return [comprar_agenda, comprar_bilheteria, comprar_trajeto]
