@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { createClienteDaApi } from './api/cliente.js';
+import type { Resumo } from './api/cliente.js';
 import {
   buildUrlDeEntrada,
   buildUrlDeRetorno,
@@ -9,6 +11,9 @@ import {
 import type { FetchHttp, ResultadoDoLogin } from './autenticacao/cognito.js';
 import { createSegredos, saveEstadoPendente } from './autenticacao/pkce.js';
 import type { ArmazenamentoDeSessao, GerarBytes } from './autenticacao/pkce.js';
+import { CartaoViagem } from './componentes/CartaoViagem.js';
+import { Chat } from './componentes/Chat.js';
+import type { MensagemDoChat } from './componentes/Chat.js';
 import { TelaEntrada } from './componentes/TelaEntrada.js';
 import { readConfig } from './config.js';
 import type { ResultadoDaConfig } from './config.js';
@@ -25,6 +30,7 @@ export interface DependenciasDoApp {
     readonly pathname: string;
     readonly search: string;
   };
+  readonly agora?: Date;
 }
 
 function defaultRedirecionar(url: string): void {
@@ -51,12 +57,22 @@ export function App({
   redirecionar = defaultRedirecionar,
   limparEndereco = defaultLimparEndereco,
   localizacao = window.location,
+  agora,
 }: DependenciasDoApp) {
   const emRetorno = localizacao.pathname === '/entrar';
   const [token, setToken] = useState<string | null>(null);
+  const [sessaoExpirada, setSessaoExpirada] = useState(false);
   const [processandoLogin, setProcessandoLogin] = useState(emRetorno && config.ok);
   const [erroLogin, setErroLogin] = useState<string | null>(config.ok ? null : config.erro);
+
+  const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [mensagens, setMensagens] = useState<readonly MensagemDoChat[]>([]);
+  const [pergunta, setPergunta] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [erroChat, setErroChat] = useState<string | null>(null);
+
   const promessaDeRetorno = useRef<Promise<ResultadoDoLogin> | null>(null);
+  const contadorDeMensagens = useRef(0);
 
   useEffect(() => {
     if (!emRetorno || !config.ok) {
@@ -82,6 +98,7 @@ export function App({
       }
       if (resultado.ok) {
         setToken(resultado.token);
+        setSessaoExpirada(false);
         setErroLogin(null);
       } else {
         setErroLogin(resultado.mensagem);
@@ -102,6 +119,11 @@ export function App({
     localizacao.search,
   ]);
 
+  function nextIdMensagem(): string {
+    contadorDeMensagens.current += 1;
+    return `msg-${String(contadorDeMensagens.current)}`;
+  }
+
   async function startEntrada(): Promise<void> {
     if (!config.ok) {
       setErroLogin(config.erro);
@@ -120,6 +142,11 @@ export function App({
 
   function finishSessao(): void {
     setToken(null);
+    setSessaoExpirada(false);
+    setResumo(null);
+    setMensagens([]);
+    setPergunta('');
+    setErroChat(null);
     if (!config.ok) {
       return;
     }
@@ -127,7 +154,100 @@ export function App({
     redirecionar(buildUrlDeSaida(config.config, urlDeSaida));
   }
 
-  if (token === null) {
+  function handleSessaoExpirada(): void {
+    setToken(null);
+    setSessaoExpirada(true);
+    setErroChat(null);
+  }
+
+  function resetConversa(): void {
+    if (enviando) {
+      return;
+    }
+    setResumo(null);
+    setMensagens([]);
+    setPergunta('');
+    setErroChat(null);
+  }
+
+  async function sendPergunta(): Promise<void> {
+    const texto = pergunta.trim();
+    if (texto.length === 0 || enviando || token === null || !config.ok) {
+      return;
+    }
+
+    setEnviando(true);
+    setErroChat(null);
+
+    const cliente = createClienteDaApi(enviar, config.config.apiUrl, token);
+    let tarefaAtual = resumo?.tarefaId ?? null;
+
+    if (tarefaAtual === null) {
+      const criada = await cliente.createTarefa(undefined);
+      if (!criada.ok) {
+        setEnviando(false);
+        if (criada.motivo === 'nao_autenticado') {
+          handleSessaoExpirada();
+        } else {
+          setErroChat(criada.mensagem);
+        }
+        return;
+      }
+      tarefaAtual = criada.resumo.tarefaId;
+      setResumo(criada.resumo);
+    }
+
+    setMensagens((anteriores) => [...anteriores, { id: nextIdMensagem(), autor: 'voce', texto }]);
+    setPergunta('');
+
+    const resultado = await cliente.sendMensagem(tarefaAtual, texto);
+    if (resultado.ok) {
+      setMensagens((anteriores) => [
+        ...anteriores,
+        { id: nextIdMensagem(), autor: 'agente', texto: resultado.resposta.resposta },
+      ]);
+      if (resultado.resposta.resumo !== null) {
+        setResumo(resultado.resposta.resumo);
+      }
+      setEnviando(false);
+      return;
+    }
+
+    if (resultado.motivo === 'nao_autenticado') {
+      handleSessaoExpirada();
+      setEnviando(false);
+      return;
+    }
+
+    if (resultado.motivo === 'agente') {
+      setErroChat(resultado.mensagem);
+      if (resultado.resumo !== null) {
+        setResumo(resultado.resumo);
+      } else {
+        const atualizado = await cliente.getResumo(tarefaAtual);
+        if (atualizado.ok) {
+          setResumo(atualizado.resumo);
+        } else if (atualizado.motivo === 'nao_autenticado') {
+          handleSessaoExpirada();
+        }
+      }
+      setEnviando(false);
+      return;
+    }
+
+    setErroChat(resultado.mensagem);
+    if (resultado.motivo === 'incerto') {
+      const atualizado = await cliente.getResumo(tarefaAtual);
+      if (atualizado.ok) {
+        setResumo(atualizado.resumo);
+      } else if (atualizado.motivo === 'nao_autenticado') {
+        handleSessaoExpirada();
+      }
+    }
+    setEnviando(false);
+  }
+
+  if (token === null && !sessaoExpirada) {
     return (
       <TelaEntrada
         processando={processandoLogin}
@@ -161,11 +281,23 @@ export function App({
       </header>
 
       <main className="conteudo-principal">
-        <section className="cartao-painel">
-          <p className="etiqueta-secao">Minhas Viagens</p>
-          <h1>Sessão autenticada</h1>
-          <p>Você entrou com sucesso na área Minhas Viagens da Astra Companhia Aérea.</p>
-        </section>
+        <CartaoViagem {...(agora === undefined ? {} : { agora })} />
+        <Chat
+          mensagens={mensagens}
+          pergunta={pergunta}
+          enviando={enviando}
+          erro={erroChat}
+          sessaoExpirada={sessaoExpirada}
+          podeIniciarNovaConversa={resumo !== null || mensagens.length > 0}
+          onPerguntaChange={setPergunta}
+          onEnviar={() => {
+            void sendPergunta();
+          }}
+          onNovaConversa={resetConversa}
+          onEntrarNovamente={() => {
+            void startEntrada();
+          }}
+        />
       </main>
     </div>
   );
