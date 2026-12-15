@@ -36,7 +36,7 @@ export function TelaEntrada({ processando, erro, desabilitado, onEntrar }: Props
             <li>
               Acesso exclusivo para contas convidadas no Amazon Cognito, sem cadastro público.
             </li>
-            <li>Autenticação com senha e aplicativo autenticador (MFA obrigatória).</li>
+            <li>Autenticação com senha forte pela tela do Cognito (MFA opcional).</li>
             <li>Viagem e atrações fictícias; pagamentos em USDC de teste na Base Sepolia.</li>
           </ul>
 

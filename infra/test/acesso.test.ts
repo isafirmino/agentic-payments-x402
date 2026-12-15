@@ -24,8 +24,8 @@ describe('usuários', () => {
     expect(usuarios.AdminCreateUserConfig).toMatchObject({ AllowAdminCreateUserOnly: true });
   });
 
-  it('precisam de MFA por aplicativo autenticador, sem SMS', () => {
-    expect(usuarios.MfaConfiguration).toBe('ON');
+  it('têm MFA opcional por aplicativo autenticador, sem SMS', () => {
+    expect(usuarios.MfaConfiguration).toBe('OPTIONAL');
     expect(usuarios.EnabledMfas).toEqual(['SOFTWARE_TOKEN_MFA']);
     expect(usuarios.SmsConfiguration).toBeUndefined();
   });

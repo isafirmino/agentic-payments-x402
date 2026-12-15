@@ -1,6 +1,6 @@
 # 0016 — Entrar com Cognito, por convite e com MFA
 
-Status: aceita
+Status: substituída em parte por ADR-0019
 
 Data: 2026-12-15
 

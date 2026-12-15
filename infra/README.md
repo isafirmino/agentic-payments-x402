@@ -34,7 +34,7 @@ Stack `AgenticPayments`, com a tag `projeto=agentic-payments-x402` em todos os r
 
 **Acesso dos convidados** ([ADR 0016](../docs/adr/0016-entrar-com-cognito-por-convite-e-mfa.md)):
 
-- **User pool do Cognito** sem cadastro público, com login por e-mail, senha de 12 caracteres ou mais e MFA obrigatória por aplicativo autenticador. É apagado num `cdk destroy`, com os usuários.
+- **User pool do Cognito** sem cadastro público, com login por e-mail, senha de 12 caracteres ou mais e MFA opcional por aplicativo autenticador ([ADR 0019](../docs/adr/0019-tornar-mfa-opcional-no-cognito.md)). É apagado num `cdk destroy`, com os usuários.
 - **Aplicativo público**, sem segredo, que só aceita código de autorização pela tela de login do Cognito. Os endereços de retorno são locais nesta unidade: `http://localhost:5173/entrar` (tela) e `http://127.0.0.1:8976/entrar` (CLI).
 - **Domínio da tela de login:** `agentic-payments-x402`, único na região. Se já estiver em uso, o deploy falha; escolha outro com `-c dominioDeAcesso=<prefixo>` em todo `diff` e `deploy`, sempre o mesmo. Sem ele, o CDK volta ao domínio padrão, e a troca de domínio num user pool existente tende a falhar e desfazer o deploy inteiro. Para trocar de propósito, remova o domínio antes, num deploy separado.
 
@@ -92,7 +92,7 @@ Comandos da operadora, com o perfil SSO ativo. Os ids saem no fim do deploy, nas
      --desired-delivery-mediums EMAIL --query User.UserStatus
    ```
 
-2. **Primeiro acesso.** O e-mail do Cognito não traz o endereço do login: avise a pessoa para entrar pela CLI (`api/`, #48) ou pela tela (Unidade 8). Ela entra com a senha provisória, escolhe outra e cadastra o aplicativo autenticador pelo QR code.
+2. **Primeiro acesso.** O e-mail do Cognito não traz o endereço do login: avise a pessoa para entrar pela CLI (`api/`, #48) ou pela tela (Unidade 8). Ela entra com a senha provisória e escolhe outra (o autenticador é opcional).
 
 3. **Senha provisória vencida:** gere outra:
 
