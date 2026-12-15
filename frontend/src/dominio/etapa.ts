@@ -135,7 +135,7 @@ function describeTitulo(acao: Acao, situacao: Situacao): string {
     case 'bloqueada':
       return `Não comprou da ${fornecedor} ${informacao}: passaria do seu teto`;
     case 'repetida':
-      return `Reaproveitou ${informacao}, já comprados da ${fornecedor}`;
+      return `Já tinha pedido à ${fornecedor} ${informacao}; nada foi pago de novo`;
     case 'falhou':
       return `Não conseguiu comprar da ${fornecedor} ${informacao}`;
   }

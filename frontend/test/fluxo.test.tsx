@@ -51,6 +51,7 @@ async function renderLogado(enviar: FetchHttp) {
       enviar={enviar}
       armazenamento={armazenamento}
       limparEndereco={vi.fn()}
+      redirecionar={vi.fn()}
       agora={new Date('2026-12-15T12:00:00.000Z')}
       localizacao={{
         origin: 'http://localhost:5173',
@@ -324,5 +325,109 @@ describe('Fluxo principal completo do frontend', () => {
       expect(screen.getByRole('button', { name: /Opções avançadas/i })).toBeInTheDocument();
     });
     expect(screen.queryByText(/Teto desta tarefa:/i)).not.toBeInTheDocument();
+  });
+
+  const RESUMO_VAZIO = {
+    tarefaId: TAREFA_ID,
+    teto: '50000',
+    disponivel: '50000',
+    reservado: '0',
+    gastoConfirmado: '0',
+    compras: [],
+    avisos: [],
+  };
+  const ETAPA = { id: 1, acao: 'bilheteria', consulta: { tipo: 'barco' }, situacao: 'iniciada' };
+
+  function createFluxoAberto() {
+    const controle: { atual: ReadableStreamDefaultController<Uint8Array> | null } = { atual: null };
+    const resposta = new Response(
+      new ReadableStream<Uint8Array>({
+        start(aberto) {
+          controle.atual = aberto;
+        },
+      }),
+      { headers: { 'Content-Type': 'text/event-stream' } },
+    );
+    return {
+      resposta,
+      sendEvento: (evento: unknown) => {
+        controle.atual?.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(evento)}\n\n`));
+      },
+      close: () => {
+        controle.atual?.close();
+      },
+    };
+  }
+
+  it('mostra a etapa durante a resposta e, se o fluxo for cortado, avisa sem reenviar', async () => {
+    const user = userEvent.setup();
+    const fluxo = createFluxoAberto();
+    const enviar = vi
+      .fn<FetchHttp>()
+      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
+      .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 201))
+      .mockResolvedValueOnce(fluxo.resposta)
+      .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 200));
+    await renderLogado(enviar);
+    await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
+    await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+
+    fluxo.sendEvento({ etapa: ETAPA });
+    expect(await screen.findByText(/^Comprando da Bilheteria/)).toBeInTheDocument();
+    expect(screen.getByText(/atualizados no fim da resposta/)).toBeInTheDocument();
+    fluxo.close();
+
+    expect(await screen.findByText(/pagamento ainda sem confirmação/)).toBeInTheDocument();
+    expect(screen.getByText('Resposta interrompida antes do fim.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/pode ainda estar trabalhando/);
+    await waitFor(() => {
+      expect(enviar).toHaveBeenCalledTimes(4);
+    });
+    expect(enviar.mock.calls[3]?.[1].method).toBe('GET');
+  });
+
+  it('ignora o que chega depois de sair no meio da resposta', async () => {
+    const user = userEvent.setup();
+    const fluxo = createFluxoAberto();
+    const enviar = vi
+      .fn<FetchHttp>()
+      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
+      .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 201))
+      .mockResolvedValueOnce(fluxo.resposta);
+    await renderLogado(enviar);
+    await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
+    await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+    fluxo.sendEvento({ etapa: ETAPA });
+    await screen.findByText(/^Comprando da Bilheteria/);
+
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    fluxo.sendEvento({ texto: 'Atrasado' });
+    fluxo.close();
+    expect(
+      await screen.findByRole('button', { name: 'Entrar com conta convidada' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Atrasado')).not.toBeInTheDocument();
+    expect(enviar).toHaveBeenCalledTimes(3);
+  });
+
+  it('não envia a pergunta se a pessoa sair enquanto a tarefa é criada', async () => {
+    const user = userEvent.setup();
+    let responder: (resposta: Response) => void = () => undefined;
+    const enviar = vi
+      .fn<FetchHttp>()
+      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            responder = resolve;
+          }),
+      );
+    await renderLogado(enviar);
+    await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
+    await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    responder(createJsonResponse(RESUMO_VAZIO, 201));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(enviar).toHaveBeenCalledTimes(2);
   });
 });

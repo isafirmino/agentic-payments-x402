@@ -74,8 +74,9 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid var(--sol);
-  outline-offset: 2px;
+  outline: 2px solid var(--branco);
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px var(--noite);
 }
 
 .leitor-de-tela {
@@ -765,7 +766,6 @@ button:disabled {
 }
 
 .chat-espera {
-  margin-top: 0.9rem;
   color: var(--suave);
 }
 
@@ -1087,6 +1087,12 @@ button:disabled {
 
   .chamada-seta {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
   }
 }
 

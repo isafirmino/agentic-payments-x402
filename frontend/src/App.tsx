@@ -50,8 +50,12 @@ function sendFetchPadrao(entrada: string, opcoes: RequestInit): Promise<Response
   return fetch(entrada, opcoes);
 }
 
-function describeGasto(resumo: Resumo): string {
-  return `Gasto nesta conversa: ${formatUsdc(resumo.gastoConfirmado)} de ${formatUsdc(resumo.teto)} USDC`;
+const AVISO_EM_ANDAMENTO =
+  'O agente pode ainda estar trabalhando e comprando, dentro do teto. Use Atualizar resumo em instantes.';
+
+function describeGasto({ gastoConfirmado, teto, reservado }: Resumo): string {
+  const pendente = reservado > 0n ? ` · ${formatUsdc(reservado)} USDC aguardando confirmação` : '';
+  return `Gasto confirmado até aqui: ${formatUsdc(gastoConfirmado)} de ${formatUsdc(teto)} USDC${pendente}`;
 }
 
 function redirectPadrao(url: string): void {
@@ -285,6 +289,9 @@ export function App({
 
       if (tarefaAtual === null) {
         const criada = await cliente.createTarefa(tetoTexto.trim());
+        if (geracaoDaConversa.current !== geracao) {
+          return;
+        }
         if (!criada.ok) {
           if (criada.motivo === 'nao_autenticado') {
             handleSessaoExpirada();
@@ -314,7 +321,13 @@ export function App({
       }
       const etapas = closeEtapas(progresso.etapas);
       if (!resultado.ok && (progresso.texto !== '' || etapas.length > 0)) {
-        saveMensagem({ id: idDaResposta, autor: 'agente', texto: progresso.texto, etapas });
+        saveMensagem({
+          id: idDaResposta,
+          autor: 'agente',
+          texto: progresso.texto,
+          etapas,
+          interrompida: true,
+        });
       }
       if (resultado.ok) {
         const { resposta, resumo: resumoFinal } = resultado.resposta;
@@ -340,22 +353,20 @@ export function App({
       }
 
       if (resultado.motivo === 'agente') {
-        setErroChat(resultado.mensagem);
+        const semResumo = resultado.resumo === null && resultado.emAndamento;
+        setErroChat(semResumo ? `${resultado.mensagem} ${AVISO_EM_ANDAMENTO}` : resultado.mensagem);
         if (resultado.resumo !== null) {
           setResumo(resultado.resumo);
-          setErroResumo(
-            resultado.emAndamento
-              ? 'O agente pode ainda concluir uma compra em andamento. Use Atualizar resumo em instantes.'
-              : null,
-          );
+          setErroResumo(resultado.emAndamento ? AVISO_EM_ANDAMENTO : null);
         } else {
           await syncResumo(cliente, tarefaAtual, geracao);
         }
         return;
       }
 
-      setErroChat(resultado.mensagem);
-      if (resultado.motivo === 'incerto') {
+      const incerto = resultado.motivo === 'incerto';
+      setErroChat(incerto ? `${resultado.mensagem} ${AVISO_EM_ANDAMENTO}` : resultado.mensagem);
+      if (incerto) {
         await syncResumo(cliente, tarefaAtual, geracao);
       }
     } finally {
@@ -431,6 +442,7 @@ export function App({
               tetoTexto={tetoTexto}
               atualizando={atualizandoResumo}
               erroAtualizacao={erroResumo}
+              respondendo={enviando}
               desabilitado={enviando || sessaoExpirada}
               onAtualizar={() => {
                 void refreshResumo();

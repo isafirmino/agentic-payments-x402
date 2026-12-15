@@ -11,6 +11,7 @@ export interface MensagemDoChat {
   readonly texto: string;
   readonly etapas?: readonly EtapaDoAgente[];
   readonly gasto?: string;
+  readonly interrompida?: boolean;
 }
 
 export interface SugestaoDePedido {
@@ -78,7 +79,7 @@ export function Chat({
 
   useEffect(() => {
     campo.current?.focus({ preventScroll: true });
-    secao.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    secao.current?.scrollIntoView({ block: 'start' });
   }, []);
 
   function handleSubmit(evento: SyntheticEvent<HTMLFormElement>): void {
@@ -123,7 +124,7 @@ export function Chat({
         </div>
       )}
 
-      <div className="chat-mensagens" aria-live="polite" aria-busy={enviando}>
+      <div className="chat-mensagens">
         {mensagens.length === 0 ? (
           <div className="chat-vazio">
             <p className="chat-boas-vindas">
@@ -163,6 +164,9 @@ export function Chat({
                   <>
                     <EtapasDoAgente etapas={mensagem.etapas ?? []} compras={compras} />
                     {mensagem.texto !== '' && <TextoSeguro texto={mensagem.texto} />}
+                    {mensagem.interrompida === true && (
+                      <p className="mensagem-gasto">Resposta interrompida antes do fim.</p>
+                    )}
                     {mensagem.gasto !== undefined && (
                       <p className="mensagem-gasto">{mensagem.gasto}</p>
                     )}
@@ -174,13 +178,15 @@ export function Chat({
             ))}
           </ol>
         )}
-
-        {enviando && (
-          <p role="status" className="chat-espera">
-            O agente está trabalhando no seu pedido. Isso pode levar alguns instantes.
-          </p>
-        )}
       </div>
+
+      <p role="status" className={enviando ? 'chat-espera' : 'leitor-de-tela'}>
+        {enviando
+          ? 'O agente está trabalhando no seu pedido. Isso pode levar alguns instantes.'
+          : mensagens.at(-1)?.autor === 'agente' &&
+            erro === null &&
+            'A resposta do agente está pronta.'}
+      </p>
 
       {erro !== null && (
         <div role="alert" className="alerta-erro">

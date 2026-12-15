@@ -23,7 +23,7 @@ const SELOS: Record<EtapaDoAgente['situacao'], string> = {
   paga: 'Pagamento confirmado',
   incerta: 'Aguardando confirmação',
   bloqueada: 'Bloqueada pelo teto',
-  repetida: 'Já comprada',
+  repetida: 'Consulta repetida',
   falhou: 'Não concluída',
 };
 

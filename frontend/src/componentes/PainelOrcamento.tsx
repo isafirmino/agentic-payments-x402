@@ -8,6 +8,7 @@ export interface PropsDoPainelOrcamento {
   readonly atualizando: boolean;
   readonly erroAtualizacao: string | null;
   readonly desabilitado: boolean;
+  readonly respondendo?: boolean;
   readonly onAtualizar: () => void;
 }
 
@@ -77,6 +78,7 @@ export function PainelOrcamento({
   atualizando,
   erroAtualizacao,
   desabilitado,
+  respondendo = false,
   onAtualizar,
 }: PropsDoPainelOrcamento) {
   if (resumo === null) {
@@ -169,6 +171,10 @@ export function PainelOrcamento({
           <dd>{formatUsdc(resumo.disponivel)} USDC</dd>
         </div>
       </dl>
+
+      {respondendo && (
+        <p className="painel-descricao">Os totais e a lista são atualizados no fim da resposta.</p>
+      )}
 
       {erroAtualizacao !== null && (
         <div role="alert" className="alerta-erro">

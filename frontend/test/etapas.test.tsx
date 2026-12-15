@@ -137,7 +137,7 @@ describe('etapas do agente na tela', () => {
   it.each<[EtapaDoAgente['situacao'], RegExp]>([
     ['iniciada', /^Comprando da Agenda/],
     ['incerta', /pagamento ainda sem confirmação/],
-    ['repetida', /^Reaproveitou/],
+    ['repetida', /^Já tinha pedido à Agenda.*nada foi pago de novo/],
     ['falhou', /^Não conseguiu comprar/],
   ])('situação %s não diz que pagou', (situacao, texto) => {
     render(
