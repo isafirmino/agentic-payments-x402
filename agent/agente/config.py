@@ -6,6 +6,7 @@ REGIAO = "us-east-1"
 MODELO_PADRAO = "us.anthropic.claude-haiku-4-5-20251001-v1:0"
 URL_DO_SELLER_PADRAO = "http://127.0.0.1:3000"
 URL_DO_BUYER_PADRAO = "http://127.0.0.1:3001"
+NOME_DA_TABELA = "AgenticPayments-Orcamento"
 HOSTS_LOCAIS = frozenset({"127.0.0.1", "localhost", "::1"})
 
 

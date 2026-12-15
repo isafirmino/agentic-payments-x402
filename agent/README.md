@@ -1,6 +1,6 @@
 # agent
 
-Agente buyer da Unidade 6 ([`specs/06-agente/spec.md`](../specs/06-agente/spec.md)): conversa com o viajante, consulta o catálogo gratuito do seller e decide quando vale comprar informação paga. As compras passam sempre pelo buyer, num processo separado, que aplica o teto, valida a oferta e assina ([ADR 0013](../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)). O pacote não tem código para assinar nem para mexer no orçamento, e precisa rodar com uma credencial da AWS separada da do buyer, que só invoca o modelo no Bedrock e não assume a role de pagamento nem acessa a tabela ([ADR 0012](../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)). O perfil dedicado e a verificação dessa credencial entram com o chat (#42).
+Agente buyer da Unidade 6 ([`specs/06-agente/spec.md`](../specs/06-agente/spec.md)): conversa com o viajante, consulta o catálogo gratuito do seller e decide quando vale comprar informação paga. As compras passam sempre pelo buyer, num processo separado, que aplica o teto, valida a oferta e assina ([ADR 0013](../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)). O pacote não tem código para assinar nem para mexer no orçamento, e precisa rodar com uma credencial da AWS separada da do buyer, que só invoca o modelo no Bedrock e não assume a role de pagamento nem acessa a tabela ([ADR 0012](../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)). O perfil dedicado e a verificação dessa credencial estão em [Perfil da AWS do agente](#perfil-da-aws-do-agente).
 
 Python 3.12 com [Strands Agents](https://strandsagents.com), gerenciado pelo [uv](https://docs.astral.sh/uv/) ([ADR 0003](../docs/adr/0003-usar-typescript-e-python-por-pacote.md)).
 
@@ -16,15 +16,80 @@ O `uv.lock` só aceita versões publicadas há pelo menos 7 dias (`exclude-newer
 
 ## Configuração
 
-| Variável     | Obrigatória | O que é                                                                                                                        |
-| ------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `MODEL_ID`   | Não         | Modelo do Bedrock (padrão: Claude Haiku 4.5 pelo perfil de inferência dos EUA, `us.anthropic.claude-haiku-4-5-20251001-v1:0`). |
-| `SELLER_URL` | Não         | Origem do seller, para o catálogo gratuito (padrão: `http://127.0.0.1:3000`).                                                  |
-| `BUYER_URL`  | Não         | Origem do serviço do buyer (padrão: `http://127.0.0.1:3001`).                                                                  |
+| Variável      | Obrigatória  | O que é                                                                                                                        |
+| ------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `AWS_PROFILE` | Sim, no chat | Perfil da AWS do agente, que só invoca o modelo (ver [Perfil da AWS do agente](#perfil-da-aws-do-agente)).                     |
+| `MODEL_ID`    | Não          | Modelo do Bedrock (padrão: Claude Haiku 4.5 pelo perfil de inferência dos EUA, `us.anthropic.claude-haiku-4-5-20251001-v1:0`). |
+| `SELLER_URL`  | Não          | Origem do seller, para o catálogo gratuito (padrão: `http://127.0.0.1:3000`).                                                  |
+| `BUYER_URL`   | Não          | Origem do serviço do buyer (padrão: `http://127.0.0.1:3001`).                                                                  |
 
 As duas URLs aceitam `https`, ou `http` só em `127.0.0.1`, `localhost` ou `::1`, sem caminho, credenciais, query ou fragmento. A região fica no código (`us-east-1`, [ADR 0009](../docs/adr/0009-usar-us-east-1-na-conta-do-desafio-1.md)), não no perfil da AWS, porque o perfil de inferência `us.` só existe nos EUA.
 
 Enquanto o buyer for local, qualquer processo da máquina pode pedir compra ao serviço dele, sempre dentro do teto de uma tarefa existente ([ADR 0013](../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)).
+
+## Conversar
+
+Com o seller e o serviço do buyer rodando (`npm run servico` no `buyer/`) e uma tarefa criada pela operadora (`npm run criar-tarefa -- <teto>`), com o perfil do agente ativo:
+
+```sh
+AWS_PROFILE=x402-agente uv run conversar --tarefa <id-da-tarefa>
+```
+
+- **Partida:** o id precisa ser o UUID da tarefa (v4, minúsculas); fora disso, o comando sai com código 2. Antes da primeira pergunta, o chat confere a credencial (ver abaixo) e lê o resumo da tarefa; sai com código 1 se a credencial for recusada, a tarefa não existir ou o buyer não responder. A data e a hora do prompt são atualizadas a cada turno, no fuso `America/Sao_Paulo`.
+- **Turno:** a resposta do modelo aparece em streaming. Depois dela, o código anexa o resumo lido de `GET /tarefas/{id}`: cada compra com rota, valor em USDC e estado, e, separados, o gasto confirmado, o que aguarda confirmação (reservas pendentes e incertas) e o disponível, mais os avisos do buyer. O modelo não escreve esse resumo. Se o `GET` falhar, aparece "Resumo indisponível agora; o gasto não pôde ser lido", sem número.
+- **Memória:** o histórico fica em memória durante a conversa. A memória de compras (`ComprasDaConversa`) é uma só por conversa, e cada turno recebe um estado de invocação novo, com a tarefa e essa memória, porque o Strands escreve no dicionário que recebe.
+- **Sair:** `sair` ou fim da entrada (Ctrl+D) mostra o resumo final e sai com código 0. Ctrl+C durante a resposta cancela o turno, mostra o resumo e volta ao prompt; Ctrl+C no prompt mostra o resumo e sai com código 130. Se houver uma compra em andamento, o chat espera ela terminar, para o resultado entrar na memória.
+- **Turno cancelado ou com erro:** o turno sai do histórico, para a próxima pergunta não partir de uma conversa pela metade. Uma compra feita nesse turno continua no resumo e na memória de compras, então a mesma consulta não é paga de novo.
+- **Erros do Bedrock:** credencial vencida, falta de permissão, recusa, resposta longa demais ou falha de conexão viram uma mensagem curta em português, sem o detalhe da AWS (que pode trazer a conta), e o chat volta ao prompt. Um erro inesperado mostra só o tipo, descarta o turno e também volta ao prompt, para a memória de compras não se perder.
+
+## Perfil da AWS do agente
+
+O agente roda com um perfil próprio, sugerido `x402-agente`, separado do perfil que o buyer usa ([ADR 0012](../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)). Ele só invoca o Claude Haiku 4.5 no Bedrock: não assume a role de pagamento, não usa o KMS e não acessa a tabela do orçamento.
+
+Política mínima do perfil, com `<conta>` no lugar do número da conta. O perfil de inferência `us.` distribui as chamadas entre regiões dos EUA, então a permissão nos modelos de base vale nas regiões de destino do perfil (confira a lista no console do Bedrock), e só quando a chamada vem pelo perfil:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvocarPeloPerfilDeInferencia",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream"
+      ],
+      "Resource": "arn:aws:bedrock:us-east-1:<conta>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+    },
+    {
+      "Sid": "InvocarOsModelosDeBase",
+      "Effect": "Allow",
+      "Action": [
+        "bedrock:InvokeModel",
+        "bedrock:InvokeModelWithResponseStream"
+      ],
+      "Resource": [
+        "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0",
+        "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "bedrock:InferenceProfileArn": "arn:aws:bedrock:us-east-1:<conta>:inference-profile/us.anthropic.claude-haiku-4-5-20251001-v1:0"
+        }
+      }
+    }
+  ]
+}
+```
+
+O perfil é carregado pelo nome, então chaves exportadas no shell (`AWS_ACCESS_KEY_ID`) não tomam o lugar dele. Na partida, o chat confere a credencial e recusa começar se:
+
+- `AWS_PROFILE` não estiver definido, para não cair por engano na credencial padrão da máquina, que pode ser a da operadora;
+- `sts:GetCallerIdentity` falhar (credencial vencida ou inválida);
+- `dynamodb:GetItem` na tabela do orçamento (`AgenticPayments-Orcamento`), com uma chave que não existe, **não** voltar acesso negado. É uma checagem negativa com uma ação que a role de pagamento tem: se o perfil consegue ler a tabela, ou a resposta é outra (tabela inexistente, falha de rede), o chat não começa.
+
+A checagem pega o erro comum, o perfil errado, mas não prova que o perfil não tem nenhuma outra permissão, como assumir a role de pagamento: a garantia é a política acima. As mensagens nunca mostram a conta nem o ARN da credencial.
 
 ## Ferramentas
 
