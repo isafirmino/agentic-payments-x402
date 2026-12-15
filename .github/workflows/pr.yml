@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [infra, seller, buyer, api]
+        package: [infra, seller, buyer, api, frontend]
     defaults:
       run:
         working-directory: ${{ matrix.package }}
@@ -58,6 +58,9 @@ jobs:
         env:
           DYNAMODB_ENDPOINT: ${{ matrix.package == 'buyer' && 'http://127.0.0.1:8000' || '' }}
           EXIGIR_DYNAMODB_LOCAL: ${{ matrix.package == 'buyer' }}
+      - name: Build do frontend
+        if: matrix.package == 'frontend'
+        run: npm run build
 
   quality-python:
     name: quality-python (agent)
