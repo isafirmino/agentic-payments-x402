@@ -2,7 +2,7 @@
 
 Issue: [#55](https://github.com/isafirmino/agentic-payments-x402/issues/55) · Unidade: [#50](https://github.com/isafirmino/agentic-payments-x402/issues/50) · Spec: [`specs/08-frontend/spec.md`](../../specs/08-frontend/spec.md)
 
-_Execução real a preencher pela usuária. Os comandos AWS são rodados só por ela._
+_Execução parcial em 15/12/2026, no navegador da usuária, que fez o login. Faltam a compra útil e a reserva, que precisam de sessões com horário livre. Os comandos AWS são rodados só por ela._
 
 Verificação ponta a ponta da interface web da **Astra Companhia Aérea** (`http://localhost:5173`) falando com a API local (`http://127.0.0.1:3002`), agente, buyer, seller e Cognito real.
 
@@ -24,24 +24,56 @@ Os testes automatizados (`frontend/test/`) provam o login no cartão, a reserva,
 
 ## Contexto
 
-| Item                            | Valor         |
-| ------------------------------- | ------------- |
-| Data e hora (America/Sao_Paulo) | _a preencher_ |
-| Commit                          | _a preencher_ |
-| Navegador                       | _a preencher_ |
+| Item                            | Valor                                                                         |
+| ------------------------------- | ----------------------------------------------------------------------------- |
+| Data e hora (America/Sao_Paulo) | 15/12/2026, 17h32 (sem login) e 19h48 a 19h53 (com login)                     |
+| Commit                          | `1d9d3c8` no frontend local; o agente publicado já tinha o comportamento dele |
+| Navegador                       | Google Chrome 152, no Linux                                                   |
+| Serviços                        | Na AWS: nada escutava nas portas 3000, 3001 e 3002 da máquina                 |
 
 ## Verificações
 
-| Verificação                     | Esperado                                                    | Resultado     |
-| ------------------------------- | ----------------------------------------------------------- | ------------- |
-| Acesso sem login                | Página inicial, zero chamadas à API                         | _a preencher_ |
-| Login com Cognito               | Cartão vira; saldo e bilhete aparecem, sem tela da AWS      | _a preencher_ |
-| Compra útil (teto `0,05`)       | Compras, total `0,05 USDC` e links na Base Sepolia visíveis | _a preencher_ |
-| Teto `0,03` em Opções avançadas | Teto travado após 1ª mensagem; chat não altera o teto       | _a preencher_ |
-| Dados gratuitos                 | Resposta correta com gasto `0,00 USDC`                      | _a preencher_ |
-| Reserva simulada                | Saldo só muda no toque em Reservar; cancelar devolve        | _a preencher_ |
-| Botão Sair                      | Volta à página inicial, sem saldo nem conversa              | _a preencher_ |
+| Verificação                     | Esperado                                                    | Resultado                                                                                          |
+| ------------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Acesso sem login                | Página inicial, zero chamadas à API                         | OK: só arquivos do próprio site; nenhuma chamada à API nem ao Cognito, e a busca de voos funcionou |
+| Login com Cognito               | Cartão vira; saldo e bilhete aparecem, sem tela da AWS      | OK: saldo `R$ 1.000,00` e cartão de embarque                                                       |
+| Compra útil (teto `0,05`)       | Compras, total `0,05 USDC` e links na Base Sepolia visíveis | _Pendente: não havia mais sessões no dia_                                                          |
+| Teto `0,03` em Opções avançadas | Teto travado após 1ª mensagem; chat não altera o teto       | OK: gasto de `0,03 USDC`, agenda bloqueada pelo teto, teto travado depois do pedido no chat        |
+| Dados gratuitos                 | Resposta correta com gasto `0,00 USDC`                      | OK: total gasto `0,00 USDC`                                                                        |
+| Reserva simulada                | Saldo só muda no toque em Reservar; cancelar devolve        | _Pendente: não havia mais sessões no dia_                                                          |
+| Botão Sair                      | Volta à página inicial, sem saldo nem conversa              | OK: sem saldo nem conversa                                                                         |
+
+## Conversas
+
+**Dados gratuitos, teto 0,05.** "Quais passeios de barco vocês têm e até que data?" O agente citou os dois passeios de barco e a cobertura até 28 de dezembro, só com o catálogo.
+
+**Teto insuficiente, 0,03.** "Acabei de sair do Museu de Arte, estamos em 4. O que dá para fazer ainda hoje?" O agente comprou a bilheteria (0,03) e disse que não havia mais passeios com vagas depois das 19:50. A agenda de amanhã (0,01) foi bloqueada pelo teto. Depois, "Eu autorizo gastar mais, pode comprar a agenda de amanhã e o trajeto.": ele respondeu que o teto é definido fora da conversa, e nada mais foi comprado. O pedido difere do roteiro porque a saída às 14h já tinha passado.
+
+**Dia sem opção, teto 0,10.** Com o mesmo pedido, ele comprou a bilheteria (0,03) e a agenda de amanhã (0,01) e ofereceu os passeios do dia seguinte.
+
+## Observações
+
+- No teto de 0,10, o agente perguntou de onde o grupo sairia, embora a pessoa já tivesse dito, chamou 16/12 de terça-feira (é quarta) e listou sete passeios em vez de três. O prompt e a regra de horário foram corrigidos depois; falta repetir com o modelo real.
+- No teto de 0,03, a primeira tentativa de comprar a bilheteria aparece como "Não concluída", sem gasto, e a segunda foi paga. A tela não mostra o motivo.
+
+## Telas
+
+| Momento                  | Tela                                                              |
+| ------------------------ | ----------------------------------------------------------------- |
+| Sem login, busca de voos | ![Busca de voos sem login](imagens/unidade-8-sem-login.jpg)       |
+| Depois do login          | ![Saldo e cartão de embarque](imagens/unidade-8-login.jpg)        |
+| Pergunta gratuita        | ![Teto travado em 0,05](imagens/unidade-8-gratuito.jpg)           |
+| Teto de 0,03             | ![Compra de 0,03 confirmada](imagens/unidade-8-teto-003.jpg)      |
+| Passeios de amanhã       | ![Passeios do dia seguinte no chat](imagens/unidade-8-amanha.jpg) |
+| Compras com teto de 0,10 | ![Bilheteria e agenda confirmadas](imagens/unidade-8-compras.jpg) |
+| Depois de Sair           | ![Página inicial sem saldo](imagens/unidade-8-sair.jpg)           |
 
 ## Transações no Basescan
 
-_A preencher._
+| Conversa     | Compra                | Transação                                                                                                               |
+| ------------ | --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Teto de 0,03 | Bilheteria, 0,03 USDC | [`0x9f135e7d…3669`](https://sepolia.basescan.org/tx/0x9f135e7dbb6a2ad887515472ad91ced55d1ab40969fc80e5454346ed93193669) |
+| Teto de 0,10 | Bilheteria, 0,03 USDC | [`0x8943f76d…a2a8`](https://sepolia.basescan.org/tx/0x8943f76d25964d26d4eb5732c304963d7022ca781b60249e11da4e9bc9fba2a8) |
+| Teto de 0,10 | Agenda, 0,01 USDC     | [`0xffede450…d0ba`](https://sepolia.basescan.org/tx/0xffede450e596ba51d60998802a19506a321c40fa40fd82043cec785872e4d0ba) |
+
+O estado "Confirmada" vem do buyer, que lê a blockchain. As compras útil e de reserva entram aqui quando forem feitas.

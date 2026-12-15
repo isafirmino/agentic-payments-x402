@@ -142,6 +142,7 @@ def test_sem_sessao_restante_diz_que_nao_ha_opcao_hoje() -> None:
     assert horarios == []
     assert "Há sessões com vagas hoje, mas nenhuma começa depois das 18:00, em nenhum tipo de passeio" in regra
     assert "comprar_agenda com data 2026-12-15" in regra
+    assert "amanhã (terça-feira, 2026-12-15)" in regra
 
 
 def test_tipo_sem_opcao_ja_traz_os_outros_passeios_de_hoje() -> None:
