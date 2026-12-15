@@ -1,12 +1,19 @@
+import hashlib
 import json
 import logging
+import threading
 import time
 from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
+import boto3
 import httpx
+from botocore.auth import SigV4Auth
+from botocore.awsrequest import AWSRequest
+from botocore.exceptions import BotoCoreError, ClientError
 from pydantic import Field, StringConstraints, ValidationError
 
+from agente.config import REGIAO
 from agente.esquema import Instante, Modelo, TextoLongo
 
 logger = logging.getLogger(__name__)
@@ -84,28 +91,62 @@ class CompraIncertaError(BuyerIndisponivelError):
     pass
 
 
+AssinadorDePedido = Callable[[str, str, dict[str, str], bytes | None], dict[str, str]]
+
+
+def create_assinador_sigv4(
+    regiao: str = REGIAO,
+    sessao: boto3.Session | None = None,
+) -> AssinadorDePedido:
+    sessao_aws = sessao or boto3.Session(region_name=regiao)
+    trava = threading.Lock()
+
+    def sign_pedido(metodo: str, url: str, cabecalhos: dict[str, str], conteudo: bytes | None) -> dict[str, str]:
+        try:
+            with trava:
+                credenciais = sessao_aws.get_credentials()
+            if credenciais is None:
+                raise BuyerNaoAlcancadoError("Credenciais AWS indisponíveis para chamar o buyer.")
+            congeladas = credenciais.get_frozen_credentials()
+        except (BotoCoreError, ClientError) as erro:
+            logger.warning("credenciais AWS indisponíveis para assinar chamada ao buyer: %s", type(erro).__name__)
+            raise BuyerNaoAlcancadoError("Credenciais AWS indisponíveis para chamar o buyer.") from None
+        dados = conteudo or b""
+        com_hash = {**cabecalhos, "x-amz-content-sha256": hashlib.sha256(dados).hexdigest()}
+        requisicao = AWSRequest(method=metodo, url=url, data=dados, headers=com_hash)
+        SigV4Auth(congeladas, "lambda", regiao).add_auth(requisicao)
+        return dict(requisicao.headers.items())
+
+    return sign_pedido
+
+
 class ClienteDoBuyer:
     def __init__(
         self,
         url_do_buyer: str,
         cliente: httpx.Client,
         relogio: Callable[[], float] = time.monotonic,
+        assinar: AssinadorDePedido | None = None,
     ) -> None:
         self.url_do_buyer = url_do_buyer
         self.cliente = cliente
         self.relogio = relogio
+        self.assinar = assinar or (create_assinador_sigv4() if url_do_buyer.startswith("https://") else None)
 
     def send_pedido(self, metodo: str, caminho: str, corpo: dict[str, Any] | None = None) -> tuple[int, bytes]:
         prazo = self.relogio() + PRAZO_TOTAL_SEGUNDOS
+        url = f"{self.url_do_buyer}{caminho}"
         cabecalhos = {"Accept": "application/json", "Accept-Encoding": "identity"}
         conteudo = None
         if corpo is not None:
             cabecalhos["Content-Type"] = "application/json"
             conteudo = json.dumps(corpo).encode()
+        if self.assinar is not None:
+            cabecalhos = self.assinar(metodo, url, cabecalhos, conteudo)
         try:
             with self.cliente.stream(
                 metodo,
-                f"{self.url_do_buyer}{caminho}",
+                url,
                 headers=cabecalhos,
                 content=conteudo,
                 timeout=PRAZO_POR_OPERACAO,

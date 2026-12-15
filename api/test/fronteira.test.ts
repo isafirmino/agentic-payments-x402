@@ -81,6 +81,7 @@ describe('fronteira com o buyer', () => {
   it('não alcança KMS, STS nem x402 por nenhum caminho', () => {
     expect([...pacotes].filter((nome) => /kms|sts|x402/i.test(nome))).toEqual([]);
     expect([...pacotes].filter((nome) => nome.startsWith('@aws-sdk/')).sort()).toEqual([
+      '@aws-sdk/client-bedrock-agentcore',
       '@aws-sdk/client-dynamodb',
       '@aws-sdk/lib-dynamodb',
     ]);

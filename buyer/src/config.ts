@@ -79,6 +79,10 @@ export function loadConfig(env: Record<string, string | undefined>): ResultadoCo
   if (!resultado.success) {
     return { ok: false, erros: resultado.error.issues.map((issue) => issue.message) };
   }
+  const emLambda = (env.AWS_LAMBDA_FUNCTION_NAME ?? '').trim() !== '';
+  if (emLambda && (env.SELLER_URL ?? '').trim() === '') {
+    return { ok: false, erros: ['SELLER_URL é obrigatório na AWS Lambda.'] };
+  }
   return {
     ok: true,
     config: {
