@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ALIAS_DA_CHAVE, NOME_DA_ROLE, NOME_DA_TABELA, REGIAO, loadConfig } from '../src/config.js';
+import {
+  ALIAS_DA_CHAVE,
+  NOME_DA_ROLE,
+  NOME_DA_TABELA,
+  REGIAO,
+  RPC_PADRAO,
+  loadConfig,
+} from '../src/config.js';
 
 const ENDERECO = '0x1111111111111111111111111111111111111111';
 const BASE = { SELLER_PAY_TO: ENDERECO };
@@ -110,5 +117,26 @@ describe('loadConfig', () => {
   it('reúne todos os erros de uma vez', () => {
     const resultado = loadConfig({ SELLER_URL: 'http://seller.exemplo.com' });
     expect(!resultado.ok && resultado.erros).toHaveLength(2);
+  });
+
+  it('exige SELLER_URL quando rodando na AWS Lambda', () => {
+    const semSeller = loadConfig({ ...BASE, AWS_LAMBDA_FUNCTION_NAME: 'AgenticPayments-Buyer' });
+    expect(semSeller).toEqual({
+      ok: false,
+      erros: ['SELLER_URL é obrigatório na AWS Lambda.'],
+    });
+    const comSeller = loadConfig({
+      ...BASE,
+      AWS_LAMBDA_FUNCTION_NAME: 'AgenticPayments-Buyer',
+      SELLER_URL: 'https://seller.exemplo.com/',
+    });
+    expect(comSeller).toEqual({
+      ok: true,
+      config: {
+        payTo: BASE.SELLER_PAY_TO,
+        sellerUrl: 'https://seller.exemplo.com',
+        rpcUrl: RPC_PADRAO,
+      },
+    });
   });
 });

@@ -1,3 +1,12 @@
+import {
+  BedrockAgentCoreClient,
+  InvokeAgentRuntimeCommand,
+} from '@aws-sdk/client-bedrock-agentcore';
+import type {
+  InvokeAgentRuntimeCommandInput,
+  InvokeAgentRuntimeCommandOutput,
+} from '@aws-sdk/client-bedrock-agentcore';
+import { REGIAO } from 'buyer/src/config.js';
 import { ID_DA_TAREFA } from 'buyer/src/tarefa.js';
 import { z } from 'zod';
 import type { ResumoDaTarefa } from './resumo.js';
@@ -131,9 +140,97 @@ export function createInvocador({
       const tipo = resposta.headers.get('Content-Type') ?? '';
       if (resposta.status !== 200 || !tipo.startsWith('text/event-stream')) {
         await resposta.body?.cancel();
-        return falhar(resposta.status >= 500 ? 'fora_do_ar' : 'resposta_invalida');
+        return falhar(
+          resposta.status >= 500 || resposta.status === 429 ? 'fora_do_ar' : 'resposta_invalida',
+        );
       }
       const fluxo = await readFluxo(resposta);
+      return fluxo === undefined ? falhar('resposta_invalida') : parseFluxo(fluxo, tarefaId);
+    } catch {
+      return falhar(sinal.aborted ? 'prazo' : 'fora_do_ar');
+    }
+  };
+}
+
+export interface OpcoesDoAgentCore {
+  runtimeArn: string;
+  regiao?: string;
+  enviar?: (
+    entrada: InvokeAgentRuntimeCommandInput,
+    sinal: AbortSignal,
+  ) => Promise<InvokeAgentRuntimeCommandOutput>;
+  prazoMs?: number;
+}
+
+async function closeFluxoAgentCore(
+  corpo: InvokeAgentRuntimeCommandOutput['response'],
+): Promise<void> {
+  if (corpo === undefined || typeof corpo !== 'object') {
+    return;
+  }
+  if ('cancel' in corpo && typeof corpo.cancel === 'function') {
+    await (corpo.cancel as () => Promise<void>)().catch(() => undefined);
+  } else if ('destroy' in corpo && typeof corpo.destroy === 'function') {
+    (corpo.destroy as () => void)();
+  }
+}
+
+async function readFluxoAgentCore(
+  corpo: InvokeAgentRuntimeCommandOutput['response'],
+): Promise<string | undefined> {
+  if (corpo === undefined) {
+    return undefined;
+  }
+  const partes: Uint8Array[] = [];
+  let tamanho = 0;
+  for await (const trecho of corpo as AsyncIterable<Uint8Array>) {
+    tamanho += trecho.byteLength;
+    if (tamanho > TAMANHO_MAXIMO_DO_FLUXO) {
+      await closeFluxoAgentCore(corpo);
+      return undefined;
+    }
+    partes.push(trecho);
+  }
+  return Buffer.concat(partes).toString('utf8');
+}
+
+export function createInvocadorAgentCore({
+  runtimeArn,
+  regiao = REGIAO,
+  enviar,
+  prazoMs = PRAZO_DO_TURNO_MS,
+}: OpcoesDoAgentCore): InvocarAgente {
+  let invocar: NonNullable<OpcoesDoAgentCore['enviar']>;
+  if (enviar === undefined) {
+    const clienteAws = new BedrockAgentCoreClient({ region: regiao, maxAttempts: 1 });
+    invocar = (entrada, sinal) =>
+      clienteAws.send(new InvokeAgentRuntimeCommand(entrada), {
+        abortSignal: sinal,
+      });
+  } else {
+    invocar = enviar;
+  }
+
+  return async ({ tarefaId, pergunta }) => {
+    const sinal = AbortSignal.timeout(prazoMs);
+    try {
+      const resposta = await invocar(
+        {
+          agentRuntimeArn: runtimeArn,
+          runtimeSessionId: tarefaId,
+          contentType: 'application/json',
+          accept: 'text/event-stream',
+          payload: new TextEncoder().encode(JSON.stringify({ tarefaId, pergunta })),
+        },
+        sinal,
+      );
+      const status = resposta.statusCode ?? 200;
+      const tipo = resposta.contentType ?? '';
+      if (status !== 200 || !tipo.startsWith('text/event-stream')) {
+        await closeFluxoAgentCore(resposta.response);
+        return falhar(status >= 500 || status === 429 ? 'fora_do_ar' : 'resposta_invalida');
+      }
+      const fluxo = await readFluxoAgentCore(resposta.response);
       return fluxo === undefined ? falhar('resposta_invalida') : parseFluxo(fluxo, tarefaId);
     } catch {
       return falhar(sinal.aborted ? 'prazo' : 'fora_do_ar');

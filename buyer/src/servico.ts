@@ -68,6 +68,7 @@ export interface OpcoesDoServico {
   agora?: () => number;
   aoRegistrar?: (evento: EventoDoServico) => void;
   tempoMaximoDaCompraMs?: number;
+  aceitarQualquerHost?: boolean;
 }
 
 const esquemaDoPedido = z.strictObject({
@@ -105,14 +106,17 @@ function getHostsAceitos(porta: number): Set<string> {
   return new Set([`127.0.0.1:${String(porta)}`, `localhost:${String(porta)}`]);
 }
 
-function checkOrigemDoPedido(pedido: Request, hostsAceitos: Set<string>): Response | undefined {
+function checkOrigemDoPedido(
+  pedido: Request,
+  hostsAceitos: Set<string> | undefined,
+): Response | undefined {
   const doNavegador = [...pedido.headers.keys()].some(
     (nome) => nome === 'origin' || nome === 'sec-fetch-site',
   );
   if (doNavegador) {
     return recusarPedido('origem', 'O serviço não aceita pedidos de navegador.', 403);
   }
-  if (!hostsAceitos.has(pedido.headers.get('host') ?? '')) {
+  if (hostsAceitos !== undefined && !hostsAceitos.has(pedido.headers.get('host') ?? '')) {
     return recusarPedido('host', 'Host não aceito pelo serviço local.', 403);
   }
   return undefined;
@@ -376,7 +380,7 @@ async function readEstado(resposta: Response): Promise<{ estado?: string; tipo?:
 }
 
 export function createServico(opcoes: OpcoesDoServico): (pedido: Request) => Promise<Response> {
-  const hostsAceitos = getHostsAceitos(opcoes.porta);
+  const hostsAceitos = opcoes.aceitarQualquerHost ? undefined : getHostsAceitos(opcoes.porta);
   return async (pedido) => {
     const recusa = checkOrigemDoPedido(pedido, hostsAceitos);
     if (recusa !== undefined) {

@@ -4,10 +4,14 @@ import { z } from 'zod';
 const PORTA_PADRAO = 3002;
 const HOSTS_LOCAIS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const USER_POOL_ID = new RegExp(`^${REGIAO}_[A-Za-z0-9]{1,55}$`);
+const AGENT_RUNTIME_ARN = new RegExp(
+  `^arn:aws:bedrock-agentcore:${REGIAO}:\\d{12}:runtime\\/[A-Za-z0-9_-]{1,128}$`,
+);
 const ERRO_PORTA = 'API_PORT precisa ser um inteiro entre 1 e 65535.';
 const AGENTE_PADRAO = 'http://127.0.0.1:8080';
 const ERRO_AGENTE =
   'AGENTE_URL precisa ser uma origem https, ou http só para localhost, sem caminho, usuário, senha, query ou fragmento.';
+const ERRO_RUNTIME = `AGENTE_RUNTIME_ARN precisa ser o ARN de um runtime do Bedrock AgentCore em ${REGIAO}.`;
 const ERRO_ORIGEM =
   'ORIGEM_DO_FRONTEND precisa ser uma origem https, ou http só para localhost, sem caminho, usuário, senha, query ou fragmento.';
 
@@ -34,6 +38,7 @@ export interface Config {
   clientId: string;
   porta: number;
   agenteUrl: string;
+  agenteRuntimeArn?: string;
   origemDoFrontend?: string;
 }
 
@@ -69,7 +74,11 @@ const schema = z.object({
       .url({ protocol: /^https?$/, error: ERRO_AGENTE, abort: true })
       .refine(isOrigemSegura, ERRO_AGENTE)
       .transform((valor) => new URL(valor).origin)
-      .default(AGENTE_PADRAO),
+      .optional(),
+  ),
+  AGENTE_RUNTIME_ARN: z.preprocess(
+    tratarVazioComoAusente,
+    z.string().regex(AGENT_RUNTIME_ARN, { error: ERRO_RUNTIME }).optional(),
   ),
   ORIGEM_DO_FRONTEND: z.preprocess(
     tratarVazioComoAusente,
@@ -86,15 +95,29 @@ export function loadConfig(env: Record<string, string | undefined>): ResultadoCo
   if (!resultado.success) {
     return { ok: false, erros: resultado.error.issues.map((issue) => issue.message) };
   }
-  const { COGNITO_USER_POOL_ID, COGNITO_CLIENT_ID, API_PORT, AGENTE_URL, ORIGEM_DO_FRONTEND } =
-    resultado.data;
+  const {
+    COGNITO_USER_POOL_ID,
+    COGNITO_CLIENT_ID,
+    API_PORT,
+    AGENTE_URL,
+    AGENTE_RUNTIME_ARN,
+    ORIGEM_DO_FRONTEND,
+  } = resultado.data;
+  const emLambda = tratarVazioComoAusente(env.AWS_LAMBDA_FUNCTION_NAME) !== undefined;
+  if (emLambda && AGENTE_RUNTIME_ARN === undefined && AGENTE_URL === undefined) {
+    return {
+      ok: false,
+      erros: ['Na Lambda, defina AGENTE_RUNTIME_ARN ou AGENTE_URL explicitamente.'],
+    };
+  }
   return {
     ok: true,
     config: {
       userPoolId: COGNITO_USER_POOL_ID,
       clientId: COGNITO_CLIENT_ID,
       porta: API_PORT,
-      agenteUrl: AGENTE_URL,
+      agenteUrl: AGENTE_URL ?? AGENTE_PADRAO,
+      ...(AGENTE_RUNTIME_ARN === undefined ? {} : { agenteRuntimeArn: AGENTE_RUNTIME_ARN }),
       ...(ORIGEM_DO_FRONTEND === undefined ? {} : { origemDoFrontend: ORIGEM_DO_FRONTEND }),
     },
   };
