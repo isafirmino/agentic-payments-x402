@@ -1,69 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { App } from '../src/App.js';
 import type { FetchHttp } from '../src/autenticacao/cognito.js';
-import { saveEstadoPendente } from '../src/autenticacao/pkce.js';
-import type { ArmazenamentoDeSessao } from '../src/autenticacao/pkce.js';
-import type { ResultadoDaConfig } from '../src/config.js';
+import { createJsonResponse, renderLogado } from './apoio.js';
 
 const TAREFA_ID = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const HASH_BILHETERIA = `0x${'11'.repeat(32)}`;
 const HASH_MOBILIDADE = `0x${'22'.repeat(32)}`;
-
-const CONFIG_OK: ResultadoDaConfig = {
-  ok: true,
-  config: {
-    apiUrl: 'http://127.0.0.1:3002',
-    urlDeLogin: 'https://exemplo.auth.us-east-1.amazoncognito.com',
-    clientId: 'cliente12345678',
-  },
-};
-
-function createJsonResponse(corpo: unknown, status: number): Response {
-  return new Response(JSON.stringify(corpo), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-function createArmazenamento(): ArmazenamentoDeSessao {
-  const dados = new Map<string, string>();
-  return {
-    getItem: (chave) => dados.get(chave) ?? null,
-    setItem: (chave, valor) => {
-      dados.set(chave, valor);
-    },
-    removeItem: (chave) => {
-      dados.delete(chave);
-    },
-  };
-}
-
-async function renderLogado(enviar: FetchHttp) {
-  const armazenamento = createArmazenamento();
-  const estado = { verificador: 'v'.repeat(43), state: 's'.repeat(43) };
-  saveEstadoPendente(armazenamento, estado);
-
-  render(
-    <App
-      config={CONFIG_OK}
-      enviar={enviar}
-      armazenamento={armazenamento}
-      limparEndereco={vi.fn()}
-      redirecionar={vi.fn()}
-      agora={new Date('2026-12-15T12:00:00.000Z')}
-      localizacao={{
-        origin: 'http://localhost:5173',
-        pathname: '/entrar',
-        search: `?code=codigo-ok&state=${estado.state}`,
-      }}
-    />,
-  );
-
-  await userEvent.click(await screen.findByRole('button', { name: /Fale com nosso agente/i }));
-  expect(screen.getByText('Assistente de Passeios em Florianópolis')).toBeInTheDocument();
-}
 
 describe('Fluxo principal completo do frontend', () => {
   it('conclui cenário de compra útil exibindo resposta segura, compras e links da Base Sepolia', async () => {
@@ -104,7 +47,6 @@ describe('Fluxo principal completo do frontend', () => {
 
     const enviar = vi
       .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
       .mockResolvedValueOnce(createJsonResponse(resumoInicial, 201))
       .mockResolvedValueOnce(
         createJsonResponse(
@@ -169,7 +111,6 @@ describe('Fluxo principal completo do frontend', () => {
 
     const enviar = vi
       .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
       .mockResolvedValueOnce(createJsonResponse(resumoInicial, 201))
       .mockResolvedValueOnce(
         createJsonResponse(
@@ -228,7 +169,6 @@ describe('Fluxo principal completo do frontend', () => {
 
     const enviar = vi
       .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
       .mockResolvedValueOnce(createJsonResponse(resumoZero, 201))
       .mockResolvedValueOnce(
         createJsonResponse(
@@ -268,7 +208,6 @@ describe('Fluxo principal completo do frontend', () => {
 
     const enviar = vi
       .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
       .mockResolvedValueOnce(createJsonResponse(resumoInicial, 201))
       .mockResolvedValueOnce(
         createJsonResponse({ resposta: 'Resposta sem resumo.', resumo: null }, 200),
@@ -305,7 +244,6 @@ describe('Fluxo principal completo do frontend', () => {
 
     const enviar = vi
       .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
       .mockResolvedValueOnce(createJsonResponse(resumoT1, 201))
       .mockResolvedValueOnce(createJsonResponse({ resposta: 'Ok.', resumo: resumoT1 }, 200))
       .mockImplementationOnce(() => getAtrasado);
@@ -367,7 +305,6 @@ describe('Fluxo principal completo do frontend', () => {
     const fluxo = createFluxoAberto();
     const enviar = vi
       .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
       .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 201))
       .mockResolvedValueOnce(fluxo.resposta)
       .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 200));
@@ -387,9 +324,9 @@ describe('Fluxo principal completo do frontend', () => {
     expect(screen.getByText('Resposta interrompida antes do fim.')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(/pode ainda estar terminando a consulta/);
     await waitFor(() => {
-      expect(enviar).toHaveBeenCalledTimes(4);
+      expect(enviar).toHaveBeenCalledTimes(3);
     });
-    expect(enviar.mock.calls[3]?.[1].method).toBe('GET');
+    expect(enviar.mock.calls[2]?.[1].method).toBe('GET');
   });
 
   it('ignora o que chega depois de sair no meio da resposta', async () => {
@@ -397,7 +334,6 @@ describe('Fluxo principal completo do frontend', () => {
     const fluxo = createFluxoAberto();
     const enviar = vi
       .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
       .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 201))
       .mockResolvedValueOnce(fluxo.resposta);
     await renderLogado(enviar);
@@ -409,32 +345,27 @@ describe('Fluxo principal completo do frontend', () => {
     await user.click(screen.getByRole('button', { name: 'Sair' }));
     fluxo.sendEvento({ texto: 'Atrasado' });
     fluxo.close();
-    expect(
-      await screen.findByRole('button', { name: 'Entrar com conta convidada' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Acessar minha viagem' })).toBeInTheDocument();
     expect(screen.queryByText('Atrasado')).not.toBeInTheDocument();
-    expect(enviar).toHaveBeenCalledTimes(3);
+    expect(enviar).toHaveBeenCalledTimes(2);
   });
 
   it('não envia a pergunta se a pessoa sair enquanto a tarefa é criada', async () => {
     const user = userEvent.setup();
     let responder: (resposta: Response) => void = () => undefined;
-    const enviar = vi
-      .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
-      .mockImplementationOnce(
-        () =>
-          new Promise<Response>((resolve) => {
-            responder = resolve;
-          }),
-      );
+    const enviar = vi.fn<FetchHttp>().mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          responder = resolve;
+        }),
+    );
     await renderLogado(enviar);
     await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
     await user.click(screen.getByRole('button', { name: 'Sair' }));
     responder(createJsonResponse(RESUMO_VAZIO, 201));
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(enviar).toHaveBeenCalledTimes(2);
+    expect(enviar).toHaveBeenCalledTimes(1);
   });
 
   it('avisa quando a resposta termina sem texto e não fala de compra na falha', async () => {
@@ -447,7 +378,6 @@ describe('Fluxo principal completo do frontend', () => {
     };
     const enviar = vi
       .fn<FetchHttp>()
-      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
       .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 201))
       .mockResolvedValueOnce(fluxo.resposta)
       .mockResolvedValueOnce(createJsonResponse({ erro, resumo: RESUMO_VAZIO }, 502));

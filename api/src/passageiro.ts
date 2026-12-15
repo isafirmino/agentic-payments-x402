@@ -38,6 +38,7 @@ interface PassageiroGravado extends Passageiro {
 export type MotivoDaReserva =
   | 'oferta_vencida'
   | 'saldo_insuficiente'
+  | 'ja_reservado'
   | 'reserva_cancelada'
   | 'reserva_inexistente'
   | 'limite_de_reservas'
@@ -159,10 +160,21 @@ export async function reservePasseio(
     if (!isFutura(oferta, agora)) {
       return { ok: false, motivo: 'oferta_vencida' };
     }
+    const reservas = passageiro.reservas.filter((reserva) => isFutura(reserva, agora));
+    const repetida = reservas.some(
+      ({ estado, atracao, data, horario }) =>
+        estado === 'confirmada' &&
+        atracao === oferta.atracao &&
+        data === oferta.data &&
+        horario === oferta.horario,
+    );
+    if (repetida) {
+      return { ok: false, motivo: 'ja_reservado' };
+    }
     if (oferta.totalCentavos > passageiro.saldoCentavos) {
       return { ok: false, motivo: 'saldo_insuficiente' };
     }
-    if (passageiro.reservas.length >= LIMITE_DE_RESERVAS) {
+    if (reservas.length >= LIMITE_DE_RESERVAS) {
       return { ok: false, motivo: 'limite_de_reservas' };
     }
     const reserva: ReservaDePasseio = {
@@ -181,7 +193,10 @@ export async function reservePasseio(
     return {
       passageiro: {
         saldoCentavos: passageiro.saldoCentavos - oferta.totalCentavos,
-        reservas: [...passageiro.reservas, reserva],
+        reservas: [
+          ...(passageiro.reservas.length < LIMITE_DE_RESERVAS ? passageiro.reservas : reservas),
+          reserva,
+        ],
       },
       gravar: true,
     };

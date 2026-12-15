@@ -234,10 +234,24 @@ def join_textos(eventos: list[Any]) -> list[Any]:
     return juntos
 
 
-@pytest.mark.parametrize("nome", ["turno_com_compra", "falha_no_turno", "buyer_sem_resposta"])
-def test_responde_como_o_contrato_da_invocacao(nome: str) -> None:
+@pytest.mark.parametrize("nome", ["turno_com_compra", "turno_com_oferta", "falha_no_turno", "buyer_sem_resposta"])
+def test_responde_como_o_contrato_da_invocacao(nome: str, monkeypatch: pytest.MonkeyPatch) -> None:
     exemplo = next(item for item in read_contrato("agente.json")["exemplos"] if item["nome"] == nome)
+    sessao = {
+        "atracao": "barco-baia",
+        "nome": "Passeio de barco pela baía",
+        "data": "2026-12-14",
+        "horario": "16:00",
+        "vagas": 8,
+        "precoPorPessoaCentavos": 13200,
+    }
+    monkeypatch.setattr("agente.passeio.find_sessao", lambda *_: sessao)
+    cartao = {
+        "ferramenta": "indicar_passeio",
+        "argumentos": {"atracao": "barco-baia", "horario": "16:00", "pessoas": 4},
+    }
     roteiros: dict[str, list[dict[str, Any]] | ModeloRoteiro] = {
+        "turno_com_oferta": [COMPRA_DA_BILHETERIA, cartao, {"texto": "Recomendo o barco das 16:00."}],
         "turno_com_compra": [COMPRA_DA_BILHETERIA, {"texto": "Há vagas às 15h."}],
         "falha_no_turno": ModeloQueFalhaUmaVez([]),
         "buyer_sem_resposta": [{"texto": "Oi!"}],
@@ -378,12 +392,12 @@ def test_cartao_do_passeio_sai_como_oferta_com_o_saldo_da_api(monkeypatch: pytes
     cartao = {"ferramenta": "indicar_passeio", "argumentos": {**oferta, "pessoas": 4}}
     ambiente = Ambiente([[cartao, {"texto": "Toque em Reservar."}, {"texto": "De nada."}, cartao, {"texto": "Sem."}]])
     eventos = read_eventos(ambiente.invoke({**build_pedido(), "saldoCentavos": 52_800}))
-    assert eventos == [
+    assert [evento for evento in eventos if "etapa" not in evento] == [
         "Toque em Reservar.",
         {"oferta": {**oferta, "vagas": 8, "precoPorPessoaCentavos": 13200, "pessoas": 4}},
     ]
     assert read_eventos(ambiente.invoke({**build_pedido(), "saldoCentavos": 52_800})) == ["De nada."]
-    assert read_eventos(ambiente.invoke({**build_pedido(), "saldoCentavos": 100})) == ["Sem."]
+    assert read_eventos(ambiente.invoke({**build_pedido(), "saldoCentavos": 100}))[-1] == "Sem."
 
 
 @pytest.mark.parametrize("saldo", [-1, "1000", 1.5, True])

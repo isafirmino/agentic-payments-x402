@@ -10,7 +10,7 @@ from strands.types.tools import AgentTool
 
 from agente.ferramentas import CHAVE_DO_CACHE, PESSOAS_MAXIMAS, ComprasDaConversa
 from agente.fornecedor import build_erro_da_ferramenta
-from agente.horario import FUSO_DO_DESTINO
+from agente.horario import FOLGA_SEM_TRAJETO_EM_MINUTOS, FUSO_DO_DESTINO, parse_minutos
 
 CHAVE_DO_PASSEIO = "passeio_da_conversa"
 
@@ -39,13 +39,20 @@ def list_sessoes_de_hoje(compras: ComprasDaConversa, hoje: str) -> Iterator[tupl
                 yield atracao, sessao
 
 
+def has_tempo(compras: ComprasDaConversa, atracao: str, horario: str) -> bool:
+    minimo = compras.inicio_minimo.get(atracao)
+    if minimo is None and compras.saida is not None:
+        minimo = compras.saida + FOLGA_SEM_TRAJETO_EM_MINUTOS
+    return minimo is None or parse_minutos(horario) >= minimo
+
+
 def find_sessao(compras: ComprasDaConversa, atracao: str, horario: str, agora: datetime) -> dict[str, Any] | None:
     local = agora.astimezone(ZoneInfo(FUSO_DO_DESTINO))
     hoje = local.date().isoformat()
-    if horario <= local.strftime("%H:%M"):
-        return None
     for item, sessao in list_sessoes_de_hoje(compras, hoje):
         if item["id"] == atracao and sessao["horario"] == horario:
+            if horario <= local.strftime("%H:%M") or not has_tempo(compras, atracao, horario):
+                return None
             return {
                 "atracao": atracao,
                 "nome": item["nome"],
@@ -58,8 +65,11 @@ def find_sessao(compras: ComprasDaConversa, atracao: str, horario: str, agora: d
 
 
 def show_cartao(passeio: PasseioDaConversa, saldo: int, sessao: dict[str, Any] | None, pessoas: int) -> str:
+    passeio.oferta = None
     if sessao is None:
-        return build_erro_da_ferramenta("sessao_invalida", "Essa sessão não está entre as vagas de hoje.")
+        return build_erro_da_ferramenta(
+            "sessao_invalida", "Essa sessão não está entre as vagas de hoje ou não dá tempo de chegar."
+        )
     if not 1 <= pessoas <= PESSOAS_MAXIMAS:
         return build_erro_da_ferramenta("pedido_invalido", "O parâmetro pessoas está fora do formato esperado.")
     if sessao["vagas"] < pessoas:

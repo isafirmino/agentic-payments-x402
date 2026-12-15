@@ -189,9 +189,16 @@ export function buildItemDaOferta(extra: Item = {}): Item {
 
 function checkCondicao(entrada: Record<string, unknown>, atual: Item | undefined): boolean {
   const valores = (entrada.ExpressionAttributeValues ?? {}) as Record<string, unknown>;
-  return entrada.ConditionExpression === 'versao = :versao'
-    ? atual?.versao === valores[':versao']
-    : atual === undefined;
+  switch (entrada.ConditionExpression) {
+    case undefined:
+      return true;
+    case 'attribute_not_exists(pk)':
+      return atual === undefined;
+    case 'versao = :versao':
+      return atual?.versao === valores[':versao'];
+    default:
+      throw new Error('Condição desconhecida no DynamoDB falso.');
+  }
 }
 
 export function createDynamoFalso(): DynamoFalso {

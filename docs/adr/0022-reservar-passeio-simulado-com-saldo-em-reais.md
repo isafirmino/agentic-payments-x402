@@ -13,7 +13,7 @@ O agente compra informação via x402 e recomenda um passeio, mas a história pa
 - Cada pessoa tem saldo fictício inicial de R$ 1.000,00 e suas reservas em um único item da tabela existente (`PASSAGEIRO#<sub>`), com número de versão. Cada mudança é uma escrita condicional à versão lida: duas reservas ao mesmo tempo não passam do saldo.
 - O agente só **indica**. A ferramenta `indicar_passeio` recebe atração, horário e pessoas; nome, vagas e preço vêm da bilheteria comprada na conversa, no mesmo dia, e nunca do modelo. Ela recusa o que passa do saldo.
 - A API grava a indicação como oferta da tarefa e devolve o id. **A reserva acontece só no `POST` da pessoa logada**, que manda apenas o id. A API confere dono, horário e saldo, e calcula o total.
-- Repetir a reserva da mesma oferta não cobra de novo. Cancelar antes do horário devolve o valor.
+- Repetir a reserva da mesma oferta não cobra de novo, e a pessoa não reserva duas vezes o mesmo passeio e horário. Cancelar antes do horário devolve o valor.
 - O teto do x402 não muda: continua em USDC, pago pela carteira da demonstração.
 
 ## Alternativas consideradas

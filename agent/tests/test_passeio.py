@@ -5,7 +5,8 @@ from typing import Any
 import pytest
 
 from agente.ferramentas import CHAVE_DO_CACHE, ComprasDaConversa
-from agente.passeio import CHAVE_DO_PASSEIO, PasseioDaConversa, create_indicar_passeio, format_reais
+from agente.horario import get_inicio_minimo
+from agente.passeio import CHAVE_DO_PASSEIO, PasseioDaConversa, create_indicar_passeio, find_sessao, format_reais
 from agente.prompt import build_prompt
 from tests.apoio import read_contrato
 
@@ -68,6 +69,24 @@ def test_recusa_sem_mostrar_cartao(extra: dict[str, Any], tipo: str) -> None:
     assert passeio.oferta is None
 
 
+@pytest.mark.parametrize(
+    ("saida", "minimo", "serve"),
+    [
+        (None, {}, True),
+        (14 * 60, {}, True),
+        (14 * 60 + 1, {}, False),
+        (15 * 60, {"barco-baia": 960}, True),
+        (15 * 60, {"barco-baia": 961}, False),
+    ],
+)
+def test_so_mostra_sessao_que_da_tempo(saida: int | None, minimo: dict[str, int], serve: bool) -> None:
+    compras = ComprasDaConversa()
+    compras.resultados["bilheteria"] = json.dumps({"fonte": "bilheteria", "dado": DADO})
+    compras.saida = saida
+    compras.inicio_minimo.update(minimo)
+    assert (find_sessao(compras, "barco-baia", "16:00", MEIO_DIA) is not None) is serve
+
+
 def test_saldo_igual_ao_total_serve() -> None:
     assert run(saldo=52_800)[1].oferta is not None
 
@@ -82,3 +101,16 @@ def test_saldo_entra_no_prompt_em_reais() -> None:
     assert format_reais(123_456) == "R$ 1.234,56"
     assert "Saldo do viajante para passeios: R$ 1.000,00." in build_prompt(MEIO_DIA, 100_000)
     assert "Saldo do viajante para passeios: não disponível agora." in build_prompt(MEIO_DIA)
+
+
+@pytest.mark.parametrize(
+    ("resultado", "esperado"),
+    [
+        ({"dado": {"trajetos": [{"duracaoMinutos": 45}, {"duracaoMinutos": 70}]}}, 14 * 60 + 45),
+        ({"dado": {"trajetos": []}}, 38 * 60),
+        ({"erro": {"tipo": "orcamento"}}, 16 * 60),
+        ({"erro": {"tipo": "pedido_invalido"}}, None),
+    ],
+)
+def test_inicio_minimo_vem_do_trajeto_ou_da_folga(resultado: dict[str, Any], esperado: int | None) -> None:
+    assert get_inicio_minimo(json.dumps(resultado), "14:00") == esperado

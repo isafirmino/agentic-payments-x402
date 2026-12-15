@@ -88,13 +88,13 @@ Saldo e preços em centavos de real, fictícios e separados do USDC das consulta
 
 A resposta da mensagem (JSON ou `fim`) traz `oferta` quando o agente mostrou um cartão de passeio. O cliente manda só o id: preço e total são da API. Repetir a reserva da mesma oferta devolve o estado atual, sem cobrar de novo.
 
-As recusas têm `tipo` `reserva`: `404` para `oferta_inexistente` e `reserva_inexistente`; `409` para `oferta_vencida`, `saldo_insuficiente`, `reserva_cancelada`, `limite_de_reservas` e `conflito`.
+As recusas têm `tipo` `reserva`: `404` para `oferta_inexistente` e `reserva_inexistente`; `409` para `oferta_vencida`, `saldo_insuficiente`, `ja_reservado`, `reserva_cancelada`, `limite_de_reservas` e `conflito`.
 
 ## Invocação do agente
 
-[`agente.json`](agente.json) é o contrato entre a API e o container do agente (`POST /invocations`). O vitest da API e o pytest do agente conferem os exemplos. A resposta é um fluxo SSE: trechos de texto, eventos `{etapa}`, um evento `{erro}` se o turno falhar, `{oferta}` se o agente indicou um passeio e, no fim, `{resumo}`. `saldoCentavos` é opcional no pedido; sem ele, o agente não indica passeio. Fluxo sem `resumo` no fim foi cortado e conta como falha, exceto em `turno_em_andamento`.
+[`agente.json`](agente.json) é o contrato entre a API e o container do agente (`POST /invocations`). O vitest da API e o pytest do agente conferem os exemplos. A resposta é um fluxo SSE: trechos de texto, eventos `{etapa}`, um evento `{erro}` se o turno falhar, `{oferta}` se o agente indicou um passeio e, no fim, `{resumo}`. `saldoCentavos` é opcional no pedido; sem ele, o agente não indica passeio. A API só o envia a quem pede `text/event-stream`, porque a CLI não mostra o cartão. Fluxo sem `resumo` no fim foi cortado e conta como falha, exceto em `turno_em_andamento`.
 
-Cada `etapa` tem `id` (a ordem no turno), `acao` (`catalogo`, `agenda`, `bilheteria` ou `mobilidade`), `consulta` (só parâmetros no formato conhecido) e `situacao`. A etapa chega como `iniciada` e depois com o desfecho; consultas pedidas juntas recebem o desfecho juntas. Uma etapa ainda `iniciada` quando o fluxo acaba não teve desfecho conhecido: o cliente a trata como incerta e olha o resumo. `valor` e `reservaId` vêm quando o buyer registrou a compra.
+Cada `etapa` tem `id` (a ordem no turno), `acao` (`catalogo`, `agenda`, `bilheteria`, `mobilidade` ou `indicacao`, o cartão de passeio), `consulta` (só parâmetros no formato conhecido) e `situacao`. A etapa chega como `iniciada` e depois com o desfecho; consultas pedidas juntas recebem o desfecho juntas. Uma etapa ainda `iniciada` quando o fluxo acaba não teve desfecho conhecido: o cliente a trata como incerta e olha o resumo. `valor` e `reservaId` vêm quando o buyer registrou a compra.
 
 | `situacao`  | Quando                                                     |
 | ----------- | ---------------------------------------------------------- |

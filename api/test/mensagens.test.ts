@@ -51,6 +51,10 @@ function createRespostaDoAgenteAberta(
   });
 }
 
+function buildPostEmFluxo(corpo: unknown = PERGUNTA): RequestInit {
+  return buildPost(corpo, { ...buildCabecalhos(), Accept: 'text/event-stream' });
+}
+
 describe('pedido ao agente', () => {
   it.each(EXEMPLOS_DO_AGENTE)('segue o contrato: $nome', async ({ nome, pedido, resposta }) => {
     const falso = createAgenteFalso(resposta.eventos);
@@ -67,7 +71,13 @@ describe('pedido ao agente', () => {
     expect(enviado?.url).toBe('http://127.0.0.1:8080/invocations');
     expect(enviado?.opcoes).toMatchObject({ method: 'POST', redirect: 'error' });
     expect(cabecalhos.get('X-Amzn-Bedrock-AgentCore-Runtime-Session-Id')).toBe(pedido.sessao);
-    expect(JSON.parse(enviado?.opcoes.body as string)).toEqual(pedido.corpo);
+    expect(JSON.parse(enviado?.opcoes.body as string)).toEqual({
+      tarefaId: pedido.corpo.tarefaId,
+      pergunta: pedido.corpo.pergunta,
+    });
+
+    await app.request(CAMINHO, buildPostEmFluxo({ pergunta: pedido.corpo.pergunta }));
+    expect(JSON.parse(agente.pedidos[1]?.opcoes.body as string)).toEqual(pedido.corpo);
   });
 
   it('não leva o token nem quem é o usuário', async () => {
@@ -337,10 +347,6 @@ describe('resposta do agente', () => {
 
 describe('resposta em fluxo', () => {
   const ETAPA = { id: 1, acao: 'bilheteria', consulta: { tipo: 'barco' }, situacao: 'iniciada' };
-
-  function buildPostEmFluxo(): RequestInit {
-    return buildPost(PERGUNTA, { ...buildCabecalhos(), Accept: 'text/event-stream' });
-  }
 
   function parseEventos(texto: string): unknown[] {
     return texto

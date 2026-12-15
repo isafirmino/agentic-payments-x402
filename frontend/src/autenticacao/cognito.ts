@@ -1,170 +1,189 @@
 import { z } from 'zod';
 import type { ConfigDoFrontend } from '../config.js';
-import { consumeEstadoPendente } from './pkce.js';
-import type { ArmazenamentoDeSessao, Segredos } from './pkce.js';
-
-export type MotivoDoLogin =
-  'recusado' | 'estado_invalido' | 'sem_resposta' | 'recusada' | 'invalida';
-
-export type ResultadoDoLogin =
-  { ok: true; token: string } | { ok: false; motivo: MotivoDoLogin; mensagem: string };
-
-export interface DadosDaTroca {
-  readonly urlDeLogin: string;
-  readonly clientId: string;
-  readonly codigo: string;
-  readonly verificador: string;
-  readonly urlDeRetorno: string;
-}
 
 export type FetchHttp = (entrada: string, opcoes: RequestInit) => Promise<Response>;
 
-const PRAZO_DA_TROCA_MS = 30_000;
-const FORMATO_DO_CODIGO = /^[\x21-\x7e]{1,2048}$/;
+export type TipoDeDesafio = 'nova_senha' | 'codigo';
+
+export interface Desafio {
+  readonly tipo: TipoDeDesafio;
+  readonly sessao: string;
+  readonly usuario: string;
+}
+
+export type MotivoDoLogin =
+  | 'credenciais'
+  | 'sessao_vencida'
+  | 'senha_recusada'
+  | 'codigo_recusado'
+  | 'redefinir_senha'
+  | 'muitas_tentativas'
+  | 'etapa_desconhecida'
+  | 'sem_resposta'
+  | 'invalida';
+
+export type ResultadoDoLogin =
+  | { ok: true; token: string }
+  | { ok: false; motivo: 'desafio'; desafio: Desafio }
+  | { ok: false; motivo: MotivoDoLogin; mensagem: string };
+
+type ConfigDoLogin = Pick<ConfigDoFrontend, 'urlDoCognito' | 'clientId'>;
+
+const PRAZO_DO_LOGIN_MS = 30_000;
 
 export const MENSAGENS_DO_LOGIN: Record<MotivoDoLogin, string> = {
-  recusado: 'O Cognito não concluiu o login. Tente entrar novamente.',
-  estado_invalido:
-    'A confirmação de segurança do login expirou ou não corresponde a esta aba. Tente entrar novamente.',
-  sem_resposta:
-    'Não foi possível falar com o Cognito para concluir o login. Confira a conexão e tente novamente.',
-  recusada:
-    'O Cognito recusou a conclusão do login. Confira a configuração do aplicativo e tente novamente.',
-  invalida: 'O Cognito respondeu ao login fora do formato esperado.',
+  credenciais:
+    'E-mail ou senha não conferem. Se você errou várias vezes, espere alguns minutos e tente de novo.',
+  sessao_vencida: 'O tempo para concluir a entrada acabou. Informe seu e-mail e senha de novo.',
+  senha_recusada:
+    'Essa senha não foi aceita. Use 12 caracteres ou mais, com maiúscula, minúscula, número e símbolo.',
+  codigo_recusado: 'O código não confere. Espere o próximo código do aplicativo e tente de novo.',
+  redefinir_senha: 'Sua senha precisa ser redefinida. Fale com quem enviou o seu convite.',
+  muitas_tentativas: 'Foram muitas tentativas seguidas. Espere alguns minutos e tente de novo.',
+  etapa_desconhecida:
+    'Sua conta pede uma etapa que esta página não tem. Fale com quem enviou o seu convite.',
+  sem_resposta: 'Não foi possível falar com o serviço de login. Confira a conexão e tente de novo.',
+  invalida: 'O serviço de login respondeu de um jeito inesperado. Tente de novo em instantes.',
 };
 
-const esquemaDoToken = z.object({
-  access_token: z.string().min(1),
-  token_type: z.string().refine((tipo) => tipo.toLowerCase() === 'bearer'),
+const MOTIVOS_POR_ERRO: Readonly<Record<string, MotivoDoLogin>> = {
+  NotAuthorizedException: 'credenciais',
+  UserNotFoundException: 'credenciais',
+  InvalidPasswordException: 'senha_recusada',
+  PasswordHistoryPolicyViolationException: 'senha_recusada',
+  CodeMismatchException: 'codigo_recusado',
+  ExpiredCodeException: 'codigo_recusado',
+  PasswordResetRequiredException: 'redefinir_senha',
+  TooManyRequestsException: 'muitas_tentativas',
+  LimitExceededException: 'muitas_tentativas',
+};
+
+const DESAFIOS: Readonly<Record<string, TipoDeDesafio>> = {
+  NEW_PASSWORD_REQUIRED: 'nova_senha',
+  SOFTWARE_TOKEN_MFA: 'codigo',
+};
+
+const esquemaDoSucesso = z.object({
+  AuthenticationResult: z.object({
+    AccessToken: z.string().min(1),
+    TokenType: z.literal('Bearer'),
+  }),
 });
 
-export function buildUrlDeRetorno(origem: string): string {
-  return new URL('/entrar', origem).href;
-}
+const esquemaDoDesafio = z.object({
+  ChallengeName: z.string(),
+  Session: z.string().min(1),
+  ChallengeParameters: z.object({ USER_ID_FOR_SRP: z.string().min(1).optional() }).default({}),
+});
 
-export function buildUrlDeSaidaPadrao(origem: string): string {
-  return new URL('/', origem).href;
-}
+const esquemaDoErro = z.object({ __type: z.string() });
 
-export function buildUrlDeEntrada(
-  config: Pick<ConfigDoFrontend, 'urlDeLogin' | 'clientId'>,
-  segredos: Segredos,
-  urlDeRetorno: string,
-): string {
-  const url = new URL('/oauth2/authorize', config.urlDeLogin);
-  url.search = new URLSearchParams({
-    response_type: 'code',
-    client_id: config.clientId,
-    redirect_uri: urlDeRetorno,
-    scope: 'openid',
-    state: segredos.state,
-    code_challenge: segredos.desafio,
-    code_challenge_method: 'S256',
-  }).toString();
-  return url.href;
-}
-
-export function buildUrlDeSaida(
-  config: Pick<ConfigDoFrontend, 'urlDeLogin' | 'clientId'>,
-  urlDeSaida: string,
-): string {
-  const url = new URL('/logout', config.urlDeLogin);
-  url.search = new URLSearchParams({
-    client_id: config.clientId,
-    logout_uri: urlDeSaida,
-  }).toString();
-  return url.href;
-}
-
-function createErroDoLogin(motivo: MotivoDoLogin): ResultadoDoLogin {
+function createFalha(motivo: MotivoDoLogin): ResultadoDoLogin {
   return { ok: false, motivo, mensagem: MENSAGENS_DO_LOGIN[motivo] };
 }
 
-export async function exchangeCodigo(
-  enviar: FetchHttp,
-  dados: DadosDaTroca,
-): Promise<ResultadoDoLogin> {
-  const url = new URL('/oauth2/token', dados.urlDeLogin).href;
-  const corpo = new URLSearchParams({
-    grant_type: 'authorization_code',
-    client_id: dados.clientId,
-    code: dados.codigo,
-    redirect_uri: dados.urlDeRetorno,
-    code_verifier: dados.verificador,
-  }).toString();
+function classifyErro(corpo: unknown): MotivoDoLogin {
+  const erro = esquemaDoErro.safeParse(corpo);
+  const nome = erro.success ? (erro.data.__type.split('#').at(-1) ?? '') : '';
+  return MOTIVOS_POR_ERRO[nome] ?? 'invalida';
+}
 
+function readDesafio(corpo: unknown, usuario: string): ResultadoDoLogin {
+  const analisado = esquemaDoDesafio.safeParse(corpo);
+  if (!analisado.success) {
+    return createFalha('invalida');
+  }
+  const tipo = DESAFIOS[analisado.data.ChallengeName];
+  if (tipo === undefined) {
+    return createFalha('etapa_desconhecida');
+  }
+  return {
+    ok: false,
+    motivo: 'desafio',
+    desafio: {
+      tipo,
+      sessao: analisado.data.Session,
+      usuario: analisado.data.ChallengeParameters.USER_ID_FOR_SRP ?? usuario,
+    },
+  };
+}
+
+async function sendAoCognito(
+  enviar: FetchHttp,
+  config: ConfigDoLogin,
+  operacao: 'InitiateAuth' | 'RespondToAuthChallenge',
+  corpo: object,
+  usuario: string,
+): Promise<ResultadoDoLogin> {
   let resposta: Response;
+  let json: unknown;
   try {
-    resposta = await enviar(url, {
+    resposta = await enviar(`${config.urlDoCognito}/`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: corpo,
+      headers: {
+        'Content-Type': 'application/x-amz-json-1.1',
+        'X-Amz-Target': `AWSCognitoIdentityProviderService.${operacao}`,
+      },
+      body: JSON.stringify({ ClientId: config.clientId, ...corpo }),
       redirect: 'error',
-      signal: AbortSignal.timeout(PRAZO_DA_TROCA_MS),
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(PRAZO_DO_LOGIN_MS),
     });
   } catch {
-    return createErroDoLogin('sem_resposta');
+    return createFalha('sem_resposta');
   }
-
-  if (resposta.status >= 400 && resposta.status < 500) {
-    return createErroDoLogin('recusada');
-  }
-  if (resposta.status !== 200) {
-    return createErroDoLogin('invalida');
-  }
-
-  let json: unknown;
   try {
     json = await resposta.json();
   } catch {
-    return createErroDoLogin('invalida');
+    return createFalha('invalida');
   }
-
-  const analisado = esquemaDoToken.safeParse(json);
-  if (!analisado.success) {
-    return createErroDoLogin('invalida');
+  if (resposta.status !== 200) {
+    return createFalha(classifyErro(json));
   }
-
-  return { ok: true, token: analisado.data.access_token };
+  const sucesso = esquemaDoSucesso.safeParse(json);
+  return sucesso.success
+    ? { ok: true, token: sucesso.data.AuthenticationResult.AccessToken }
+    : readDesafio(json, usuario);
 }
 
-function parseParametrosDoRetorno(
-  parametros: URLSearchParams,
-  stateEsperado: string,
-): { ok: true; codigo: string } | { ok: false; motivo: 'estado_invalido' | 'recusado' } {
-  const states = parametros.getAll('state');
-  if (states.length !== 1 || states[0] !== stateEsperado) {
-    return { ok: false, motivo: 'estado_invalido' };
-  }
-
-  const codigos = parametros.getAll('code');
-  const codigo = codigos[0] ?? '';
-  const valido = !parametros.has('error') && codigos.length === 1 && FORMATO_DO_CODIGO.test(codigo);
-  return valido ? { ok: true, codigo } : { ok: false, motivo: 'recusado' };
-}
-
-export async function processRetorno(
-  parametros: URLSearchParams,
-  armazenamento: ArmazenamentoDeSessao,
+export function startLogin(
   enviar: FetchHttp,
-  config: Pick<ConfigDoFrontend, 'urlDeLogin' | 'clientId'>,
-  urlDeRetorno: string,
+  config: ConfigDoLogin,
+  email: string,
+  senha: string,
 ): Promise<ResultadoDoLogin> {
-  const estadoPendente = consumeEstadoPendente(armazenamento);
-  if (estadoPendente === null) {
-    return createErroDoLogin('estado_invalido');
-  }
+  return sendAoCognito(
+    enviar,
+    config,
+    'InitiateAuth',
+    { AuthFlow: 'USER_PASSWORD_AUTH', AuthParameters: { USERNAME: email, PASSWORD: senha } },
+    email,
+  );
+}
 
-  const retorno = parseParametrosDoRetorno(parametros, estadoPendente.state);
-  if (!retorno.ok) {
-    return createErroDoLogin(retorno.motivo);
-  }
-
-  return exchangeCodigo(enviar, {
-    urlDeLogin: config.urlDeLogin,
-    clientId: config.clientId,
-    codigo: retorno.codigo,
-    verificador: estadoPendente.verificador,
-    urlDeRetorno,
-  });
+export async function answerDesafio(
+  enviar: FetchHttp,
+  config: ConfigDoLogin,
+  desafio: Desafio,
+  resposta: string,
+): Promise<ResultadoDoLogin> {
+  const novaSenha = desafio.tipo === 'nova_senha';
+  const resultado = await sendAoCognito(
+    enviar,
+    config,
+    'RespondToAuthChallenge',
+    {
+      ChallengeName: novaSenha ? 'NEW_PASSWORD_REQUIRED' : 'SOFTWARE_TOKEN_MFA',
+      Session: desafio.sessao,
+      ChallengeResponses: {
+        USERNAME: desafio.usuario,
+        [novaSenha ? 'NEW_PASSWORD' : 'SOFTWARE_TOKEN_MFA_CODE']: resposta,
+      },
+    },
+    desafio.usuario,
+  );
+  return !resultado.ok && resultado.motivo === 'credenciais'
+    ? createFalha('sessao_vencida')
+    : resultado;
 }

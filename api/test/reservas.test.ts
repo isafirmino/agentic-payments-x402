@@ -41,13 +41,53 @@ describe('reserva de passeio', () => {
   it('duas reservas ao mesmo tempo não passam do saldo', async () => {
     const { app, dynamo } = createCenario();
     const outra = '2d9d4d5e-3b7d-4bad-9bdd-2b0d7b3dcb6d';
-    dynamo.itens.push(buildItemDaOferta({ sk: `OFERTA#${outra}` }));
+    dynamo.itens.push(buildItemDaOferta({ sk: `OFERTA#${outra}`, atracao: 'barco-lagoa' }));
     const respostas = await Promise.all([
       app.request(RESERVAR, buildPost(PEDIDO)),
       app.request(RESERVAR, buildPost({ ofertaId: outra })),
     ]);
     expect(respostas.map(({ status }) => status).sort()).toEqual([201, 409]);
     expect(getPassageiroGravado(dynamo.itens)).toMatchObject({ saldoCentavos: 47_200 });
+  });
+
+  it.each([0, 1])(
+    'duas reservas ao mesmo tempo que cabem ficam gravadas (versão %i)',
+    async (n) => {
+      const { app, dynamo } = createCenario();
+      const ids = [crypto.randomUUID(), crypto.randomUUID()];
+      ids.forEach((id, indice) => {
+        const horario = `17:0${String(indice)}`;
+        dynamo.itens.push(buildItemDaOferta({ sk: `OFERTA#${id}`, horario, pessoas: 1 }));
+      });
+      if (n === 1) {
+        dynamo.itens.push({
+          pk: `PASSAGEIRO#${USUARIO}`,
+          sk: 'PASSAGEIRO',
+          saldoCentavos: SALDO_INICIAL_CENTAVOS,
+          reservas: [],
+          versao: 1,
+        });
+      }
+      const respostas = await Promise.all(
+        ids.map(async (ofertaId) => app.request(RESERVAR, buildPost({ ofertaId }))),
+      );
+      expect(respostas.map(({ status }) => status)).toEqual([201, 201]);
+      const gravado = getPassageiroGravado(dynamo.itens);
+      expect(gravado).toMatchObject({ saldoCentavos: 73_600, versao: n + 2 });
+      expect(gravado?.reservas).toHaveLength(2);
+    },
+  );
+
+  it('não reserva de novo o mesmo passeio e horário por outro cartão, até cancelar', async () => {
+    const { app, dynamo } = createCenario();
+    const outra = crypto.randomUUID();
+    dynamo.itens.push(buildItemDaOferta({ sk: `OFERTA#${outra}`, pessoas: 1 }));
+    await app.request(RESERVAR, buildPost(PEDIDO));
+    const repetida = await app.request(RESERVAR, buildPost({ ofertaId: outra }));
+    expect(await readMotivo(repetida)).toBe('ja_reservado');
+    expect(getPassageiroGravado(dynamo.itens)).toMatchObject({ saldoCentavos: 47_200 });
+    await app.request(CANCELAR, { method: 'POST', headers: buildCabecalhos() });
+    expect((await app.request(RESERVAR, buildPost({ ofertaId: outra }))).status).toBe(201);
   });
 
   it('cancela, devolve o valor uma vez só e não aceita a mesma oferta de novo', async () => {
@@ -88,11 +128,16 @@ describe('reserva de passeio', () => {
       saldoCentavos: SALDO_INICIAL_CENTAVOS,
       reservas: Array.from({ length: LIMITE_DE_RESERVAS }, () => ({
         ...reserva,
+        horario: '17:30',
         id: crypto.randomUUID(),
       })),
     });
     const resposta = await app.request(RESERVAR, buildPost(PEDIDO));
     expect(await readMotivo(resposta)).toBe('limite_de_reservas');
+    gravado.reservas.forEach((item) => {
+      item.data = '2026-12-13';
+    });
+    expect((await app.request(RESERVAR, buildPost(PEDIDO))).status).toBe(201);
   });
 
   it.each([

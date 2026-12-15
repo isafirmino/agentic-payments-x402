@@ -100,7 +100,29 @@
               "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
             }
           },
-          "Recomendo o barco das 16:00. Para garantir, toque em Reservar.",
+          {
+            "etapa": {
+              "id": 2,
+              "acao": "indicacao",
+              "consulta": {
+                "atracao": "barco-baia",
+                "pessoas": 4
+              },
+              "situacao": "iniciada"
+            }
+          },
+          {
+            "etapa": {
+              "id": 2,
+              "acao": "indicacao",
+              "consulta": {
+                "atracao": "barco-baia",
+                "pessoas": 4
+              },
+              "situacao": "concluida"
+            }
+          },
+          "Recomendo o barco das 16:00.",
           {
             "oferta": {
               "atracao": "barco-baia",

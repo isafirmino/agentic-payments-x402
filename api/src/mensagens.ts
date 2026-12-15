@@ -183,13 +183,14 @@ export async function sendMensagem(
       'O pedido aceita só o campo pergunta, com texto de 1 a 2000 caracteres.',
     );
   }
-  const passageiro = await getPassageiro(dependencias.dynamo, c.get('usuarioId'));
+  const emFluxo = c.req.header('Accept')?.includes('text/event-stream') === true;
+  const passageiro = emFluxo ? await getPassageiro(dependencias.dynamo, c.get('usuarioId')) : null;
   const pedido = {
     tarefaId: c.get('tarefa').id,
     pergunta: corpo.data.pergunta,
-    ...(passageiro.ok ? { saldoCentavos: passageiro.passageiro.saldoCentavos } : {}),
+    ...(passageiro?.ok === true ? { saldoCentavos: passageiro.passageiro.saldoCentavos } : {}),
   };
-  if (c.req.header('Accept')?.includes('text/event-stream') === true) {
+  if (emFluxo) {
     return streamTurno(c, dependencias, pedido);
   }
   return respondTurno(c, dependencias, await dependencias.invocar(pedido));

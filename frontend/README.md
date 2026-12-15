@@ -1,6 +1,6 @@
 # Frontend · Astra Companhia Aérea
 
-Interface web em TypeScript (React + Vite + CSS próprio) da **Astra Companhia Aérea** (_"Da chegada ao último passeio."_), simulando a área **Minhas Viagens** de uma estadia em Florianópolis com acesso ao Assistente de Passeios e ao painel de compras x402.
+Interface web em TypeScript (React + Vite + CSS próprio) da **Astra Companhia Aérea** (_"Da chegada ao último passeio."_), com página inicial (busca de voos, passeios), login no próprio cartão, saldo fictício, reservas simuladas e o chat com o agente.
 
 Spec: [`specs/08-frontend/spec.md`](../specs/08-frontend/spec.md) · Decisões: [ADR 0018](../docs/adr/0018-construir-o-frontend-com-react-vite-e-token-em-memoria.md).
 
@@ -15,7 +15,7 @@ cp .env.example .env.local
 | Variável                    | Descrição                                                                               |
 | --------------------------- | --------------------------------------------------------------------------------------- |
 | `VITE_API_URL`              | Endereço da API: a saída `ApiUrl` do deploy, ou `http://127.0.0.1:3002` com a API local |
-| `VITE_COGNITO_URL_DE_LOGIN` | URL `https://` da tela de login do Cognito (`UrlDeLogin`)                               |
+| `VITE_COGNITO_URL_DE_LOGIN` | Saída `UrlDeLogin` do deploy; dela sai a região do Cognito                              |
 | `VITE_COGNITO_CLIENT_ID`    | ID do aplicativo público no Cognito (`AplicativoId`)                                    |
 
 Com a API publicada na AWS, pule este passo. Com a API local, suba-a com CORS liberado para a porta fixa do Vite:
@@ -47,8 +47,9 @@ Roda, nesta ordem: formatação (`prettier`), lint (`eslint` estrito), tipos (`t
 
 ## Segurança
 
-- **Login obrigatório:** nenhuma rota da API é chamada antes de autenticar via Cognito Hosted UI com PKCE (`S256`) e `state`.
-- **Token só em memória:** o `access_token` nunca é gravado em `localStorage`, `sessionStorage` ou cookie; o `refresh_token` é descartado. Apenas `state` e `code_verifier` passam pelo `sessionStorage` durante o redirecionamento e são apagados imediatamente no retorno em `/entrar`, junto com a limpeza de `?code=` da barra de endereço.
+- **Login obrigatório:** nenhuma rota da API é chamada antes de entrar. O cartão da página inicial vira e mostra o login, que fala direto com o Cognito por HTTPS; a senha não passa pela nossa API nem é guardada ([ADR 0023](../docs/adr/0023-entrar-pelo-cartao-da-astra-direto-no-cognito.md)).
+- **Saldo e reserva:** preço, total e saldo vêm da API; a tela manda só o id da oferta, e só quando a pessoa toca em **Reservar** ([ADR 0022](../docs/adr/0022-reservar-passeio-simulado-com-saldo-em-reais.md)). Voos, hotéis e carros são vitrine simulada.
+- **Token só em memória:** o `access_token` nunca é gravado em `localStorage`, `sessionStorage` ou cookie; o `refresh_token` é descartado.
 - **Dado comprado é dado:** a resposta do agente é renderizada por um formatador próprio que aceita apenas parágrafos, listas e `**negrito**`, sem `dangerouslySetInnerHTML`, sem interpretar HTML bruto e sem links clicáveis oriundos do texto do agente.
 - **Links da Base Sepolia:** exibidos apenas quando o `hash` da compra devolvido pela API casa exatamente com `^0x[0-9a-f]{64}$`, sempre com `rel="noopener noreferrer"`.
 - **Conversa só sobre o passeio:** o texto aparece conforme é escrito, e o que o modelo escreve antes de uma consulta é descartado. Enquanto espera, o passageiro lê o que está sendo visto ("Vendo as vagas e os preços de hoje...").

@@ -51,7 +51,7 @@ const textoDaConsulta = z
 
 const esquemaDaEtapa = z.object({
   id: z.int().min(1).max(1000),
-  acao: z.enum(['catalogo', 'agenda', 'bilheteria', 'mobilidade']),
+  acao: z.enum(['catalogo', 'agenda', 'bilheteria', 'mobilidade', 'indicacao']),
   situacao: z.enum(['iniciada', 'concluida', 'paga', 'incerta', 'bloqueada', 'repetida', 'falhou']),
   consulta: z.object({
     data: textoDaConsulta,

@@ -1,11 +1,6 @@
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import {
-  DOMINIO_PADRAO,
-  RETORNO_DA_CLI,
-  RETORNO_DO_FRONTEND,
-  SAIDA_DO_FRONTEND,
-} from '../lib/acesso.js';
+import { DOMINIO_PADRAO, RETORNO_DA_CLI } from '../lib/acesso.js';
 import { PAGADOR, buildStack } from './helpers.js';
 
 const { stack } = buildStack({ pagadorLocal: PAGADOR });
@@ -55,20 +50,23 @@ describe('usuários', () => {
 describe('aplicativo', () => {
   const aplicativo = getPropriedades('AWS::Cognito::UserPoolClient');
 
-  it('é público, sem segredo, e só aceita código de autorização', () => {
+  it('é público, sem segredo, e só aceita código de autorização na tela do Cognito', () => {
     expect(aplicativo.GenerateSecret).toBe(false);
     expect(aplicativo.AllowedOAuthFlows).toEqual(['code']);
     expect(aplicativo.AllowedOAuthScopes).toEqual(['openid']);
     expect(aplicativo.SupportedIdentityProviders).toEqual(['COGNITO']);
   });
 
-  it('não aceita senha fora da tela de login', () => {
-    expect(aplicativo.ExplicitAuthFlows).toEqual(['ALLOW_REFRESH_TOKEN_AUTH']);
+  it('aceita a senha enviada pela página da Astra e nenhum outro fluxo novo', () => {
+    expect(aplicativo.ExplicitAuthFlows).toEqual([
+      'ALLOW_USER_PASSWORD_AUTH',
+      'ALLOW_REFRESH_TOKEN_AUTH',
+    ]);
   });
 
-  it('só volta para endereços locais nesta unidade', () => {
-    expect(aplicativo.CallbackURLs).toEqual([RETORNO_DO_FRONTEND, RETORNO_DA_CLI]);
-    expect(aplicativo.LogoutURLs).toEqual([SAIDA_DO_FRONTEND]);
+  it('a tela do Cognito só volta para a CLI', () => {
+    expect(aplicativo.CallbackURLs).toEqual([RETORNO_DA_CLI]);
+    expect(aplicativo.LogoutURLs).toBeUndefined();
   });
 
   it('não revela se um usuário existe e emite access token de 1 hora e refresh token de 1 dia', () => {

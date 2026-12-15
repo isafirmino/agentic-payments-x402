@@ -17,6 +17,11 @@ const RECUSAS: Record<MotivoDaReserva, { status: ContentfulStatusCode; mensagem:
     status: 409,
     mensagem: 'Seu saldo não cobre este passeio. Nada foi reservado.',
   },
+  ja_reservado: {
+    status: 409,
+    mensagem:
+      'Você já tem reserva neste passeio e horário. Para mudar o grupo, cancele a reserva atual.',
+  },
   reserva_cancelada: {
     status: 409,
     mensagem: 'Esta reserva foi cancelada. Peça uma nova recomendação ao assistente.',
