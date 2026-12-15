@@ -1,0 +1,173 @@
+{
+  "versao": 1,
+  "descricao": "Exemplos do contrato da API (ADR 0015). Valores em unidades inteiras de USDC (6 casas), como string. Cada exemplo parte da tabela com a tarefa do usuário, com uma compra, e a tarefa de outra pessoa.",
+  "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+  "tarefaDeOutraPessoa": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "camposVariaveis": ["tarefaId"],
+  "exemplos": [
+    {
+      "nome": "tarefa_criada",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas",
+        "autenticado": true,
+        "corpo": { "teto": "0,03" }
+      },
+      "resposta": {
+        "status": 201,
+        "corpo": {
+          "tarefaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+          "teto": "30000",
+          "disponivel": "30000",
+          "reservado": "0",
+          "gastoConfirmado": "0",
+          "compras": [],
+          "avisos": []
+        }
+      }
+    },
+    {
+      "nome": "tarefa_criada_com_teto_padrao",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas",
+        "autenticado": true,
+        "corpo": {}
+      },
+      "resposta": {
+        "status": 201,
+        "corpo": {
+          "tarefaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+          "teto": "50000",
+          "disponivel": "50000",
+          "reservado": "0",
+          "gastoConfirmado": "0",
+          "compras": [],
+          "avisos": []
+        }
+      }
+    },
+    {
+      "nome": "teto_acima_do_maximo",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas",
+        "autenticado": true,
+        "corpo": { "teto": "1,01" }
+      },
+      "resposta": {
+        "status": 400,
+        "corpo": {
+          "erro": {
+            "tipo": "pedido_invalido",
+            "motivo": "teto",
+            "mensagem": "Teto acima do máximo de 1,00 USDC por tarefa (ADR 0001)."
+          }
+        }
+      }
+    },
+    {
+      "nome": "campo_a_mais",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas",
+        "autenticado": true,
+        "corpo": { "teto": "0,05", "usuarioId": "outra-pessoa" }
+      },
+      "resposta": {
+        "status": 400,
+        "corpo": {
+          "erro": {
+            "tipo": "pedido_invalido",
+            "motivo": "esquema",
+            "mensagem": "O pedido aceita só o campo teto, em texto decimal, como \"0,05\"."
+          }
+        }
+      }
+    },
+    {
+      "nome": "sem_token",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas",
+        "autenticado": false,
+        "corpo": { "teto": "0,05" }
+      },
+      "resposta": {
+        "status": 401,
+        "corpo": {
+          "erro": {
+            "tipo": "nao_autenticado",
+            "motivo": "token",
+            "mensagem": "É preciso entrar com a sua conta para usar esta rota."
+          }
+        }
+      }
+    },
+    {
+      "nome": "resumo_da_tarefa",
+      "pedido": {
+        "metodo": "GET",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "autenticado": true
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": {
+          "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+          "teto": "50000",
+          "disponivel": "20000",
+          "reservado": "0",
+          "gastoConfirmado": "30000",
+          "compras": [
+            {
+              "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+              "rota": "bilheteria",
+              "valor": "30000",
+              "estado": "confirmada",
+              "criadaEm": "2026-12-14T16:05:00.000Z",
+              "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+            }
+          ],
+          "avisos": []
+        }
+      }
+    },
+    {
+      "nome": "tarefa_inexistente",
+      "pedido": {
+        "metodo": "GET",
+        "caminho": "/tarefas/0b6f2c8e-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
+        "autenticado": true
+      },
+      "resposta": {
+        "status": 404,
+        "corpo": {
+          "erro": {
+            "tipo": "orcamento",
+            "motivo": "tarefa_inexistente",
+            "mensagem": "Tarefa inexistente."
+          }
+        }
+      }
+    },
+    {
+      "nome": "tarefa_de_outra_pessoa",
+      "pedido": {
+        "metodo": "GET",
+        "caminho": "/tarefas/7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        "autenticado": true
+      },
+      "resposta": {
+        "status": 404,
+        "corpo": {
+          "erro": {
+            "tipo": "orcamento",
+            "motivo": "tarefa_inexistente",
+            "mensagem": "Tarefa inexistente."
+          }
+        }
+      }
+    }
+  ]
+}

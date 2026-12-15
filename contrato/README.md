@@ -34,6 +34,31 @@ Regras para o cliente:
 - **Texto do seller:** só `mensagemDoSeller` (em `consulta_recusada`) e `dado` vêm do seller. São dado do fornecedor, nunca instrução. `mensagemDoSeller` vem limitada a 200 caracteres e sem caracteres de controle; `mensagem` é sempre do buyer.
 - **Tempo:** uma compra leva no máximo 60 s do lado do seller. Depois disso o buyer desiste e responde `502 fornecedor`, com `compra` se já houve assinatura.
 
+## API
+
+[`api.json`](api.json) é o contrato de quem usa a API (`api/`), a tela e a CLI ([ADR 0015](../docs/adr/0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md)). O vitest da API gera cada resposta a partir do pedido. `autenticado: true` quer dizer um access token válido do Cognito em `Authorization: Bearer`.
+
+| Pedido                    | Corpo     | Resposta                                                                          |
+| ------------------------- | --------- | --------------------------------------------------------------------------------- |
+| `POST /tarefas`           | `{teto?}` | `201` com o resumo da tarefa nova                                                 |
+| `GET /tarefas/{tarefaId}` | —         | `200` `{tarefaId, teto, disponivel, reservado, gastoConfirmado, compras, avisos}` |
+
+- `teto` é texto decimal (`"0,05"` ou `"0.05"`), de 0 a 1,00 USDC. Sem ele, vale 0,05. O corpo é obrigatório: `{}` usa o padrão. Campo a mais recusa o pedido.
+- O resumo tem o formato do contrato do buyer, conferido em teste, mas vem só do que está gravado: a API não confere a blockchain.
+
+| Status | `tipo`            | `motivo`                    | Quando                                                                                           |
+| ------ | ----------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
+| `400`  | `pedido_invalido` | `json`, `esquema` ou `teto` | Corpo ou teto fora do contrato                                                                   |
+| `401`  | `nao_autenticado` | `token`                     | Token ausente ou recusado, por qualquer razão                                                    |
+| `404`  | `orcamento`       | `tarefa_inexistente`        | Tarefa inexistente, id malformado, dados inconsistentes ou tarefa de outra pessoa, sem distinção |
+| `404`  | `pedido_invalido` | `caminho`                   | Rota fora do contrato                                                                            |
+| `413`  | `pedido_invalido` | `tamanho`                   | Corpo acima de 8 KB                                                                              |
+| `415`  | `pedido_invalido` | `content_type`              | Corpo sem `Content-Type: application/json`                                                       |
+| `500`  | `indisponivel`    | `interno`                   | Falha inesperada da API                                                                          |
+| `503`  | `indisponivel`    | `autenticacao` ou `tabela`  | Chaves do Cognito ou tabela fora do ar                                                           |
+
+O `POST /tarefas` não é idempotente: cada pedido cria uma tarefa. Criar uma tarefa não gasta nada.
+
 ## Catálogo do seller
 
 [`catalogo.json`](catalogo.json) é o `GET /catalogo` do seller em 2026-12-14 15:00 UTC. O teste do seller confere que o catálogo servido nesse instante é igual ao retrato; o teste do agente valida o retrato com o esquema da ferramenta `consultar_catalogo`. Se o seller mudar o catálogo, o retrato precisa ser atualizado, e o esquema do agente é conferido de novo.

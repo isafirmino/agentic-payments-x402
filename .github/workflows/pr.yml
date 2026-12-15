@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [infra, seller, buyer]
+        package: [infra, seller, buyer, api]
     defaults:
       run:
         working-directory: ${{ matrix.package }}
@@ -33,6 +33,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: ${{ matrix.package }}/package-lock.json
+      - name: Instalar o buyer, dependência local da api
+        if: matrix.package == 'api'
+        working-directory: buyer
+        run: npm ci --ignore-scripts
       - run: npm ci --ignore-scripts
       - run: npm run format:check
       - run: npm run lint

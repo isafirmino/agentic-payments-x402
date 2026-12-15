@@ -81,6 +81,22 @@ repos:
         language: system
         files: ^buyer/.*\.ts$
         pass_filenames: false
+      - id: prettier-api
+        name: prettier (api)
+        entry: api/node_modules/.bin/prettier --write --ignore-unknown
+        language: system
+        files: ^api/
+      - id: eslint-api
+        name: eslint (api)
+        entry: bash -c 'cd api && node_modules/.bin/eslint --fix "${@#api/}"' --
+        language: system
+        files: ^api/.*\.ts$
+      - id: tsc-api
+        name: tsc --noEmit (api)
+        entry: bash -c 'cd api && npm run --silent typecheck'
+        language: system
+        files: ^api/.*\.ts$
+        pass_filenames: false
       - id: ruff-format-agent
         name: ruff format (agent)
         entry: bash -c 'cd agent && uv run --locked ruff format "${@#agent/}"' --

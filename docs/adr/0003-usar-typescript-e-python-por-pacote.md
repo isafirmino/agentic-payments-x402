@@ -30,3 +30,12 @@ Fatos que pesaram:
 - O job `quality` tem uma parte para TypeScript (Prettier, ESLint, `tsc`, Vitest) e outra para Python (ruff, verificação de tipos, pytest).
 - O contrato entre o agente (Python) e o buyer (TypeScript) precisa de teste de integração.
 - O signer KMS para o `viem` precisa ser validado cedo (task #25), porque é a premissa principal desta escolha. Se ela falhar, este ADR é revisto.
+
+## Emenda — 2026-12-15 (#47)
+
+O `api/` é a exceção à regra de cada pacote ter só as próprias dependências: ele usa o `buyer/` por dependência local (`file:../buyer`) para criar e ler a tarefa, interpretar o teto e listar as reservas.
+
+- **Por quê:** essas regras decidem quanto pode ser gasto. Uma segunda cópia poderia divergir da que o buyer aplica.
+- **Limite:** só os módulos `config`, `precos`, `reserva`, `tarefa` e `teto`, nenhum deles com acesso ao KMS. Um teste do `api/` fixa essa lista. Mudar um deles exige rodar as verificações dos dois pacotes, como o CI faz.
+- **Alternativas:** duplicar o código com um contrato entre os pacotes (duas fontes para a regra do teto); extrair um terceiro pacote (mais um lockfile para poucos arquivos; vale rever se surgir outro consumidor); workspaces (a objeção original continua).
+- **Custo:** o `buyer/` precisa ser instalado antes do `api/`, e o SDK do DynamoDB fica na mesma versão nos dois.
