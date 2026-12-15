@@ -20,6 +20,7 @@ export interface DadosDaTroca {
 export type FetchHttp = (entrada: string, opcoes: RequestInit) => Promise<Response>;
 
 const PRAZO_DA_TROCA_MS = 30_000;
+const FORMATO_DO_CODIGO = /^[\x21-\x7e]{1,2048}$/;
 
 export const MENSAGENS_DO_LOGIN: Record<MotivoDoLogin, string> = {
   recusado: 'O Cognito não concluiu o login. Tente entrar novamente.',
@@ -127,6 +128,21 @@ export async function exchangeCodigo(
   return { ok: true, token: analisado.data.access_token };
 }
 
+function parseParametrosDoRetorno(
+  parametros: URLSearchParams,
+  stateEsperado: string,
+): { ok: true; codigo: string } | { ok: false; motivo: 'estado_invalido' | 'recusado' } {
+  const states = parametros.getAll('state');
+  if (states.length !== 1 || states[0] !== stateEsperado) {
+    return { ok: false, motivo: 'estado_invalido' };
+  }
+
+  const codigos = parametros.getAll('code');
+  const codigo = codigos[0] ?? '';
+  const valido = !parametros.has('error') && codigos.length === 1 && FORMATO_DO_CODIGO.test(codigo);
+  return valido ? { ok: true, codigo } : { ok: false, motivo: 'recusado' };
+}
+
 export async function processRetorno(
   parametros: URLSearchParams,
   armazenamento: ArmazenamentoDeSessao,
@@ -139,24 +155,15 @@ export async function processRetorno(
     return createErroDoLogin('estado_invalido');
   }
 
-  const stateRecebido = parametros.get('state');
-  if (stateRecebido !== estadoPendente.state) {
-    return createErroDoLogin('estado_invalido');
-  }
-
-  if (parametros.get('error') !== null) {
-    return createErroDoLogin('recusado');
-  }
-
-  const codigo = parametros.get('code');
-  if (codigo === null || codigo.trim() === '') {
-    return createErroDoLogin('recusado');
+  const retorno = parseParametrosDoRetorno(parametros, estadoPendente.state);
+  if (!retorno.ok) {
+    return createErroDoLogin(retorno.motivo);
   }
 
   return exchangeCodigo(enviar, {
     urlDeLogin: config.urlDeLogin,
     clientId: config.clientId,
-    codigo,
+    codigo: retorno.codigo,
     verificador: estadoPendente.verificador,
     urlDeRetorno,
   });

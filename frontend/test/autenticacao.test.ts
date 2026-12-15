@@ -220,6 +220,18 @@ describe('URLs e troca de código no Cognito', () => {
     );
     expect(semCodigo.ok).toBe(false);
     if (!semCodigo.ok) expect(semCodigo.motivo).toBe('recusado');
+
+    saveEstadoPendente(armazenamento, estado);
+    const codigoDuplicado = await processRetorno(
+      new URLSearchParams(`code=a&code=b&state=${estado.state}`),
+      armazenamento,
+      enviar,
+      CONFIG,
+      retorno,
+    );
+    expect(codigoDuplicado.ok).toBe(false);
+    if (!codigoDuplicado.ok) expect(codigoDuplicado.motivo).toBe('recusado');
+
     expect(enviar).not.toHaveBeenCalled();
   });
 });
