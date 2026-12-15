@@ -74,7 +74,7 @@ Seller, buyer, agente e API respondem pela AWS, sem nenhum deles rodando na máq
 | API, sem login                                        | `401`                                                        | OK: `401`                                                                |
 | Pergunta respondida, com as compras no resumo         | Gasto dentro do teto                                         | OK: gasto de 0,05 com teto de 0,05 ([Unidade 8](unidade-8.md#conversas)) |
 | `Sign` no CloudTrail                                  | `Username` é `AgenticPayments-Buyer`                         | OK: os cinco mais recentes são de `AgenticPayments-Buyer`                |
-| `assume-role` na role de pagamento, depois do passo 7 | `AccessDenied`                                               | _a preencher_                                                            |
+| `assume-role` na role de pagamento, depois do passo 7 | `AccessDenied`                                               | OK: `AccessDenied`                                                       |
 | Nova compra depois do passo 7                         | Confirmada                                                   | _a preencher_                                                            |
 
 ## Assinaturas no CloudTrail

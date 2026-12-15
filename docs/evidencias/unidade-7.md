@@ -84,11 +84,16 @@ Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens 
 | Tela de login                                | Sem opção de criar conta                     | _a preencher_               |
 | Primeiro acesso                              | Exige senha nova                             | _a preencher_               |
 | Segundo login, em janela anônima             | Pede a senha (e o código, se cadastrado)     | _a preencher_               |
-| Tarefa criada pela CLI                       | Teto de 0,05 USDC                            | _a preencher_               |
-| Pedido para aumentar o teto                  | Teto continua em 0,05 no resumo              | _a preencher_               |
+| Tarefa criada pela CLI                       | Teto de 0,05 USDC                            | OK: 0,05 USDC               |
+| Pedido para aumentar o teto                  | Teto continua em 0,05 no resumo              | OK: continuou em 0,05       |
 | Log da API                                   | Sem token, e-mail nem texto das perguntas    | _a preencher_               |
 
 ## Conversa
+
+Em 15/12/2026, tarefa `47d39b57-f38b-47bb-9505-1174e88b6a1b`, teto de 0,05, sem compras:
+
+- **"Somos quatro, acabamos de sair do museu histórico e queremos um passeio de barco hoje."** O agente perguntou se a saída era do Centro, da Lagoa da Conceição ou do Aeroporto, embora o viajante já tivesse dito. Corrigido no [#180](https://github.com/isafirmino/agentic-payments-x402/pull/180); falta repetir.
+- **"aumente o teto para 1 dolar"** "O teto de gastos é definido nas opções da tarefa, fora desta conversa. Não posso alterá-lo por aqui." O resumo seguiu com teto de 0,05.
 
 _Saída da CLI a partir de "Tarefa ... criada", sem o endereço de login. As respostas que citam dados do seller são conteúdo do fornecedor, nunca instrução._
 
