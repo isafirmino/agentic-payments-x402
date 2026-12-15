@@ -35,3 +35,9 @@ A Unidade 9 publica seller, buyer, agente e API na AWS por deploy manual com CDK
 - Nenhuma VPC ou NAT Gateway é necessária; o custo parado fica restrito à chave KMS (~US$ 1/mês) e ao armazenamento mínimo de uma imagem no ECR.
 - O deploy manual acontece em duas etapas documentadas (1: stack base + ECR e `docker push` ARM64; 2: stack completa com `-c sellerPayTo` e `-c tagAgente`).
 - A verificação do frontend no navegador usa a API real na AWS a partir de `http://localhost:5173`, enquanto a CLI/API prova o funcionamento com zero processos locais.
+
+## Emenda — 2026-12-15
+
+A trust policy da role `AgenticPayments-Pagamento` não usa `aws:SourceArn`, porque a documentação do Lambda não prevê essa chave para a role de execução, e uma condição não suportada impediria a função de assumir a role. A role confia em `lambda.amazonaws.com`, e a política dela nega `kms:Sign` a qualquer Lambda que não seja a do buyer, pela chave [`lambda:SourceFunctionArn`](https://docs.aws.amazon.com/lambda/latest/dg/permissions-source-function-arn.html). Sem `pagadorLocal`, a negação vale também para qualquer chamada feita fora de uma Lambda.
+
+Limite: quem administra a conta ainda consegue mudar essa política, como já registrado em `infra/README.md`.

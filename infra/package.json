@@ -9,6 +9,7 @@
   "scripts": {
     "cdk": "cdk",
     "synth": "cdk synth --quiet",
+    "bundles": "for pacote in buyer seller api; do (cd ../$pacote && npm ci --ignore-scripts && npm run build:lambda) || exit 1; done",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
@@ -21,7 +22,8 @@
   "dependencies": {
     "aws-cdk-lib": "2.279.0",
     "cdk-nag": "3.1.0",
-    "constructs": "10.8.1"
+    "constructs": "10.8.1",
+    "viem": "2.58.10"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

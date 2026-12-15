@@ -23,9 +23,10 @@ Stack `AgenticPayments`, com a tag `projeto=agentic-payments-x402` em todos os r
   Limite: quem administra a conta consegue reescrever a key policy (`kms:PutKeyPolicy`) ou a trust policy da role (`iam:UpdateAssumeRolePolicy`) e só então assinar. A conta precisa manter `kms:PutKeyPolicy`, senão a chave fica sem administração possível. Essas mudanças aparecem no CloudTrail como `PutKeyPolicy` e `UpdateAssumeRolePolicy`.
 
 - **Role `AgenticPayments-Pagamento`:**
-  - sessão de até 1 hora e nenhuma permissão própria além da key policy;
+  - sessão de até 1 hora;
   - confia só na role do login SSO informada em `-c pagadorLocal=<ARN>`. Todas as pessoas com o mesmo conjunto de permissões nessa conta usam essa role; na conta do desafio, é só a usuária;
-  - sem esse contexto, a trust policy só tem um `Deny`, e ninguém consegue assumir a role.
+  - sem esse contexto, nenhuma pessoa consegue assumir a role;
+  - com a aplicação publicada, é a role da Lambda do buyer. Um `Deny` impede que outra Lambda assine com ela ([ADR 0020](../docs/adr/0020-publicar-servicos-com-function-urls-e-agentcore.md)).
 
 **Orçamento do buyer** ([ADR 0011](../docs/adr/0011-guardar-o-orcamento-em-tabela-unica-com-reserva-atomica.md), [ADR 0012](../docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md)):
 
@@ -37,6 +38,20 @@ Stack `AgenticPayments`, com a tag `projeto=agentic-payments-x402` em todos os r
 - **User pool do Cognito** sem cadastro público, com login por e-mail, senha de 12 caracteres ou mais e MFA opcional por aplicativo autenticador ([ADR 0019](../docs/adr/0019-tornar-mfa-opcional-no-cognito.md)). É apagado num `cdk destroy`, com os usuários.
 - **Aplicativo público**, sem segredo, que só aceita código de autorização pela tela de login do Cognito. Os endereços de retorno são locais nesta unidade: `http://localhost:5173/entrar` (tela) e `http://127.0.0.1:8976/entrar` (CLI).
 - **Domínio da tela de login:** `agentic-payments-x402`, único na região. Se já estiver em uso, o deploy falha; escolha outro com `-c dominioDeAcesso=<prefixo>` em todo `diff` e `deploy`, sempre o mesmo. Sem ele, o CDK volta ao domínio padrão, e a troca de domínio num user pool existente tende a falhar e desfazer o deploy inteiro. Para trocar de propósito, remova o domínio antes, num deploy separado.
+
+**Aplicação** ([ADR 0020](../docs/adr/0020-publicar-servicos-com-function-urls-e-agentcore.md)), criada só com os contextos indicados:
+
+| Parte            | Contexto                    | O que é                                                                               | Permissões                                                  |
+| ---------------- | --------------------------- | ------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Imagem do agente | nenhum                      | Repositório ECR `agentic-payments-agente`, com tags imutáveis e as 10 últimas imagens | —                                                           |
+| Seller           | `sellerPayTo`               | Lambda com URL pública, sem login                                                     | Só os próprios logs                                         |
+| Buyer            | `sellerPayTo`               | Lambda com URL que exige assinatura IAM                                               | Role de pagamento: tabela do orçamento e `kms:Sign`         |
+| Agente           | `sellerPayTo` e `tagAgente` | Runtime do Bedrock AgentCore com a imagem do ECR                                      | Modelo, imagem, logs e a URL do buyer; sem KMS nem DynamoDB |
+| API              | `sellerPayTo` e `tagAgente` | Lambda com URL pública, que confere o login do Cognito                                | Criar e ler tarefas, chamar o agente; sem KMS               |
+
+Use sempre os mesmos contextos: um deploy sem `sellerPayTo` ou `tagAgente` **remove** a parte que dependia dele. Antes de cada deploy da aplicação, gere os bundles das Lambdas com `npm run bundles`: o synth só confere se eles existem, não se estão atualizados.
+
+A ordem importa, porque o runtime do agente precisa da imagem pronta: primeiro a base com o ECR, depois o envio da imagem, só então `tagAgente`. Se `tagAgente` apontar para uma imagem que não existe, o deploy falha e é desfeito. O passo a passo completo entra com a [#59](https://github.com/isafirmino/agentic-payments-x402/issues/59).
 
 ## Deploy manual
 
@@ -78,7 +93,7 @@ Os comandos abaixo são executados por uma pessoa, no terminal, dentro de `infra
 
    O buyer encontra a chave pelo alias e a role pelo nome, sem configuração. Guarde o `ChaveId` fora do Git: depois de um `cdk destroy`, é por ele que se recupera a carteira antiga.
 
-Implantar sem `-c pagadorLocal` não deixa ninguém assumir a role: a trust policy passa a ter só um `Deny`. Para voltar a comprar, implante de novo com o contexto.
+Implantar sem `-c pagadorLocal` não deixa nenhuma pessoa assumir a role: sem a aplicação, a trust policy tem só um `Deny`; com ela, confia só no Lambda. Para voltar a comprar pela sua máquina, implante de novo com o contexto.
 
 ## Convidar uma pessoa
 
