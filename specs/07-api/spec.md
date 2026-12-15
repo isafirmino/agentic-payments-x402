@@ -71,3 +71,7 @@ Uma CLI usa a mesma API, com o mesmo login, para quem prefere configurar o teto 
 - Tela (Unidade 8).
 - Histórico de conversa persistido, lista de tarefas e limite de gasto por pessoa.
 - Alterar o teto de uma tarefa existente.
+
+## Emenda — 2026-12-15
+
+A MFA do user pool do Cognito passou de obrigatória (`Mfa.REQUIRED`) para opcional (`Mfa.OPTIONAL`, apenas TOTP, sem SMS), conforme o [ADR 0019](../../docs/adr/0019-tornar-mfa-opcional-no-cognito.md). O cadastro fechado só por convite, a política de senha forte (12+ caracteres), o fluxo Authorization Code com PKCE e a validação do access token na API permanecem inalterados.

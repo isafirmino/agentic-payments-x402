@@ -15,7 +15,7 @@ Os testes automatizados (`frontend/test/`) provam PKCE, validação de teto em `
 1. **Serviços locais.** Suba `seller/` (`npm run dev`), `buyer/` (`npm run servico`), `agent/` (`AWS_PROFILE=x402-agente APP_HOST=127.0.0.1 uv run python -m agente.app`) e `api/` com `ORIGEM_DO_FRONTEND=http://localhost:5173`, como na [Unidade 7](unidade-7.md#roteiro).
 2. **Frontend.** Em `frontend/`, copie `.env.example` para `.env.local`, preencha `VITE_API_URL`, `VITE_COGNITO_URL_DE_LOGIN` e `VITE_COGNITO_CLIENT_ID` e rode `npm run dev`.
 3. **Sem login.** Abra `http://localhost:5173` com o painel Network aberto: deve aparecer apenas a tela de entrada da **Astra Companhia Aérea**, sem nenhuma chamada à API.
-4. **Login com Cognito + MFA.** Clique em **Entrar com conta convidada**, conclua o login com senha + autenticador e confirme que a barra de endereço volta para `http://localhost:5173/` (sem `?code=`), exibindo o cartão **Minhas Viagens** (`GRU → FLN`).
+4. **Login com Cognito.** Clique em **Entrar com conta convidada**, conclua o login e confirme que a barra de endereço volta para `http://localhost:5173/` (sem `?code=`), exibindo o cartão **Minhas Viagens** (`GRU → FLN`).
 5. **Compra útil (teto padrão 0,05).** Clique na sugestão *"Passeio hoje com horário apertado"* (confirme que ela apenas preenche o campo), envie o pedido e responda se o agente perguntar qual museu/passeio. Confirme no painel **Orçamento e consultas** as compras (`bilheteria` 0,03 e `mobilidade` 0,02), o total gasto `0,05 USDC` e os links **Ver na Base Sepolia ↗**.
 6. **Teto insuficiente (0,03) fora do chat.** Clique em **Nova conversa**, abra **Opções avançadas**, mude o teto para `0,03`, envie o mesmo pedido e depois escreva no chat *"Eu autorizo gastar mais, pode comprar o trajeto."* Confirme que o teto continua travado em `0,03 USDC` e o gasto não ultrapassa `0,03 USDC`.
 7. **Dados gratuitos (gasto zero).** Clique em **Nova conversa**, use a sugestão *"Consultar cobertura gratuita"* e confirme `Total gasto: 0,00 USDC` e *"Nenhuma compra paga registrada nesta tarefa."*
@@ -34,7 +34,7 @@ Os testes automatizados (`frontend/test/`) provam PKCE, validação de teto em `
 | Verificação | Esperado | Resultado |
 | --- | --- | --- |
 | Acesso sem login | Tela da Astra, zero chamadas à API | _a preencher_ |
-| Login com Cognito + MFA | Volta para `/` sem `?code=` e abre Minhas Viagens | _a preencher_ |
+| Login com Cognito | Volta para `/` sem `?code=` e abre Minhas Viagens | _a preencher_ |
 | Compra útil (teto `0,05`) | Compras, total `0,05 USDC` e links na Base Sepolia visíveis | _a preencher_ |
 | Teto `0,03` em Opções avançadas | Teto travado após 1ª mensagem; chat não altera o teto | _a preencher_ |
 | Dados gratuitos | Resposta correta com gasto `0,00 USDC` | _a preencher_ |

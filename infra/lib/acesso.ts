@@ -38,7 +38,7 @@ export class Acesso extends Construct {
       autoVerify: { email: true },
       standardAttributes: { email: { required: true, mutable: true } },
       featurePlan: cognito.FeaturePlan.ESSENTIALS,
-      mfa: cognito.Mfa.REQUIRED,
+      mfa: cognito.Mfa.OPTIONAL,
       mfaSecondFactor: { otp: true, sms: false },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
       passwordPolicy: {
@@ -53,9 +53,14 @@ export class Acesso extends Construct {
     });
 
     Validations.of(this.usuarios).acknowledge({
+      id: 'AwsSolutions-COG2',
+      reason:
+        'Acesso só por convite com senha forte de 12+ caracteres e saldo pequeno de USDC de teste; MFA TOTP fica opcional para reduzir atrito na demonstração (ADR 0019).',
+    });
+    Validations.of(this.usuarios).acknowledge({
       id: 'AwsSolutions-COG8',
       reason:
-        'O plano Plus cobra por usuário; o acesso é só de pessoas convidadas, com MFA obrigatória (ADR 0016).',
+        'O plano Plus cobra por usuário; o acesso é só de pessoas convidadas, com senha forte e MFA TOTP opcional (ADR 0016, ADR 0019).',
     });
 
     const dominioDeLogin = this.usuarios.addDomain('Dominio', {
