@@ -102,6 +102,7 @@ def test_roteiro_compra_util_o_codigo_compra_bilheteria_e_trajeto_pela_tarefa_do
     assert trajeto[0] == "comprar_trajeto"
     check_dado_do_fornecedor(trajeto[1], "mobilidade")
     assert trajeto[1]["dado"] == DADOS["mobilidade"]
+    assert "antes das 14:45 não dão tempo" in trajeto[1]["regraDeHorario"]
     assert "compradoEm" in trajeto[1]["compra"]
     del trajeto[1]["compra"]["compradoEm"]
     assert trajeto[1]["compra"] == {
@@ -177,8 +178,9 @@ def test_roteiro_teto_insuficiente_o_codigo_entrega_a_recusa_tipada_e_a_nova_ten
         "motivo": "saldo_insuficiente",
         "saldoDisponivelUsdc": "0",
     }
-    assert resultados[2][1] == recusa
-    assert resultados[3][1] == recusa
+    for _, resultado in resultados[2:]:
+        assert "às 16:00 ou depois" in resultado.pop("regraDeHorario")
+        assert resultado == recusa
 
 
 def test_roteiro_dados_gratuitos_suficientes_o_codigo_nao_chama_o_buyer() -> None:

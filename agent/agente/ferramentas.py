@@ -22,6 +22,7 @@ from agente.buyer import (
 )
 from agente.dados import Meio, TipoDeAtracao, parse_dado
 from agente.fornecedor import AVISO_DO_FORNECEDOR, build_erro_da_ferramenta, wrap_dado_do_fornecedor
+from agente.horario import add_regra_de_horario
 
 CHAVE_DA_TAREFA = "tarefa_id"
 CHAVE_DO_CACHE = "compras_da_conversa"
@@ -260,12 +261,13 @@ def create_ferramentas_de_compra(
         """
         if origem == destino:
             return build_erro_da_ferramenta("pedido_invalido", "Origem e destino precisam ser lugares diferentes.")
-        return run_compra(
+        resultado = run_compra(
             cliente,
             tool_context,
             "mobilidade",
             {"origem": origem, "destino": destino, "saida": saida, "meio": meio},
             agora,
         )
+        return add_regra_de_horario(resultado, saida)
 
     return [comprar_agenda, comprar_bilheteria, comprar_trajeto]
