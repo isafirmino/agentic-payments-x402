@@ -2,7 +2,7 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { FetchHttp } from '../src/autenticacao/cognito.js';
-import { createJsonResponse, renderLogado } from './apoio.js';
+import { createJsonResponse, fillLogin, renderLogado } from './apoio.js';
 
 const TAREFA_ID = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const HASH_BILHETERIA = `0x${'11'.repeat(32)}`;
@@ -342,6 +342,10 @@ describe('Fluxo principal completo do frontend', () => {
     fluxo.sendEvento({ etapa: ETAPA });
     await screen.findByText('Vendo as vagas e os preços de hoje...');
 
+    await user.click(screen.getByRole('button', { name: 'Sair' }));
+    await fillLogin();
+    await user.click(await screen.findByRole('button', { name: 'Fale com nosso agente!' }));
+    expect(screen.getByLabelText('Descreva seu pedido de roteiro')).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Sair' }));
     fluxo.sendEvento({ texto: 'Atrasado' });
     fluxo.close();

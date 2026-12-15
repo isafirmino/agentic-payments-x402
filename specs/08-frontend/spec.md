@@ -92,6 +92,6 @@ Na tela publicada, a resposta ficou confusa: contava tentativas de compra, lista
 A usuária pediu uma página inicial de companhia aérea, login sem a tela da AWS e saldo para os passeios. Esta emenda reverte o login pela tela do Cognito e o "nenhum lugar é reservado":
 
 - **Página pública:** busca de voos (origem, destino, ida e volta), vitrine de passeios, hotéis e carros. Voos, hotéis e carros são simulados e não se reservam. Nada chama a API antes do login.
-- **Login:** o botão do cartão de explicação o vira e mostra e-mail e senha. A página fala direto com o Cognito, troca a senha provisória e aceita o código do autenticador ([ADR 0023](../../docs/adr/0023-entrar-pelo-cartao-da-astra-direto-no-cognito.md)).
+- **Login:** o botão do cartão de explicação o vira e mostra e-mail e senha. A página fala direto com o Cognito, troca a senha provisória e aceita o código do autenticador. **Sair** limpa o que está em memória, sem passar pelo `/logout` do Cognito ([ADR 0023](../../docs/adr/0023-entrar-pelo-cartao-da-astra-direto-no-cognito.md)).
 - **Chat flutuante:** fica no canto da página. Sem login, convida a entrar e guarda o pedido escolhido na vitrine.
 - **Saldo e reserva:** depois do login, aparecem o saldo fictício e **Meus passeios**. O cartão indicado pelo agente mostra o total e o botão **Reservar**; o saldo só muda com o toque da pessoa, e cancelar devolve o valor ([ADR 0022](../../docs/adr/0022-reservar-passeio-simulado-com-saldo-em-reais.md)).

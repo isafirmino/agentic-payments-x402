@@ -28,7 +28,7 @@ from agente.horario import (
     FUSO_DO_DESTINO,
     add_regra_da_bilheteria,
     add_regra_de_horario,
-    get_inicio_minimo,
+    get_duracao_do_trajeto,
     parse_minutos,
 )
 
@@ -71,7 +71,13 @@ class ComprasDaConversa:
         self.por_chamada: dict[str, Compra] = {}
         self.pedidas: set[str] = set()
         self.saida: int | None = None
-        self.inicio_minimo: dict[str, int] = {}
+        self.duracoes: dict[str, int] = {}
+
+    def save_saida(self, saida: str) -> None:
+        minutos = parse_minutos(saida)
+        if minutos != self.saida:
+            self.saida = minutos
+            self.duracoes.clear()
 
 
 def format_usdc(unidades: str) -> str:
@@ -275,9 +281,8 @@ def create_ferramentas_de_compra(
             cliente, tool_context, "bilheteria", {"atracao": atracao, "tipo": tipo, "pessoas": pessoas}, agora
         )
         conversa = tool_context.invocation_state.get(CHAVE_DO_CACHE)
-        if isinstance(conversa, ComprasDaConversa):
-            conversa.saida = None if saida is None else parse_minutos(saida)
-            conversa.inicio_minimo.clear()
+        if isinstance(conversa, ComprasDaConversa) and saida is not None:
+            conversa.save_saida(saida)
         return add_regra_da_bilheteria(resultado, saida, agora())
 
     @tool(name="comprar_trajeto", context=True)
@@ -306,9 +311,10 @@ def create_ferramentas_de_compra(
             agora,
         )
         conversa = tool_context.invocation_state.get(CHAVE_DO_CACHE)
-        inicio = get_inicio_minimo(resultado, saida)
-        if isinstance(conversa, ComprasDaConversa) and inicio is not None:
-            conversa.inicio_minimo[destino] = inicio
+        duracao = get_duracao_do_trajeto(resultado)
+        if isinstance(conversa, ComprasDaConversa) and duracao is not None:
+            conversa.save_saida(saida)
+            conversa.duracoes[destino] = duracao
         return add_regra_de_horario(resultado, destino, saida, meio)
 
     return [comprar_agenda, comprar_bilheteria, comprar_trajeto]

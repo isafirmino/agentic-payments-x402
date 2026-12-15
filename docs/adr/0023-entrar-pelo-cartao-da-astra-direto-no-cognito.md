@@ -24,5 +24,7 @@ Substitui em parte o ADR 0016 (login só pela tela pronta e nenhum outro fluxo) 
 
 - Um XSS na página poderia ler a senha digitada. Por isso a página segue sem HTML vindo do agente, sem script de terceiros e sem Markdown externo.
 - O cliente do Cognito passa a aceitar `ALLOW_USER_PASSWORD_AUTH`, também para quem chamar o serviço fora da página. Cadastro fechado, senha forte, bloqueio por tentativas e resposta que não revela se o e-mail existe continuam valendo.
+- O token obtido assim traz o escopo `aws.cognito.signin.user.admin`: quem o roubasse poderia também mexer na própria conta da pessoa no Cognito, por até 1 hora. Ele fica só em memória, e a API continua usando apenas o `sub`.
+- **Sair** descarta o token do navegador; não há mais ida ao `/logout`, e o token não é revogado antes de vencer.
 - Os endereços de retorno e de saída do frontend saem do Cognito; fica só o da CLI.
 - Quem esquece a senha depende da operadora: não há recuperação na página.

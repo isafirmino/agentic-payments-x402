@@ -39,11 +39,11 @@ def list_sessoes_de_hoje(compras: ComprasDaConversa, hoje: str) -> Iterator[tupl
                 yield atracao, sessao
 
 
-def has_tempo(compras: ComprasDaConversa, atracao: str, horario: str) -> bool:
-    minimo = compras.inicio_minimo.get(atracao)
-    if minimo is None and compras.saida is not None:
-        minimo = compras.saida + FOLGA_SEM_TRAJETO_EM_MINUTOS
-    return minimo is None or parse_minutos(horario) >= minimo
+def has_tempo(compras: ComprasDaConversa, atracao: str, inicio: int, minuto_atual: int) -> bool:
+    if compras.saida is None:
+        return inicio > minuto_atual
+    duracao = compras.duracoes.get(atracao, FOLGA_SEM_TRAJETO_EM_MINUTOS)
+    return inicio > minuto_atual and inicio >= max(minuto_atual, compras.saida) + duracao
 
 
 def find_sessao(compras: ComprasDaConversa, atracao: str, horario: str, agora: datetime) -> dict[str, Any] | None:
@@ -51,7 +51,7 @@ def find_sessao(compras: ComprasDaConversa, atracao: str, horario: str, agora: d
     hoje = local.date().isoformat()
     for item, sessao in list_sessoes_de_hoje(compras, hoje):
         if item["id"] == atracao and sessao["horario"] == horario:
-            if horario <= local.strftime("%H:%M") or not has_tempo(compras, atracao, horario):
+            if not has_tempo(compras, atracao, parse_minutos(horario), local.hour * 60 + local.minute):
                 return None
             return {
                 "atracao": atracao,

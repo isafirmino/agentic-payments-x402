@@ -110,7 +110,9 @@ export function App({
   function showAcesso(): void {
     setChatAberto(false);
     setAcessoVirado(true);
-    document.getElementById('acesso')?.scrollIntoView({ block: 'center' });
+    const acesso = document.getElementById('acesso');
+    acesso?.scrollIntoView({ block: 'center' });
+    acesso?.querySelector('input')?.focus({ preventScroll: true });
   }
 
   function askAgente(pedido?: string): void {
@@ -120,8 +122,16 @@ export function App({
     setChatAberto(true);
   }
 
-  function finishSessao(): void {
+  function releasePedidos(): void {
     geracaoDaConversa.current += 1;
+    enviandoRef.current = false;
+    atualizandoRef.current = false;
+    setEnviando(false);
+    setAtualizandoResumo(false);
+  }
+
+  function finishSessao(): void {
+    releasePedidos();
     setToken(null);
     setSessaoExpirada(false);
     setChatAberto(false);
@@ -144,7 +154,7 @@ export function App({
     if (enviandoRef.current) {
       return;
     }
-    geracaoDaConversa.current += 1;
+    releasePedidos();
     setResumo(null);
     setTetoTexto(TETO_PADRAO_TEXTO);
     setMensagens([]);
@@ -198,8 +208,10 @@ export function App({
       const cliente = createClienteDaApi(enviar, config.config.apiUrl, token);
       await syncResumo(cliente, resumo.tarefaId, geracao);
     } finally {
-      atualizandoRef.current = false;
-      setAtualizandoResumo(false);
+      if (geracaoDaConversa.current === geracao) {
+        atualizandoRef.current = false;
+        setAtualizandoResumo(false);
+      }
     }
   }
 
@@ -321,8 +333,10 @@ export function App({
         await syncResumo(cliente, tarefaAtual, geracao);
       }
     } finally {
-      enviandoRef.current = false;
-      setEnviando(false);
+      if (geracaoDaConversa.current === geracao) {
+        enviandoRef.current = false;
+        setEnviando(false);
+      }
     }
   }
 

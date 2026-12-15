@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App.js';
@@ -154,5 +154,62 @@ describe('login no cartão da Astra', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Login' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Configuração incompleta.');
     expect(screen.getByRole('button', { name: 'Entrar' })).toBeDisabled();
+  });
+
+  it('Voltar cancela o login em andamento e devolve o foco', async () => {
+    let responder: (resposta: Response) => void = () => undefined;
+    const enviar = renderApp();
+    enviar.mockImplementationOnce(
+      () =>
+        new Promise<Response>((resolve) => {
+          responder = resolve;
+        }),
+    );
+    await fillLogin();
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
+    expect(screen.getByRole('button', { name: 'Acessar minha viagem' })).toHaveFocus();
+    await act(async () => {
+      responder(createJsonResponse(LOGIN_OK, 200));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument();
+    expect(enviar).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Login' }));
+    expect(screen.getByLabelText('E-mail')).toHaveValue('');
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
+  });
+
+  it('não mostra a quem entra depois o saldo que chegou atrasado', async () => {
+    let responder: (resposta: Response) => void = () => undefined;
+    const enviar = renderApp([LOGIN_OK, 200]);
+    enviar
+      .mockImplementationOnce(
+        () =>
+          new Promise<Response>((resolve) => {
+            responder = resolve;
+          }),
+      )
+      .mockResolvedValueOnce(createJsonResponse(LOGIN_OK, 200))
+      .mockResolvedValueOnce(createJsonResponse({ saldoCentavos: 30_000, reservas: [] }, 200));
+    await fillLogin();
+    await userEvent.click(await screen.findByRole('button', { name: 'Sair' }));
+    await fillLogin();
+    expect(await screen.findByText('R$ 300,00')).toBeInTheDocument();
+    await act(async () => {
+      responder(createJsonResponse(PASSAGEIRO, 200));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(screen.getByText('R$ 300,00')).toBeInTheDocument();
+  });
+
+  it('recusa nova senha com espaço na ponta, sem alterá-la', async () => {
+    const user = userEvent.setup();
+    const enviar = renderApp([DESAFIO, 200]);
+    await fillLogin();
+    await user.type(await screen.findByLabelText('Nova senha'), 'troca-de-teste ');
+    await user.type(screen.getByLabelText('Repita a nova senha'), 'troca-de-teste ');
+    await user.click(screen.getByRole('button', { name: 'Entrar' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('não pode começar nem terminar');
+    expect(enviar).toHaveBeenCalledTimes(1);
   });
 });

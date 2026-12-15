@@ -45,6 +45,18 @@ export function usePassageiro(onSessaoExpirada: () => void) {
     }
   }
 
+  async function refreshSaldo(cliente: ClienteDaApi): Promise<void> {
+    const atual = geracao.current;
+    ocupado.current = true;
+    const resultado = await cliente.getPassageiro();
+    if (geracao.current === atual) {
+      ocupado.current = false;
+      if (resultado.ok) {
+        setPassageiro(resultado.passageiro);
+      }
+    }
+  }
+
   return {
     passageiro,
     erro,
@@ -60,6 +72,9 @@ export function usePassageiro(onSessaoExpirada: () => void) {
         () => cliente.createReserva(tarefaId, ofertaId),
         (mensagem, incerto) => {
           setErroDaOferta({ ofertaId, mensagem: incerto ? ERRO_SEM_CONFIRMACAO : mensagem });
+          if (!incerto) {
+            void refreshSaldo(cliente);
+          }
         },
       ),
     cancelReserva: (cliente: ClienteDaApi, reservaId: string) =>

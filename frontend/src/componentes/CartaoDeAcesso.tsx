@@ -59,20 +59,25 @@ export function CartaoDeAcesso({
   const [erro, setErro] = useState<string | null>(config.ok ? null : config.erro);
   const [processando, setProcessando] = useState(false);
   const processandoRef = useRef(false);
-  const montado = useRef(true);
+  const tentativa = useRef(0);
+  const voltou = useRef(false);
+  const botaoDeAcesso = useRef<HTMLButtonElement>(null);
   const formulario = useRef<HTMLFormElement>(null);
 
-  useEffect(() => {
-    montado.current = true;
-    return () => {
-      montado.current = false;
-    };
-  }, []);
+  useEffect(
+    () => () => {
+      tentativa.current += 1;
+    },
+    [],
+  );
 
   const etapa = desafio?.tipo ?? 'entrada';
   useEffect(() => {
     if (virado) {
       formulario.current?.querySelector('input')?.focus({ preventScroll: true });
+    } else if (voltou.current) {
+      voltou.current = false;
+      botaoDeAcesso.current?.focus({ preventScroll: true });
     }
   }, [virado, etapa]);
 
@@ -105,6 +110,12 @@ export function CartaoDeAcesso({
       setErro('As duas senhas precisam ser iguais.');
       return;
     }
+    if (desafio?.tipo === 'nova_senha' && resposta !== resposta.trim()) {
+      setErro('A senha não pode começar nem terminar com espaço.');
+      return;
+    }
+    tentativa.current += 1;
+    const atual = tentativa.current;
     processandoRef.current = true;
     setProcessando(true);
     setErro(null);
@@ -112,8 +123,8 @@ export function CartaoDeAcesso({
       desafio === null
         ? await startLogin(enviar, config.config, email.trim(), senha)
         : await answerDesafio(enviar, config.config, desafio, resposta.trim());
-    processandoRef.current = false;
-    if (montado.current) {
+    if (tentativa.current === atual) {
+      processandoRef.current = false;
       setProcessando(false);
       finishTentativa(resultado);
     }
@@ -125,6 +136,11 @@ export function CartaoDeAcesso({
   }
 
   function turnDeVolta(): void {
+    tentativa.current += 1;
+    processandoRef.current = false;
+    voltou.current = true;
+    setProcessando(false);
+    setEmail('');
     setDesafio(null);
     setSenha('');
     setResposta('');
@@ -149,6 +165,7 @@ export function CartaoDeAcesso({
             <li>Gostou? Toque em Reservar. O valor só sai do saldo com a sua confirmação.</li>
           </ol>
           <button
+            ref={botaoDeAcesso}
             type="button"
             className="botao-sol"
             onClick={() => {

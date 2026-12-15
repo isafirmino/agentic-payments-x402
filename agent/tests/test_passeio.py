@@ -4,20 +4,20 @@ from typing import Any
 
 import pytest
 
-from agente.ferramentas import CHAVE_DO_CACHE, ComprasDaConversa
-from agente.horario import get_inicio_minimo
-from agente.passeio import CHAVE_DO_PASSEIO, PasseioDaConversa, create_indicar_passeio, find_sessao, format_reais
+from agente.buyer import ClienteDoBuyer
+from agente.ferramentas import (
+    CHAVE_DA_TAREFA,
+    CHAVE_DO_CACHE,
+    ComprasDaConversa,
+    create_ferramentas_de_compra,
+)
+from agente.horario import get_duracao_do_trajeto
+from agente.passeio import CHAVE_DO_PASSEIO, PasseioDaConversa, create_indicar_passeio, format_reais
 from agente.prompt import build_prompt
-from tests.apoio import read_contrato
+from tests.apoio import BUYER, BuyerDoRoteiro, ContextoFalso, create_cliente, read_contrato
 
 DADO = read_contrato("dados/bilheteria.json")["dado"]
 MEIO_DIA = datetime(2026, 12, 14, 15, tzinfo=UTC)
-
-
-class ContextoFalso:
-    def __init__(self, estado: dict[str, Any]) -> None:
-        self.invocation_state = estado
-        self.tool_use = {"toolUseId": "uso_1"}
 
 
 def run(
@@ -70,21 +70,70 @@ def test_recusa_sem_mostrar_cartao(extra: dict[str, Any], tipo: str) -> None:
 
 
 @pytest.mark.parametrize(
-    ("saida", "minimo", "serve"),
+    ("saidas", "agora", "serve"),
     [
-        (None, {}, True),
-        (14 * 60, {}, True),
-        (14 * 60 + 1, {}, False),
-        (15 * 60, {"barco-baia": 960}, True),
-        (15 * 60, {"barco-baia": 961}, False),
+        (["14:00"], MEIO_DIA, True),
+        (["14:01"], MEIO_DIA, False),
+        (["14:00", None], datetime(2026, 12, 14, 18, 50, tzinfo=UTC), False),
+        (["15:30", None], MEIO_DIA, False),
     ],
 )
-def test_so_mostra_sessao_que_da_tempo(saida: int | None, minimo: dict[str, int], serve: bool) -> None:
-    compras = ComprasDaConversa()
-    compras.resultados["bilheteria"] = json.dumps({"fonte": "bilheteria", "dado": DADO})
-    compras.saida = saida
-    compras.inicio_minimo.update(minimo)
-    assert (find_sessao(compras, "barco-baia", "16:00", MEIO_DIA) is not None) is serve
+def test_cartao_respeita_a_saida_dita_nas_compras(saidas: list[str | None], agora: datetime, serve: bool) -> None:
+    assert run_compras(saidas, [], agora) is serve
+
+
+@pytest.mark.parametrize(
+    ("saida", "agora", "serve"),
+    [
+        ("15:15", MEIO_DIA, True),
+        ("15:16", MEIO_DIA, False),
+        ("15:00", datetime(2026, 12, 14, 18, 16, tzinfo=UTC), False),
+    ],
+)
+def test_cartao_usa_o_trajeto_comprado_mesmo_depois_de_outra_consulta(saida: str, agora: datetime, serve: bool) -> None:
+    assert run_compras([saida], [saida], agora) is serve
+
+
+def run_compras(saidas: list[str | None], trajetos: list[str], agora: datetime) -> bool:
+    buyer = BuyerDoRoteiro()
+    cliente = ClienteDoBuyer(BUYER, create_cliente(buyer.responder))
+    ferramentas: dict[str, Any] = {
+        item.tool_name: item for item in create_ferramentas_de_compra(cliente, lambda: agora)
+    }
+    estado = {
+        CHAVE_DA_TAREFA: "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+        CHAVE_DO_CACHE: ComprasDaConversa(),
+        CHAVE_DO_PASSEIO: PasseioDaConversa(100_000),
+    }
+    contexto = ContextoFalso(estado)
+    for rota in ("bilheteria", "bilheteria", "mobilidade"):
+        buyer.queue_resposta(rota, 200, build_compra_do_buyer(rota))
+
+    def buy_bilheteria(saida: str | None) -> None:
+        ferramentas["comprar_bilheteria"](tool_context=contexto, tipo="barco", pessoas=4, saida=saida)
+
+    for saida in saidas:
+        buy_bilheteria(saida)
+    for saida in trajetos:
+        ferramentas["comprar_trajeto"](
+            tool_context=contexto, origem="museu-historico", destino="barco-baia", saida=saida
+        )
+        buy_bilheteria(saida)
+    resultado = create_indicar_passeio(lambda: agora)(  # type: ignore[operator]
+        tool_context=contexto, atracao="barco-baia", horario="16:00", pessoas=4
+    )
+    return "cartao" in json.loads(resultado)
+
+
+def build_compra_do_buyer(rota: str) -> dict[str, Any]:
+    return {
+        "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+        "valor": "30000",
+        "estado": "confirmada",
+        "hash": f"0x{'11' * 32}",
+        "saldoDisponivel": "20000",
+        "dado": read_contrato(f"dados/{rota}.json")["dado"],
+    }
 
 
 def test_saldo_igual_ao_total_serve() -> None:
@@ -106,11 +155,11 @@ def test_saldo_entra_no_prompt_em_reais() -> None:
 @pytest.mark.parametrize(
     ("resultado", "esperado"),
     [
-        ({"dado": {"trajetos": [{"duracaoMinutos": 45}, {"duracaoMinutos": 70}]}}, 14 * 60 + 45),
-        ({"dado": {"trajetos": []}}, 38 * 60),
-        ({"erro": {"tipo": "orcamento"}}, 16 * 60),
+        ({"dado": {"trajetos": [{"duracaoMinutos": 45}, {"duracaoMinutos": 70}]}}, 45),
+        ({"dado": {"trajetos": []}}, 24 * 60),
+        ({"erro": {"tipo": "orcamento"}}, 120),
         ({"erro": {"tipo": "pedido_invalido"}}, None),
     ],
 )
-def test_inicio_minimo_vem_do_trajeto_ou_da_folga(resultado: dict[str, Any], esperado: int | None) -> None:
-    assert get_inicio_minimo(json.dumps(resultado), "14:00") == esperado
+def test_duracao_vem_do_trajeto_ou_da_folga(resultado: dict[str, Any], esperado: int | None) -> None:
+    assert get_duracao_do_trajeto(json.dumps(resultado)) == esperado
