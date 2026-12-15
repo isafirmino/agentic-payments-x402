@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -12,6 +12,21 @@ MINUTOS_DO_DIA = 24 * 60
 CHAVE_DA_REGRA = "regraDeHorario"
 ERROS_SEM_CONSULTA = {"pedido_invalido", "consulta_recusada", "sem_tarefa", "compra_em_andamento"}
 NOMES_DOS_MEIOS: dict[Meio, str] = {"carro": "de carro", "onibus": "de ônibus", "a-pe": "a pé"}
+
+
+DIAS_DA_SEMANA = (
+    "segunda-feira",
+    "terça-feira",
+    "quarta-feira",
+    "quinta-feira",
+    "sexta-feira",
+    "sábado",
+    "domingo",
+)
+
+
+def describe_dia(dia: date) -> str:
+    return f"{DIAS_DA_SEMANA[dia.weekday()]}, {dia.isoformat()}"
 
 
 def parse_minutos(horario: str) -> int:
@@ -105,10 +120,11 @@ def describe_falta_de_sessao(havia_sessao: bool, partida: int) -> str:
     return "Não há sessão com vagas hoje para este pedido"
 
 
-def describe_dia_sem_opcao(havia_sessao: bool, partida: int, amanha: str) -> str:
+def describe_dia_sem_opcao(havia_sessao: bool, partida: int, amanha: date) -> str:
     return (
         f"{describe_falta_de_sessao(havia_sessao, partida)}, em nenhum tipo de passeio. Antes de responder, use "
-        f"comprar_agenda com data {amanha}. Diga que hoje não há mais opção e ofereça até três de amanhã, com horário "
+        f"comprar_agenda com data {amanha.isoformat()}. Diga que hoje não há mais opção e ofereça no máximo três "
+        f"passeios de amanhã ({describe_dia(amanha)}), com horário "
         "e preço base, avisando que as vagas só podem ser confirmadas no próprio dia."
     )
 
@@ -166,7 +182,7 @@ def add_regra_da_bilheteria(
             f"ele prefere. {describe_regra_da_bilheteria(list_sessoes(pedidas), partida, saida is not None)}"
         )
     else:
-        amanha = (local.date() + timedelta(days=1)).isoformat()
+        amanha = local.date() + timedelta(days=1)
         regra = describe_dia_sem_opcao(bool(list_sessoes(com_vagas)), partida, amanha)
     pessoas = dado["pessoas"] if filtro.pessoas is None else filtro.pessoas
     entregue = {**dado, "pessoas": pessoas, "atracoes": pedidas}
