@@ -4,11 +4,18 @@ import type { Ambiente } from './ambiente.js';
 
 export type EscreverLog = (linha: string) => void;
 
-const CAMINHO_DA_TAREFA = /^\/tarefas\/([^/]+)(\/mensagens)?$/;
+const CAMINHO_DA_TAREFA = /^\/tarefas\/([^/]+)(\/mensagens|\/reservas)?$/;
+const CAMINHO_DO_CANCELAMENTO = /^\/passageiro\/reservas\/[^/]+\/cancelamento$/;
 
 export function describeCaminho(caminho: string): { rota: string; tarefaId?: string } {
   if (caminho === '/tarefas') {
     return { rota: '/tarefas' };
+  }
+  if (caminho === '/passageiro') {
+    return { rota: '/passageiro' };
+  }
+  if (CAMINHO_DO_CANCELAMENTO.test(caminho)) {
+    return { rota: '/passageiro/reservas/{id}/cancelamento' };
   }
   const [, id, mensagens = ''] = CAMINHO_DA_TAREFA.exec(caminho) ?? [];
   if (id === undefined) {

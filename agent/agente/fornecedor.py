@@ -18,6 +18,10 @@ TipoDeErroDaFerramenta = Literal[
     "compra_em_andamento",
     "dado_invalido",
     "sem_tarefa",
+    "indicacao_indisponivel",
+    "sessao_invalida",
+    "sem_vagas",
+    "saldo_insuficiente",
 ]
 
 

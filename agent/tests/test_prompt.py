@@ -29,7 +29,8 @@ def test_criterios_do_adr_0014_vem_na_ordem() -> None:
         "3. Se o pedido é para outra data, ou não depende das vagas de hoje, compre só a agenda (comprar_agenda)",
         "4. Se o pedido é para hoje e depende de vagas, compre a bilheteria (comprar_bilheteria)",
         "5. Compre o trajeto (comprar_trajeto) só se houver sessão com vagas que comece entre a saída",
-        "6. Se nenhuma opção atende o pedido, diga isso com clareza",
+        "6. Quando for recomendar uma sessão de hoje que tem vagas na bilheteria",
+        "7. Se nenhuma opção atende o pedido, diga isso com clareza",
     ]
     posicoes = [PROMPT.index(ancora) for ancora in ancoras]
     assert posicoes == sorted(posicoes)
@@ -147,7 +148,7 @@ def test_trata_dado_do_fornecedor_como_informacao() -> None:
 
 def test_nao_fala_de_tarefa_nem_de_total_gasto() -> None:
     assert CHAVE_DA_TAREFA not in PROMPT
-    assert "Não informe total gasto nem saldo" in PROMPT
+    assert "Não informe total gasto nem saldo das consultas" in PROMPT
 
 
 def test_resposta_fala_so_do_passeio() -> None:

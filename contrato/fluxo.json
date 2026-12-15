@@ -56,6 +56,72 @@
           }
         }
       ]
+    },
+    {
+      "nome": "turno_com_oferta",
+      "eventos": [
+        {
+          "etapa": {
+            "id": 1,
+            "acao": "bilheteria",
+            "consulta": {
+              "tipo": "barco",
+              "pessoas": 4
+            },
+            "situacao": "iniciada"
+          }
+        },
+        {
+          "etapa": {
+            "id": 1,
+            "acao": "bilheteria",
+            "consulta": {
+              "tipo": "barco",
+              "pessoas": 4
+            },
+            "situacao": "paga",
+            "valor": "30000",
+            "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+          }
+        },
+        {
+          "texto": "Recomendo o barco das 16:00. Para garantir, toque em Reservar."
+        },
+        {
+          "fim": {
+            "erro": null,
+            "resumo": {
+              "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+              "teto": "50000",
+              "disponivel": "20000",
+              "reservado": "0",
+              "gastoConfirmado": "30000",
+              "compras": [
+                {
+                  "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                  "rota": "bilheteria",
+                  "valor": "30000",
+                  "estado": "confirmada",
+                  "criadaEm": "2026-12-14T16:05:00.000Z",
+                  "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+                }
+              ],
+              "avisos": []
+            },
+            "oferta": {
+              "atracao": "barco-baia",
+              "nome": "Passeio de barco pela baía",
+              "data": "2026-12-14",
+              "horario": "16:00",
+              "pessoas": 4,
+              "vagas": 8,
+              "precoPorPessoaCentavos": 13200,
+              "id": "1c9d4d5e-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+              "totalCentavos": 52800
+            }
+          }
+        }
+      ]
     }
   ]
 }

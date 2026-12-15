@@ -16,6 +16,7 @@ from agente.catalogo import create_consultar_catalogo
 from agente.config import Config
 from agente.etapas import Etapa, RegistroDeEtapas
 from agente.ferramentas import CHAVE_DA_TAREFA, CHAVE_DO_CACHE, ComprasDaConversa, create_ferramentas_de_compra
+from agente.passeio import CHAVE_DO_PASSEIO, PasseioDaConversa, create_indicar_passeio
 from agente.prompt import build_prompt
 
 TEMPERATURA = 0.2
@@ -25,10 +26,11 @@ TEMPERATURA = 0.2
 class Conversa:
     tarefa_id: str
     compras: ComprasDaConversa = field(default_factory=ComprasDaConversa)
+    passeio: PasseioDaConversa = field(default_factory=PasseioDaConversa)
 
 
 def build_estado_do_turno(conversa: Conversa) -> dict[str, Any]:
-    return {CHAVE_DA_TAREFA: conversa.tarefa_id, CHAVE_DO_CACHE: conversa.compras}
+    return {CHAVE_DA_TAREFA: conversa.tarefa_id, CHAVE_DO_CACHE: conversa.compras, CHAVE_DO_PASSEIO: conversa.passeio}
 
 
 def get_agora() -> datetime:
@@ -42,6 +44,7 @@ def create_ferramentas(
     return [
         create_consultar_catalogo(config.url_do_seller, cliente_http),
         *create_ferramentas_de_compra(cliente_do_buyer, relogio),
+        create_indicar_passeio(relogio),
     ]
 
 
@@ -56,7 +59,8 @@ def create_modelo(config: Config, sessao: boto3.Session) -> BedrockModel:
 async def stream_turno(
     agente: Agent, conversa: Conversa, texto: str, relogio: Callable[[], datetime] = get_agora
 ) -> AsyncGenerator[str | Etapa]:
-    agente.system_prompt = build_prompt(relogio())
+    conversa.passeio.oferta = None
+    agente.system_prompt = build_prompt(relogio(), conversa.passeio.saldo_centavos)
     anteriores = list(agente.messages)
     registro = RegistroDeEtapas(conversa.compras)
     fluxo = agente.stream_async(texto, invocation_state=build_estado_do_turno(conversa))

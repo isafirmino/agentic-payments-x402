@@ -47,3 +47,4 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0019](0019-tornar-mfa-opcional-no-cognito.md) | Tornar MFA opcional no Cognito | aceita |
 | [0020](0020-publicar-servicos-com-function-urls-e-agentcore.md) | Publicar serviços com Lambda Function URLs, ECR e Bedrock AgentCore | aceita |
 | [0021](0021-transmitir-a-resposta-e-as-etapas-do-agente.md) | Transmitir a resposta e as etapas do agente | aceita |
+| [0022](0022-reservar-passeio-simulado-com-saldo-em-reais.md) | Reservar passeio simulado com saldo em reais e confirmação do passageiro | aceita |

@@ -66,19 +66,33 @@ O `POST /tarefas` não é idempotente: cada pedido cria uma tarefa. Criar uma ta
 
 Com `Accept: text/event-stream`, o `POST` de mensagem responde em SSE ([ADR 0021](../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)), um JSON por linha `data:`, com exemplo em [`fluxo.json`](fluxo.json):
 
-| Evento                  | Conteúdo                                                            |
-| ----------------------- | ------------------------------------------------------------------- |
-| `{texto}`               | Trecho da resposta, na ordem                                        |
-| `{etapa}`               | Início ou fim de uma consulta do agente, no formato descrito abaixo |
-| `{fim: {erro, resumo}}` | Último evento. `erro` é `null` ou o mesmo objeto do `502`           |
+| Evento                           | Conteúdo                                                            |
+| -------------------------------- | ------------------------------------------------------------------- |
+| `{texto}`                        | Trecho da resposta, na ordem                                        |
+| `{etapa}`                        | Início ou fim de uma consulta do agente, no formato descrito abaixo |
+| `{fim: {erro, resumo, oferta?}}` | Último evento. `erro` é `null` ou o mesmo objeto do `502`           |
 
 Falha antes do primeiro evento usa os status da tabela acima. Fluxo sem `fim` foi cortado e conta como resultado incerto.
 
 `pergunta` tem de 1 a 2000 caracteres. `resposta` é texto escrito pelo modelo: o cliente a exibe como texto, nunca como HTML.
 
+### Saldo e reserva de passeio
+
+Saldo e preços em centavos de real, fictícios e separados do USDC das consultas ([ADR 0022](../docs/adr/0022-reservar-passeio-simulado-com-saldo-em-reais.md)).
+
+| Pedido                                        | Corpo        | Resposta                          |
+| --------------------------------------------- | ------------ | --------------------------------- |
+| `GET /passageiro`                             | —            | `200` `{saldoCentavos, reservas}` |
+| `POST /tarefas/{tarefaId}/reservas`           | `{ofertaId}` | `201` com o passageiro atualizado |
+| `POST /passageiro/reservas/{id}/cancelamento` | —            | `200` com o passageiro atualizado |
+
+A resposta da mensagem (JSON ou `fim`) traz `oferta` quando o agente mostrou um cartão de passeio. O cliente manda só o id: preço e total são da API. Repetir a reserva da mesma oferta devolve o estado atual, sem cobrar de novo.
+
+As recusas têm `tipo` `reserva`: `404` para `oferta_inexistente` e `reserva_inexistente`; `409` para `oferta_vencida`, `saldo_insuficiente`, `reserva_cancelada`, `limite_de_reservas` e `conflito`.
+
 ## Invocação do agente
 
-[`agente.json`](agente.json) é o contrato entre a API e o container do agente (`POST /invocations`). O vitest da API e o pytest do agente conferem os exemplos. A resposta é um fluxo SSE: trechos de texto, eventos `{etapa}`, um evento `{erro}` se o turno falhar e, no fim, `{resumo}`. Fluxo sem `resumo` no fim foi cortado e conta como falha, exceto em `turno_em_andamento`.
+[`agente.json`](agente.json) é o contrato entre a API e o container do agente (`POST /invocations`). O vitest da API e o pytest do agente conferem os exemplos. A resposta é um fluxo SSE: trechos de texto, eventos `{etapa}`, um evento `{erro}` se o turno falhar, `{oferta}` se o agente indicou um passeio e, no fim, `{resumo}`. `saldoCentavos` é opcional no pedido; sem ele, o agente não indica passeio. Fluxo sem `resumo` no fim foi cortado e conta como falha, exceto em `turno_em_andamento`.
 
 Cada `etapa` tem `id` (a ordem no turno), `acao` (`catalogo`, `agenda`, `bilheteria` ou `mobilidade`), `consulta` (só parâmetros no formato conhecido) e `situacao`. A etapa chega como `iniciada` e depois com o desfecho; consultas pedidas juntas recebem o desfecho juntas. Uma etapa ainda `iniciada` quando o fluxo acaba não teve desfecho conhecido: o cliente a trata como incerta e olha o resumo. `valor` e `reservaId` vêm quando o buyer registrou a compra.
 

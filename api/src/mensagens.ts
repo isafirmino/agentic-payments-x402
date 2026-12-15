@@ -13,6 +13,9 @@ import type { Ambiente } from './ambiente.js';
 import { readCorpo } from './corpo.js';
 import { respondErro, respondPedidoInvalido } from './erro.js';
 import type { Erro } from './erro.js';
+import { saveOferta } from './oferta.js';
+import type { Oferta } from './oferta.js';
+import { getPassageiro } from './passageiro.js';
 import { buildResumo } from './resumo.js';
 import type { ResumoDaTarefa } from './resumo.js';
 
@@ -52,17 +55,25 @@ async function readResumoGravado(
   return { ...resumo, avisos: [...resumo.avisos, AVISO_SEM_CONFERENCIA] };
 }
 
+export interface DependenciasDaMensagem {
+  dynamo: ClienteDynamo;
+  invocar: InvocarAgente;
+  agora: () => Date;
+}
+
 interface DesfechoDoTurno {
   erro: Erro | null;
   resposta: string;
   resumo: ResumoDaTarefa | null;
+  oferta?: Oferta;
 }
 
 async function finishTurno(
   c: Context<Ambiente>,
-  dynamo: ClienteDynamo,
+  dependencias: DependenciasDaMensagem,
   turno: ResultadoDoTurno,
 ): Promise<DesfechoDoTurno> {
+  const { dynamo, agora } = dependencias;
   const resumo = turno.resumo ?? (await readResumoGravado(dynamo, c.get('tarefa').id));
   const detalhe = resumo === null ? { detalhe: 'resumo_indisponivel' } : {};
   if (!turno.ok) {
@@ -77,26 +88,34 @@ async function finishTurno(
   if (resumo === null) {
     c.set('recusa', { tipo: 'indisponivel', motivo: 'tabela', ...detalhe });
   }
-  return { erro: null, resposta: turno.resposta, resumo };
+  const desfecho = { erro: null, resposta: turno.resposta, resumo };
+  if (turno.oferta === undefined) {
+    return desfecho;
+  }
+  const gravada = await saveOferta(dynamo, c.get('tarefa').id, turno.oferta, agora());
+  if (!gravada.ok) {
+    c.set('recusa', { tipo: 'indisponivel', motivo: 'tabela', detalhe: 'oferta_nao_gravada' });
+    return desfecho;
+  }
+  return { ...desfecho, oferta: gravada.oferta };
 }
 
 async function respondTurno(
   c: Context<Ambiente>,
-  dynamo: ClienteDynamo,
+  dependencias: DependenciasDaMensagem,
   turno: ResultadoDoTurno,
 ): Promise<Response> {
   if (!turno.ok && turno.motivo === 'turno_em_andamento') {
     const { motivo } = turno;
     return respondErro(c, 409, { tipo: 'agente', motivo, mensagem: MENSAGENS[motivo] });
   }
-  const { erro, resposta, resumo } = await finishTurno(c, dynamo, turno);
-  return erro === null ? c.json({ resposta, resumo }) : c.json({ erro, resumo }, 502);
+  const { erro, resposta, ...resto } = await finishTurno(c, dependencias, turno);
+  return erro === null ? c.json({ resposta, ...resto }) : c.json({ erro, ...resto }, 502);
 }
 
 async function streamTurno(
   c: Context<Ambiente>,
-  dynamo: ClienteDynamo,
-  invocar: InvocarAgente,
+  dependencias: DependenciasDaMensagem,
   pedido: PedidoDoTurno,
 ): Promise<Response> {
   const codificador = new TextEncoder();
@@ -116,20 +135,20 @@ async function streamTurno(
   const primeiroEvento = new Promise<'fluxo'>((resolve) => {
     startFluxo = resolve;
   });
-  const turno = invocar(pedido, (evento) => {
+  const turno = dependencias.invocar(pedido, (evento) => {
     writeEvento(evento);
     startFluxo('fluxo');
   });
   const inicio = await Promise.race([primeiroEvento, turno]);
   if (inicio !== 'fluxo' && !inicio.ok) {
-    return respondTurno(c, dynamo, inicio);
+    return respondTurno(c, dependencias, inicio);
   }
   c.set(
     'fluxo',
     turno
-      .then((resultado) => finishTurno(c, dynamo, resultado))
-      .then(({ erro, resumo }) => {
-        writeEvento({ fim: { erro, resumo } });
+      .then((resultado) => finishTurno(c, dependencias, resultado))
+      .then(({ erro, resumo, oferta }) => {
+        writeEvento({ fim: { erro, resumo, ...(oferta === undefined ? {} : { oferta }) } });
       })
       .catch((erro: unknown) => {
         c.set('recusa', {
@@ -149,8 +168,7 @@ async function streamTurno(
 
 export async function sendMensagem(
   c: Context<Ambiente>,
-  dynamo: ClienteDynamo,
-  invocar: InvocarAgente,
+  dependencias: DependenciasDaMensagem,
 ): Promise<Response> {
   const leitura = await readCorpo(c);
   if (!leitura.ok) {
@@ -165,9 +183,14 @@ export async function sendMensagem(
       'O pedido aceita só o campo pergunta, com texto de 1 a 2000 caracteres.',
     );
   }
-  const pedido = { tarefaId: c.get('tarefa').id, pergunta: corpo.data.pergunta };
+  const passageiro = await getPassageiro(dependencias.dynamo, c.get('usuarioId'));
+  const pedido = {
+    tarefaId: c.get('tarefa').id,
+    pergunta: corpo.data.pergunta,
+    ...(passageiro.ok ? { saldoCentavos: passageiro.passageiro.saldoCentavos } : {}),
+  };
   if (c.req.header('Accept')?.includes('text/event-stream') === true) {
-    return streamTurno(c, dynamo, invocar, pedido);
+    return streamTurno(c, dependencias, pedido);
   }
-  return respondTurno(c, dynamo, await invocar(pedido));
+  return respondTurno(c, dependencias, await dependencias.invocar(pedido));
 }

@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 LIMITE_DE_SESSOES = 100
 TAMANHO_MAXIMO_DA_PERGUNTA = 2000
 TAMANHO_MAXIMO_DA_SESSAO = 256
+SALDO_MAXIMO_EM_CENTAVOS = 1_000_000_000
 CABECALHOS_DE_NAVEGADOR = frozenset({b"origin", b"sec-fetch-site"})
 
 TipoDeErroDoApp = Literal[
@@ -49,6 +50,9 @@ class PedidoDoTurno(BaseModel):
     pergunta: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=TAMANHO_MAXIMO_DA_PERGUNTA)
     ]
+    saldo_centavos: Annotated[int, Field(ge=0, le=SALDO_MAXIMO_EM_CENTAVOS)] | None = Field(
+        default=None, alias="saldoCentavos"
+    )
 
 
 @dataclass
@@ -85,18 +89,23 @@ async def build_evento_de_resumo(cliente: ClienteDoBuyer, tarefa_id: str) -> dic
     return {"resumo": resultado.model_dump(by_alias=True, exclude_none=True)}
 
 
-async def stream_resposta(sessao: Sessao, pergunta: str, cliente: ClienteDoBuyer) -> AsyncIterator[Trecho]:
+async def stream_resposta(
+    sessao: Sessao, pergunta: str, cliente: ClienteDoBuyer, saldo_centavos: int | None = None
+) -> AsyncIterator[Trecho]:
     if sessao.ocupada:
         yield build_erro_do_app(
             "turno_em_andamento", "Esta conversa já está respondendo a outra pergunta. Espere a resposta."
         )
         return
     sessao.ocupada = True
+    sessao.conversa.passeio.saldo_centavos = saldo_centavos
     try:
         try:
             async with aclosing(stream_turno(sessao.agente, sessao.conversa, pergunta)) as trechos:
                 async for trecho in trechos:
                     yield trecho if isinstance(trecho, str) else {"etapa": trecho}
+            if sessao.conversa.passeio.oferta is not None:
+                yield {"oferta": sessao.conversa.passeio.oferta}
         except Exception as erro:
             logger.warning("turno interrompido: %s", type(erro).__name__)
             yield build_erro_do_app(
@@ -144,8 +153,8 @@ def create_app(
             return build_resposta_de_erro(
                 400,
                 "pedido_invalido",
-                "O pedido precisa ter só tarefaId (UUID) e pergunta "
-                f"(texto de 1 a {TAMANHO_MAXIMO_DA_PERGUNTA} caracteres).",
+                "O pedido precisa ter só tarefaId (UUID), pergunta "
+                f"(texto de 1 a {TAMANHO_MAXIMO_DA_PERGUNTA} caracteres) e, se houver, saldoCentavos (inteiro).",
             )
         try:
             sessao = find_sessao(sessao_id, pedido.tarefa_id)
@@ -156,7 +165,7 @@ def create_app(
             return build_resposta_de_erro(
                 409, "tarefa_diferente", "Esta conversa já pertence a outra tarefa. Comece uma conversa nova."
             )
-        return stream_resposta(sessao, pedido.pergunta, cliente_do_buyer)
+        return stream_resposta(sessao, pedido.pergunta, cliente_do_buyer, pedido.saldo_centavos)
 
     return app
 

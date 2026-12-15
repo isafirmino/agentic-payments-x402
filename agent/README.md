@@ -100,6 +100,8 @@ A checagem pega o erro comum, o perfil errado, mas não prova que o perfil não 
 | `comprar_bilheteria` | 0,03 USDC | Sessões de hoje com preço final e vagas (`atracao` ou `tipo`; `pessoas`)                                       |
 | `comprar_trajeto`    | 0,02 USDC | Duração e chegada entre dois lugares (`origem`, `destino`, `saida`; `meio`)                                    |
 
+A ferramenta gratuita `indicar_passeio` (`agente/passeio.py`) mostra ao viajante o cartão com o botão Reservar. Preço, vagas e nome vêm da bilheteria comprada na conversa, e o código recusa o que passa do saldo enviado pela API. Ela não reserva: quem confirma é a pessoa ([ADR 0022](../docs/adr/0022-reservar-passeio-simulado-com-saldo-em-reais.md)).
+
 O resultado do `comprar_trajeto` traz também `regraDeHorario`, calculada pelo código (`agente/horario.py`): com o trajeto, a partir de que horas uma sessão serve, por meio de transporte; sem ele, só sessões com 2 horas ou mais de folga. Na execução real, o modelo errava essa comparação quando ela ficava só no prompt.
 
 Todo dado que vem do seller passa por um esquema antes de chegar ao modelo:

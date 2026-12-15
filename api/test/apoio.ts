@@ -169,11 +169,37 @@ export function buildItemDaReserva(extra: Item = {}): Item {
   };
 }
 
+export const OFERTA = '1c9d4d5e-3b7d-4bad-9bdd-2b0d7b3dcb6d';
+export const AGORA = new Date('2026-12-14T16:00:00.000Z');
+
+export function buildItemDaOferta(extra: Item = {}): Item {
+  return {
+    pk: `TAREFA#${TAREFA}`,
+    sk: `OFERTA#${OFERTA}`,
+    atracao: 'barco-baia',
+    nome: 'Passeio de barco pela baía',
+    data: '2026-12-14',
+    horario: '16:00',
+    pessoas: 4,
+    vagas: 8,
+    precoPorPessoaCentavos: 13_200,
+    ...extra,
+  };
+}
+
+function checkCondicao(entrada: Record<string, unknown>, atual: Item | undefined): boolean {
+  const valores = (entrada.ExpressionAttributeValues ?? {}) as Record<string, unknown>;
+  return entrada.ConditionExpression === 'versao = :versao'
+    ? atual?.versao === valores[':versao']
+    : atual === undefined;
+}
+
 export function createDynamoFalso(): DynamoFalso {
   const falso: DynamoFalso = {
     itens: [
       buildItemDaTarefa(TAREFA, USUARIO),
       buildItemDaReserva(),
+      buildItemDaOferta(),
       buildItemDaTarefa(TAREFA_DE_OUTRO, OUTRO_USUARIO),
     ],
     comandos: [],
@@ -191,7 +217,18 @@ export function createDynamoFalso(): DynamoFalso {
           return Promise.reject(new Error('Tabela errada.'));
         }
         if (tipo === 'Put') {
-          falso.itens.push(entrada.Item as Item);
+          const novo = entrada.Item as Item;
+          const indice = falso.itens.findIndex(({ pk, sk }) => pk === novo.pk && sk === novo.sk);
+          if (!checkCondicao(entrada, falso.itens[indice])) {
+            const conflito = new Error('Condição não atendida.');
+            conflito.name = 'ConditionalCheckFailedException';
+            return Promise.reject(conflito);
+          }
+          if (indice === -1) {
+            falso.itens.push(novo);
+          } else {
+            falso.itens[indice] = novo;
+          }
           return Promise.resolve({});
         }
         if (tipo === 'Get') {
@@ -283,6 +320,7 @@ export function createCenario(
     dynamo: dynamo.cliente,
     invocar: createInvocador({ url: 'http://127.0.0.1:8080', buscar: agente.buscar }),
     escreverLog: (linha) => linhas.push(linha),
+    agora: () => AGORA,
     ...extra,
   });
   return { app, dynamo, linhas, agente };

@@ -24,6 +24,7 @@ const RESUMO = (getEventos('turno_com_compra').at(-1) as { resumo: Record<string
 const RESUMO_GRAVADO = { ...RESUMO, avisos: [AVISO_SEM_CONFERENCIA] };
 const STATUS_POR_EXEMPLO: Record<string, number> = {
   turno_com_compra: 200,
+  turno_com_oferta: 200,
   falha_no_turno: 502,
   buyer_sem_resposta: 200,
   turno_em_andamento: 409,
@@ -36,11 +37,11 @@ function createRespostaDoAgente(fluxo: string, opcoes: ResponseInit = {}): Respo
   return new Response(fluxo, { headers: { 'Content-Type': 'text/event-stream' }, ...opcoes });
 }
 
-const EXEMPLO_DO_FLUXO = (
+const EXEMPLOS_DO_FLUXO = (
   JSON.parse(readFileSync(new URL('../../contrato/fluxo.json', import.meta.url), 'utf8')) as {
-    exemplos: { eventos: unknown[] }[];
+    exemplos: { nome: string; eventos: { fim?: { oferta?: { id: string } } }[] }[];
   }
-).exemplos[0]?.eventos;
+).exemplos;
 
 function createRespostaDoAgenteAberta(
   start: (controle: ReadableStreamDefaultController<Uint8Array>) => void,
@@ -348,13 +349,21 @@ describe('resposta em fluxo', () => {
       .map((bloco) => JSON.parse(bloco.replace('data: ', '')) as unknown);
   }
 
-  it('entrega etapas e textos na ordem e o resumo no fim', async () => {
-    const { app, linhas } = createCenario();
+  it.each(EXEMPLOS_DO_FLUXO)('segue o contrato do fluxo: $nome', async ({ nome, eventos }) => {
+    const { app, linhas } = createCenario({}, createAgenteFalso(getEventos(nome)));
     const resposta = await app.request(CAMINHO, buildPostEmFluxo());
     expect(resposta.status).toBe(200);
     expect(resposta.headers.get('Content-Type')).toContain('text/event-stream');
     expect(resposta.headers.get('Cache-Control')).toBe('no-store');
-    expect(parseEventos(await resposta.text())).toEqual(EXEMPLO_DO_FLUXO);
+    const recebidos = parseEventos(await resposta.text()) as typeof eventos;
+    const id = recebidos.at(-1)?.fim?.oferta?.id;
+    expect(recebidos).toEqual(
+      eventos.map((evento) =>
+        evento.fim?.oferta === undefined
+          ? evento
+          : { fim: { ...evento.fim, oferta: { ...evento.fim.oferta, id } } },
+      ),
+    );
     expect(linhas).toHaveLength(1);
     expect(JSON.parse(linhas[0] ?? '')).toMatchObject({ status: 200, tarefaId: TAREFA });
   });

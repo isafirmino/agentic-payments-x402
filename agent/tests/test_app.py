@@ -368,3 +368,25 @@ def test_main_monta_o_app_pelo_ambiente_e_sobe_o_servidor(
     monkeypatch.setattr(BedrockAgentCoreApp, "run", lambda _app, host: hosts.append(host))
     main()
     assert hosts == [esperado]
+
+
+def test_cartao_do_passeio_sai_como_oferta_com_o_saldo_da_api(monkeypatch: pytest.MonkeyPatch) -> None:
+    oferta = {"atracao": "barco-baia", "horario": "16:00"}
+    monkeypatch.setattr(
+        "agente.passeio.find_sessao", lambda *_: {**oferta, "vagas": 8, "precoPorPessoaCentavos": 13200}
+    )
+    cartao = {"ferramenta": "indicar_passeio", "argumentos": {**oferta, "pessoas": 4}}
+    ambiente = Ambiente([[cartao, {"texto": "Toque em Reservar."}, {"texto": "De nada."}, cartao, {"texto": "Sem."}]])
+    eventos = read_eventos(ambiente.invoke({**build_pedido(), "saldoCentavos": 52_800}))
+    assert eventos == [
+        "Toque em Reservar.",
+        {"oferta": {**oferta, "vagas": 8, "precoPorPessoaCentavos": 13200, "pessoas": 4}},
+    ]
+    assert read_eventos(ambiente.invoke({**build_pedido(), "saldoCentavos": 52_800})) == ["De nada."]
+    assert read_eventos(ambiente.invoke({**build_pedido(), "saldoCentavos": 100})) == ["Sem."]
+
+
+@pytest.mark.parametrize("saldo", [-1, "1000", 1.5, True])
+def test_recusa_saldo_invalido(saldo: Any) -> None:
+    ambiente = Ambiente([])
+    assert ambiente.invoke({**build_pedido(), "saldoCentavos": saldo}).status_code == 400

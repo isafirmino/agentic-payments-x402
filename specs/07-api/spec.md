@@ -79,3 +79,7 @@ A MFA do user pool do Cognito passou de obrigatória (`Mfa.REQUIRED`) para opcio
 ## Emenda — 2026-12-15
 
 A resposta da mensagem passa a ser transmitida, com as etapas do agente, a quem pede `Accept: text/event-stream` ([ADR 0021](../../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)). Reverte "de uma vez, sem streaming" para a tela; sem o cabeçalho, inclusive na CLI, a resposta continua única.
+
+## Emenda — 2026-12-15 (saldo e reserva simulada)
+
+A API passa a guardar o saldo fictício do passageiro e as reservas de passeio ([ADR 0022](../../docs/adr/0022-reservar-passeio-simulado-com-saldo-em-reais.md)): `GET /passageiro`, `POST /tarefas/{id}/reservas` e `POST /passageiro/reservas/{id}/cancelamento`. A resposta da mensagem pode trazer `oferta`. O saldo em reais não se mistura com o teto em USDC. A CLI ignora a oferta.

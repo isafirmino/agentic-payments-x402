@@ -43,9 +43,36 @@ export const esquemaDoResumo = z.object({
   avisos: z.array(z.string()),
 });
 
+const centavos = z.number().int().min(0);
+
+const esquemaDoPasseio = z.object({
+  id: z.uuid(),
+  atracao: z.string().max(64),
+  nome: z.string().max(120).transform(cleanLinha),
+  data: z.iso.date(),
+  horario: z.string().regex(/^\d{2}:\d{2}$/),
+  pessoas: z.number().int().min(1),
+  precoPorPessoaCentavos: centavos,
+  totalCentavos: centavos,
+});
+
+const esquemaDaOferta = esquemaDoPasseio.extend({ vagas: z.number().int().min(1) });
+
+const esquemaDoPassageiro = z.object({
+  saldoCentavos: centavos,
+  reservas: z.array(
+    esquemaDoPasseio.extend({
+      codigo: z.string().max(20),
+      estado: z.enum(['confirmada', 'cancelada']),
+      criadaEm: z.string(),
+    }),
+  ),
+});
+
 const esquemaDaResposta = z.object({
   resposta: z.string(),
   resumo: esquemaDoResumo.nullable(),
+  oferta: esquemaDaOferta.optional(),
 });
 
 const esquemaDoErro = z.object({
@@ -96,6 +123,7 @@ const esquemaDoEvento = z.union([
         .object({ tipo: z.literal('agente'), motivo: z.string(), mensagem: z.string() })
         .nullable(),
       resumo: esquemaDoResumo.nullable(),
+      oferta: esquemaDaOferta.optional(),
     }),
   }),
 ]);
@@ -109,6 +137,9 @@ export interface ProgressoDaResposta {
 
 export type ReceberProgresso = (progresso: ProgressoDaResposta) => void;
 
+export type Oferta = z.infer<typeof esquemaDaOferta>;
+export type Passageiro = z.infer<typeof esquemaDoPassageiro>;
+export type ReservaDePasseio = Passageiro['reservas'][number];
 export type Compra = z.infer<typeof esquemaDaCompra>;
 export type Resumo = z.infer<typeof esquemaDoResumo>;
 export type RespostaDoAgente = z.infer<typeof esquemaDaResposta>;
@@ -128,9 +159,13 @@ export type FalhaDaMensagem =
     };
 
 export type ResultadoDoResumo = { ok: true; resumo: Resumo } | FalhaDaApi;
+export type ResultadoDoPassageiro = { ok: true; passageiro: Passageiro } | FalhaDaApi;
 export type ResultadoDaMensagem = { ok: true; resposta: RespostaDoAgente } | FalhaDaMensagem;
 
 export interface ClienteDaApi {
+  getPassageiro: () => Promise<ResultadoDoPassageiro>;
+  createReserva: (tarefaId: string, ofertaId: string) => Promise<ResultadoDoPassageiro>;
+  cancelReserva: (reservaId: string) => Promise<ResultadoDoPassageiro>;
   createTarefa: (teto: string | undefined) => Promise<ResultadoDoResumo>;
   getResumo: (tarefaId: string) => Promise<ResultadoDoResumo>;
   sendMensagem: (
@@ -252,6 +287,16 @@ function readResumo(resultado: RespostaHttp, statusEsperado: number): ResultadoD
   return classifyFalha(resultado);
 }
 
+function readPassageiro(resultado: RespostaHttp, statusEsperado: number): ResultadoDoPassageiro {
+  if (resultado.ok && resultado.status === statusEsperado) {
+    const analisado = esquemaDoPassageiro.safeParse(resultado.corpo);
+    if (analisado.success) {
+      return { ok: true, passageiro: analisado.data };
+    }
+  }
+  return classifyFalha(resultado);
+}
+
 function readMensagem(resultado: RespostaHttp): ResultadoDaMensagem {
   if (resultado.ok && resultado.status === 200) {
     const analisado = esquemaDaResposta.safeParse(resultado.corpo);
@@ -261,6 +306,7 @@ function readMensagem(resultado: RespostaHttp): ResultadoDaMensagem {
         resposta: {
           resposta: cleanTexto(analisado.data.resposta),
           resumo: analisado.data.resumo === null ? null : sanitizeResumo(analisado.data.resumo),
+          ...(analisado.data.oferta === undefined ? {} : { oferta: analisado.data.oferta }),
         },
       };
     }
@@ -322,13 +368,17 @@ async function readFluxo(
         texto = '';
       }
     } else {
-      const { erro, resumo } = evento.fim;
+      const { erro, resumo, oferta } = evento.fim;
       const limpo = resumo === null ? null : sanitizeResumo(resumo);
       desfecho.resultado =
         erro === null
           ? {
               ok: true,
-              resposta: { resposta: cleanTexto(texto), resumo: limpo },
+              resposta: {
+                resposta: cleanTexto(texto),
+                resumo: limpo,
+                ...(oferta === undefined ? {} : { oferta }),
+              },
             }
           : {
               ok: false,
@@ -356,6 +406,34 @@ async function readFluxo(
 
 export function createClienteDaApi(enviar: FetchHttp, apiUrl: string, token: string): ClienteDaApi {
   return {
+    getPassageiro: async () =>
+      readPassageiro(
+        await sendPedido(enviar, `${apiUrl}/passageiro`, {
+          metodo: 'GET',
+          token,
+          prazoMs: PRAZO_DA_TAREFA_MS,
+        }),
+        200,
+      ),
+    createReserva: async (tarefaId, ofertaId) =>
+      readPassageiro(
+        await sendPedido(enviar, `${apiUrl}/tarefas/${encodeURIComponent(tarefaId)}/reservas`, {
+          metodo: 'POST',
+          token,
+          corpo: { ofertaId },
+          prazoMs: PRAZO_DA_TAREFA_MS,
+        }),
+        201,
+      ),
+    cancelReserva: async (reservaId) =>
+      readPassageiro(
+        await sendPedido(
+          enviar,
+          `${apiUrl}/passageiro/reservas/${encodeURIComponent(reservaId)}/cancelamento`,
+          { metodo: 'POST', token, prazoMs: PRAZO_DA_TAREFA_MS },
+        ),
+        200,
+      ),
     createTarefa: async (teto) =>
       readResumo(
         await sendPedido(enviar, `${apiUrl}/tarefas`, {
