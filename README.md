@@ -52,7 +52,7 @@ _Seller pronto na Unidade 3 ([#16](https://github.com/isafirmino/agentic-payment
 | `GET /mobilidade/tempo-de-trajeto` | 0,02 | Duração e hora de chegada entre dois lugares, com acréscimo no pico |
 | `GET /catalogo` | grátis | O que cada rota vende, por quanto, com que atualização e cobertura, e os lugares |
 
-O seller ([`seller/`](seller/README.md)) usa x402 v2 com `@x402/hono` 2.33: scheme `exact`, rede `eip155:84532` (Base Sepolia), USDC de teste e facilitador `https://x402.org/facilitator`. O pedido passa por **validação → x402 → rota**: pedido inválido recebe `400`/`404` sem `402` e sem cobrança, e o pagamento só é liquidado quando a rota responde com sucesso.
+O seller ([`seller/`](seller/README.md)) usa x402 v2 com `@x402/hono` 2.33: scheme `exact`, rede `eip155:84532` (Base Sepolia), USDC de teste e facilitador do PayAI ([ADR 0017](docs/adr/0017-liquidar-pelo-facilitador-do-payai.md)). O pedido passa por **validação → x402 → rota**: pedido inválido recebe `400`/`404` sem `402` e sem cobrança, e o pagamento só é liquidado quando a rota responde com sucesso.
 
 **Oferta `402` real**, com o seller local apontado para o facilitador público (verificação manual da Unidade 3):
 

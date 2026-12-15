@@ -42,3 +42,4 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0014](0014-decidir-a-compra-pelo-modelo-com-criterios-explicitos.md) | Decidir a compra pelo modelo, com critérios explícitos e total pelo código | aceita |
 | [0015](0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md) | Autenticar na API e levar só a tarefa adiante | aceita |
 | [0016](0016-entrar-com-cognito-por-convite-e-mfa.md) | Entrar com Cognito, por convite e com MFA | aceita |
+| [0017](0017-liquidar-pelo-facilitador-do-payai.md) | Liquidar pelo facilitador do PayAI | aceita |

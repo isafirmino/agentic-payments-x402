@@ -82,3 +82,7 @@ Cada rota paga responde `402` com a oferta x402 v2 na Base Sepolia e entrega o d
 - Venda de ingressos ou vagas que diminuem com a compra.
 - Paywall HTML para pagamento humano (MetaMask), opcional do enunciado.
 - Rate limiting e domínio próprio (Unidade 9, no API Gateway).
+
+## Emenda — 2026-12-15
+
+O facilitador padrão muda de `https://x402.org/facilitator` para `https://facilitator.payai.network`, porque o primeiro ficou sem ETH de teste para a taxa da rede e deixou compras sem confirmação ([ADR 0017](../../docs/adr/0017-liquidar-pelo-facilitador-do-payai.md)). `FACILITATOR_URL` e o resto da spec não mudam.

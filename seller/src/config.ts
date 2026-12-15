@@ -1,7 +1,7 @@
 import { getAddress, isAddress } from 'viem';
 import { z } from 'zod';
 
-const FACILITADOR_PADRAO = 'https://x402.org/facilitator';
+const FACILITADOR_PADRAO = 'https://facilitator.payai.network';
 const ENDERECO_NULO = /^0x0{40}$/;
 const PORTA_PADRAO = 3000;
 const ERRO_PORTA = 'PORT precisa ser um inteiro entre 1 e 65535.';
