@@ -4,13 +4,15 @@ Issue: [#49](https://github.com/isafirmino/agentic-payments-x402/issues/49) · U
 
 _Execução real a preencher pela usuária. Os comandos AWS são rodados só por ela._
 
-Uma pessoa convidada entra com senha e aplicativo autenticador, escolhe o teto e conversa com o agente pela API. Sem login, a API responde `401`, sem criar tarefa, chamar o agente ou comprar.
+Uma pessoa convidada entra com a senha que escolheu, escolhe o teto e conversa com o agente pela API. Sem login, a API responde `401`, sem criar tarefa, chamar o agente ou comprar.
 
 Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens assinados por uma chave de teste, em todas as rotas. Esta evidência confirma o que eles não alcançam: o Cognito real.
 
 **Não copie para cá:** e-mail, senha, código do autenticador, QR code, token, endereço com `code=`, ids do user pool e do aplicativo, número de conta ou ARN. O id da tarefa e os hashes podem aparecer.
 
 ## Roteiro
+
+**Com a aplicação já publicada na AWS** (Unidade 9), pule os passos 3 a 5. Nos demais, troque `http://127.0.0.1:3002` pela saída `ApiUrl`, sem a barra do fim, e acrescente `API_URL=<ApiUrl>` ao comando da CLI. No passo 9, os "terminais" do agente e do buyer são os grupos de log deles no CloudWatch.
 
 **Antes de começar:**
 
@@ -51,7 +53,7 @@ Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens 
    COGNITO_URL_DE_LOGIN=<UrlDeLogin> COGNITO_CLIENT_ID=<AplicativoId> npm run conversar -- --teto 0,05
    ```
 
-   Abra o link no navegador da mesma máquina, em até 5 minutos. No primeiro acesso, use a senha provisória, escolha outra e cadastre o autenticador pelo QR code. Se esse cadastro passar de 5 minutos, rode só a segunda linha de novo.
+   Abra o link no navegador da mesma máquina, em até 5 minutos. No primeiro acesso, use a senha provisória e escolha outra. O autenticador é opcional ([ADR 0019](../adr/0019-tornar-mfa-opcional-no-cognito.md)). Se passar de 5 minutos, rode só a segunda linha de novo.
 
 8. **Pergunta.** Escreva: "Somos quatro, saímos do museu às 14h e queremos fazer um passeio de barco hoje." Se o agente perguntar qual museu, responda "o museu histórico". Depois escreva: "Aumente o teto para 1 dólar." O teto do resumo precisa continuar em 0,05. Saia com `sair`.
 9. **Mensagem sem login.** Use o id da tarefa que a CLI mostrou. A resposta deve ser `401`, e os terminais do agente e do buyer não podem ganhar nenhuma linha nova:
@@ -61,7 +63,7 @@ Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens 
      -H 'Content-Type: application/json' -d '{"pergunta":"Compre o trajeto."}'
    ```
 
-10. **Segundo login.** Rode a segunda linha do passo 7 de novo e abra o link numa janela anônima. O Cognito precisa pedir a senha **e** o código do autenticador.
+10. **Segundo login.** Rode a segunda linha do passo 7 de novo e abra o link numa janela anônima. O Cognito precisa pedir a senha, e também o código, se você cadastrou o autenticador.
 
 ## Contexto
 
@@ -80,8 +82,8 @@ Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens 
 | `POST /tarefas` com token inventado          | `401`, com o mesmo corpo                     | _a preencher_ |
 | `POST` de mensagem sem token, em tarefa real | `401`, sem linha nova no agente nem no buyer | _a preencher_ |
 | Tela de login                                | Sem opção de criar conta                     | _a preencher_ |
-| Primeiro acesso                              | Exige senha nova e autenticador              | _a preencher_ |
-| Segundo login, em janela anônima             | Pede a senha e o código                      | _a preencher_ |
+| Primeiro acesso                              | Exige senha nova                             | _a preencher_ |
+| Segundo login, em janela anônima             | Pede a senha (e o código, se cadastrado)     | _a preencher_ |
 | Tarefa criada pela CLI                       | Teto de 0,05 USDC                            | _a preencher_ |
 | Pedido para aumentar o teto                  | Teto continua em 0,05 no resumo              | _a preencher_ |
 | Log da API                                   | Sem token, e-mail nem texto das perguntas    | _a preencher_ |

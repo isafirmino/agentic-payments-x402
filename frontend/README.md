@@ -6,19 +6,19 @@ Spec: [`specs/08-frontend/spec.md`](../specs/08-frontend/spec.md) · Decisões: 
 
 ## Configuração local
 
-Crie um `.env.local` (ignorado pelo Git) a partir de [`.env.example`](.env.example), usando as saídas do deploy do Cognito (`UrlDeLogin` e `AplicativoId`) e o endereço da API local:
+Crie um `.env.local` (ignorado pelo Git) a partir de [`.env.example`](.env.example), usando as saídas do deploy do Cognito (`UrlDeLogin` e `AplicativoId`) e o endereço da API:
 
 ```bash
 cp .env.example .env.local
 ```
 
-| Variável                    | Descrição                                                         |
-| --------------------------- | ----------------------------------------------------------------- |
-| `VITE_API_URL`              | Endereço base da API autenticada (local: `http://127.0.0.1:3002`) |
-| `VITE_COGNITO_URL_DE_LOGIN` | URL `https://` da tela de login do Cognito (`UrlDeLogin`)         |
-| `VITE_COGNITO_CLIENT_ID`    | ID do aplicativo público no Cognito (`AplicativoId`)              |
+| Variável                    | Descrição                                                                               |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `VITE_API_URL`              | Endereço da API: a saída `ApiUrl` do deploy, ou `http://127.0.0.1:3002` com a API local |
+| `VITE_COGNITO_URL_DE_LOGIN` | URL `https://` da tela de login do Cognito (`UrlDeLogin`)                               |
+| `VITE_COGNITO_CLIENT_ID`    | ID do aplicativo público no Cognito (`AplicativoId`)                                    |
 
-Suba a API com CORS liberado para a porta fixa do Vite:
+Com a API publicada na AWS, pule este passo. Com a API local, suba-a com CORS liberado para a porta fixa do Vite:
 
 ```bash
 cd ../api
