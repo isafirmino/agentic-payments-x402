@@ -11,11 +11,11 @@ const ERRO_AGENTE =
 const ERRO_ORIGEM =
   'ORIGEM_DO_FRONTEND precisa ser uma origem https, ou http só para localhost, sem caminho, usuário, senha, query ou fragmento.';
 
-function tratarVazioComoAusente(valor: unknown): unknown {
+export function tratarVazioComoAusente(valor: unknown): unknown {
   return valor === '' ? undefined : valor;
 }
 
-function isOrigemSegura(valor: string): boolean {
+export function isOrigemSegura(valor: string): boolean {
   const url = new URL(valor);
   const protocoloAceito =
     url.protocol === 'https:' || (url.protocol === 'http:' && HOSTS_LOCAIS.has(url.hostname));
@@ -39,6 +39,13 @@ export interface Config {
 
 export type ResultadoConfig = { ok: true; config: Config } | { ok: false; erros: string[] };
 
+export const esquemaDoClientId = z.preprocess(
+  tratarVazioComoAusente,
+  z.string({ error: 'COGNITO_CLIENT_ID é obrigatório.' }).regex(/^[A-Za-z0-9]{1,128}$/, {
+    error: 'COGNITO_CLIENT_ID precisa ter só letras e números.',
+  }),
+);
+
 const schema = z.object({
   COGNITO_USER_POOL_ID: z.preprocess(
     tratarVazioComoAusente,
@@ -46,12 +53,7 @@ const schema = z.object({
       error: `COGNITO_USER_POOL_ID precisa ser o id de um user pool em ${REGIAO}, como ${REGIAO}_Exemplo12.`,
     }),
   ),
-  COGNITO_CLIENT_ID: z.preprocess(
-    tratarVazioComoAusente,
-    z.string({ error: 'COGNITO_CLIENT_ID é obrigatório.' }).regex(/^[A-Za-z0-9]{1,128}$/, {
-      error: 'COGNITO_CLIENT_ID precisa ter só letras e números.',
-    }),
-  ),
+  COGNITO_CLIENT_ID: esquemaDoClientId,
   API_PORT: z.preprocess(
     tratarVazioComoAusente,
     z

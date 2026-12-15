@@ -60,7 +60,7 @@ Regras para o cliente:
 | `500`  | `indisponivel`    | `interno`                                                      | Falha inesperada da API                                                                          |
 | `503`  | `indisponivel`    | `autenticacao` ou `tabela`                                     | Chaves do Cognito ou tabela fora do ar                                                           |
 
-O `POST /tarefas` não é idempotente: cada pedido cria uma tarefa. Criar uma tarefa não gasta nada. O `POST` de mensagem também não é, e pode gastar: o cliente nunca reenvia sozinho. Depois de uma falha, mostra o `resumo` do erro. Se a falha vier sem `resumo` (conexão perdida, erro de um intermediário) ou com o motivo `prazo`, consulta o `GET` e avisa que o agente ainda pode estar trabalhando e comprando, dentro do teto.
+O `POST /tarefas` não é idempotente: cada pedido cria uma tarefa. Criar uma tarefa não gasta nada. O `POST` de mensagem também não é, e pode gastar: o cliente nunca reenvia sozinho. Depois de uma falha, mostra o `resumo` do erro. Se a falha vier sem `resumo` (conexão perdida, erro de um intermediário) ou com motivo diferente de `falha_no_turno`, consulta o `GET` e avisa que o agente ainda pode estar trabalhando e comprando, dentro do teto.
 
 `pergunta` tem de 1 a 2000 caracteres. `resposta` é texto escrito pelo modelo: o cliente a exibe como texto, nunca como HTML.
 
