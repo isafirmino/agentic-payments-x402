@@ -1,0 +1,211 @@
+:root {
+  --astra-marinho: #0f2347;
+  --astra-marinho-escuro: #0a1833;
+  --astra-acento: #0284c7;
+  --astra-acento-hover: #0369a1;
+  --astra-fundo: #f4f7fb;
+  --astra-superficie: #ffffff;
+  --astra-borda: #d9e2ef;
+  --astra-texto: #132238;
+  --astra-texto-suave: #4c5f7a;
+  --astra-erro-fundo: #fef2f2;
+  --astra-erro-borda: #fecaca;
+  --astra-erro-texto: #991b1b;
+  --astra-aviso-fundo: #fffbeb;
+  --astra-aviso-borda: #fde68a;
+  --astra-aviso-texto: #92400e;
+  --astra-sucesso-fundo: #ecfdf5;
+  --astra-sucesso-borda: #a7f3d0;
+  --astra-sucesso-texto: #065f46;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family:
+    'Inter',
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  background-color: var(--astra-fundo);
+  color: var(--astra-texto);
+  line-height: 1.5;
+}
+
+.barra-topo {
+  background: linear-gradient(135deg, var(--astra-marinho-escuro), var(--astra-marinho));
+  color: #ffffff;
+  padding: 1rem 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.marca-emblema {
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 1.125rem;
+}
+
+.marca-nome {
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+}
+
+.marca-slogan {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #cbd5e1;
+}
+
+.acoes-topo {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.selo-ambiente {
+  font-size: 0.75rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #e2e8f0;
+}
+
+.pagina-entrada,
+.pagina-aplicacao {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.entrada-conteudo {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+}
+
+.cartao-entrada,
+.cartao-painel {
+  background: var(--astra-superficie);
+  border: 1px solid var(--astra-borda);
+  border-radius: 0.9rem;
+  padding: 2rem;
+  box-shadow: 0 8px 24px rgba(15, 35, 71, 0.06);
+}
+
+.cartao-entrada {
+  max-width: 32rem;
+  width: 100%;
+}
+
+.etiqueta-secao {
+  margin: 0 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--astra-acento);
+}
+
+.entrada-titulo {
+  margin: 0 0 0.75rem;
+  font-size: 1.55rem;
+  color: var(--astra-marinho);
+}
+
+.entrada-texto {
+  margin: 0 0 1.25rem;
+  color: var(--astra-texto-suave);
+}
+
+.lista-seguranca {
+  margin: 0 0 1.5rem;
+  padding-left: 1.25rem;
+  color: var(--astra-texto-suave);
+  font-size: 0.9rem;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.alerta-erro {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.6rem;
+  background: var(--astra-erro-fundo);
+  border: 1px solid var(--astra-erro-borda);
+  color: var(--astra-erro-texto);
+  font-size: 0.9rem;
+}
+
+.botao-primario,
+.botao-secundario {
+  font: inherit;
+  font-weight: 600;
+  border-radius: 0.6rem;
+  padding: 0.65rem 1.15rem;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.botao-primario {
+  background: var(--astra-acento);
+  color: #ffffff;
+  border: 1px solid var(--astra-acento);
+}
+
+.botao-primario:hover:not(:disabled) {
+  background: var(--astra-acento-hover);
+  border-color: var(--astra-acento-hover);
+}
+
+.botao-primario:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.botao-secundario {
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.botao-secundario:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.conteudo-principal {
+  max-width: 72rem;
+  width: 100%;
+  margin: 0 auto;
+  padding: 1.5rem;
+  display: grid;
+  gap: 1.25rem;
+}
