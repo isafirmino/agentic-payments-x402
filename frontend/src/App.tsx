@@ -15,6 +15,7 @@ import { CartaoViagem } from './componentes/CartaoViagem.js';
 import { Chat } from './componentes/Chat.js';
 import type { MensagemDoChat } from './componentes/Chat.js';
 import { OpcoesAvancadas } from './componentes/OpcoesAvancadas.js';
+import { PainelOrcamento } from './componentes/PainelOrcamento.js';
 import { TelaEntrada } from './componentes/TelaEntrada.js';
 import { readConfig } from './config.js';
 import type { ResultadoDaConfig } from './config.js';
@@ -73,6 +74,8 @@ export function App({
   const [pergunta, setPergunta] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erroChat, setErroChat] = useState<string | null>(null);
+  const [atualizandoResumo, setAtualizandoResumo] = useState(false);
+  const [erroResumo, setErroResumo] = useState<string | null>(null);
 
   const promessaDeRetorno = useRef<Promise<ResultadoDoLogin> | null>(null);
   const contadorDeMensagens = useRef(0);
@@ -151,6 +154,7 @@ export function App({
     setMensagens([]);
     setPergunta('');
     setErroChat(null);
+    setErroResumo(null);
     if (!config.ok) {
       return;
     }
@@ -173,6 +177,25 @@ export function App({
     setMensagens([]);
     setPergunta('');
     setErroChat(null);
+    setErroResumo(null);
+  }
+
+  async function refreshResumo(): Promise<void> {
+    if (resumo === null || atualizandoResumo || enviando || token === null || !config.ok) {
+      return;
+    }
+    setAtualizandoResumo(true);
+    setErroResumo(null);
+    const cliente = createClienteDaApi(enviar, config.config.apiUrl, token);
+    const resultado = await cliente.getResumo(resumo.tarefaId);
+    if (resultado.ok) {
+      setResumo(resultado.resumo);
+    } else if (resultado.motivo === 'nao_autenticado') {
+      handleSessaoExpirada();
+    } else {
+      setErroResumo(resultado.mensagem);
+    }
+    setAtualizandoResumo(false);
   }
 
   async function sendPergunta(): Promise<void> {
@@ -295,30 +318,42 @@ export function App({
 
       <main className="conteudo-principal">
         <CartaoViagem {...(agora === undefined ? {} : { agora })} />
-        <Chat
-          mensagens={mensagens}
-          pergunta={pergunta}
-          enviando={enviando}
-          erro={erroChat}
-          sessaoExpirada={sessaoExpirada}
-          podeIniciarNovaConversa={resumo !== null || mensagens.length > 0}
-          opcoesAvancadas={
-            <OpcoesAvancadas
-              tetoTexto={tetoTexto}
-              tetoTravado={resumo === null ? null : resumo.teto}
-              desabilitado={enviando || sessaoExpirada}
-              onTetoChange={setTetoTexto}
-            />
-          }
-          onPerguntaChange={setPergunta}
-          onEnviar={() => {
-            void sendPergunta();
-          }}
-          onNovaConversa={resetConversa}
-          onEntrarNovamente={() => {
-            void startEntrada();
-          }}
-        />
+        <div className="area-trabalho">
+          <Chat
+            mensagens={mensagens}
+            pergunta={pergunta}
+            enviando={enviando}
+            erro={erroChat}
+            sessaoExpirada={sessaoExpirada}
+            podeIniciarNovaConversa={resumo !== null || mensagens.length > 0}
+            opcoesAvancadas={
+              <OpcoesAvancadas
+                tetoTexto={tetoTexto}
+                tetoTravado={resumo === null ? null : resumo.teto}
+                desabilitado={enviando || sessaoExpirada}
+                onTetoChange={setTetoTexto}
+              />
+            }
+            onPerguntaChange={setPergunta}
+            onEnviar={() => {
+              void sendPergunta();
+            }}
+            onNovaConversa={resetConversa}
+            onEntrarNovamente={() => {
+              void startEntrada();
+            }}
+          />
+          <PainelOrcamento
+            resumo={resumo}
+            tetoTexto={tetoTexto}
+            atualizando={atualizandoResumo}
+            erroAtualizacao={erroResumo}
+            desabilitado={enviando || sessaoExpirada}
+            onAtualizar={() => {
+              void refreshResumo();
+            }}
+          />
+        </div>
       </main>
     </div>
   );
