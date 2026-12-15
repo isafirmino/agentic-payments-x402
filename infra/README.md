@@ -32,6 +32,12 @@ Stack `AgenticPayments`, com a tag `projeto=agentic-payments-x402` em todos os r
 - **Tabela DynamoDB** `AgenticPayments-Orcamento`, com chave `pk`/`sk`, tarefas e reservas na mesma partição. Cobrança sob demanda, sem custo parada. Itens expiram 90 dias depois pelo TTL em `expiraEm`. Sem point-in-time recovery: são dados de teste, e a evidência fica no repositório. A tabela é apagada num `cdk destroy`.
 - **Permissões da role de pagamento:** `GetItem`, `Query` e `UpdateItem` só nessa tabela, sem `PutItem`, `DeleteItem`, `Scan` nem administração. As tarefas são criadas pela sua credencial.
 
+**Acesso dos convidados** ([ADR 0016](../docs/adr/0016-entrar-com-cognito-por-convite-e-mfa.md)):
+
+- **User pool do Cognito** sem cadastro público, com login por e-mail, senha de 12 caracteres ou mais e MFA obrigatória por aplicativo autenticador. É apagado num `cdk destroy`, com os usuários.
+- **Aplicativo público**, sem segredo, que só aceita código de autorização pela tela de login do Cognito. Os endereços de retorno são locais nesta unidade: `http://localhost:5173/entrar` (tela) e `http://127.0.0.1:8976/entrar` (CLI).
+- **Domínio da tela de login:** `agentic-payments-x402`, único na região. Se já estiver em uso, o deploy falha; escolha outro com `-c dominioDeAcesso=<prefixo>` em todo `diff` e `deploy`, sempre o mesmo. Sem ele, o CDK volta ao domínio padrão, e a troca de domínio num user pool existente tende a falhar e desfazer o deploy inteiro. Para trocar de propósito, remova o domínio antes, num deploy separado.
+
 ## Deploy manual
 
 Os comandos abaixo são executados por uma pessoa, no terminal, dentro de `infra/`. O CI nunca os executa. Os valores entre `<>` são da sua conta e **não vão para o Git**.
@@ -61,22 +67,53 @@ Os comandos abaixo são executados por uma pessoa, no terminal, dentro de `infra
 4. **Conferir o que muda.** Só leitura. Mostra os recursos e as permissões de IAM que serão criados:
 
    ```sh
-   npx cdk diff -c pagadorLocal=<ARN-da-role>
+   npx cdk diff -c pagadorLocal=<ARN-da-role> [-c dominioDeAcesso=<prefixo>]
    ```
 
-5. **Implantar.** Cria a chave, que começa a ser cobrada, a role e a tabela do orçamento, que só cobra por uso. O CDK pede confirmação das mudanças de IAM:
+5. **Implantar.** Cria a chave, que começa a ser cobrada, a role, a tabela do orçamento, que só cobra por uso, e o user pool dos convidados. O CDK pede confirmação das mudanças de IAM:
 
    ```sh
-   npx cdk deploy -c pagadorLocal=<ARN-da-role>
+   npx cdk deploy -c pagadorLocal=<ARN-da-role> [-c dominioDeAcesso=<prefixo>]
    ```
 
    O buyer encontra a chave pelo alias e a role pelo nome, sem configuração. Guarde o `ChaveId` fora do Git: depois de um `cdk destroy`, é por ele que se recupera a carteira antiga.
 
 Implantar sem `-c pagadorLocal` não deixa ninguém assumir a role: a trust policy passa a ter só um `Deny`. Para voltar a comprar, implante de novo com o contexto.
 
+## Convidar uma pessoa
+
+Comandos da operadora, com o perfil SSO ativo. Os ids saem no fim do deploy, nas saídas cujo nome contém `UserPoolId`, `AplicativoId` e `UrlDeLogin`; não são segredos, mas ficam fora do Git.
+
+1. **Convidar.** O Cognito manda a senha provisória por e-mail, válida por 7 dias:
+
+   ```sh
+   aws cognito-idp admin-create-user --region us-east-1 --user-pool-id <UserPoolId> \
+     --username <e-mail> --user-attributes Name=email,Value=<e-mail> Name=email_verified,Value=true \
+     --desired-delivery-mediums EMAIL --query User.UserStatus
+   ```
+
+2. **Primeiro acesso.** O e-mail do Cognito não traz o endereço do login: avise a pessoa para entrar pela CLI (`api/`, #48) ou pela tela (Unidade 8). Ela entra com a senha provisória, escolhe outra e cadastra o aplicativo autenticador pelo QR code.
+
+3. **Senha provisória vencida:** gere outra:
+
+   ```sh
+   aws cognito-idp admin-create-user --region us-east-1 --user-pool-id <UserPoolId> \
+     --username <e-mail> --message-action RESEND \
+     --desired-delivery-mediums EMAIL --query User.UserStatus
+   ```
+
+4. **Remover o acesso.** Impede novos logins e renovações. Um access token já emitido ainda vale até vencer, em no máximo 1 hora:
+
+   ```sh
+   aws cognito-idp admin-user-global-sign-out --region us-east-1 --user-pool-id <UserPoolId> --username <e-mail>
+   aws cognito-idp admin-delete-user --region us-east-1 --user-pool-id <UserPoolId> --username <e-mail>
+   ```
+
+   É também o caminho para quem perdeu o autenticador: remova e convide de novo. A pessoa recebe outra identidade e perde o acesso às tarefas antigas.
+
 ## Limpeza no fim do desafio
 
-`npx cdk destroy` remove a role e a tabela do orçamento, mas **mantém a chave**, para não trancar por engano o USDC da carteira. Para parar a cobrança, agende a exclusão da chave. O saldo que sobrar fica na carteira: o buyer só paga o seller, pelo preço exato de cada rota (no máximo 0,03 USDC), e não transfere para fora. Como é USDC de teste, aceitar perder o saldo é o caminho esperado. Há 7 dias para cancelar:
+`npx cdk destroy` remove a role, a tabela do orçamento e o user pool com os convidados, mas **mantém a chave**, para não trancar por engano o USDC da carteira. Para parar a cobrança, agende a exclusão da chave. O saldo que sobrar fica na carteira: o buyer só paga o seller, pelo preço exato de cada rota (no máximo 0,03 USDC), e não transfere para fora. Como é USDC de teste, aceitar perder o saldo é o caminho esperado. Há 7 dias para cancelar:
 
 ```sh
 aws kms schedule-key-deletion --key-id <ChaveId> --pending-window-in-days 7
