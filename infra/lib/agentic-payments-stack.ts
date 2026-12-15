@@ -1,6 +1,7 @@
 import { Stack, Tags } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
+import { Acesso } from './acesso.js';
 import { Carteira } from './carteira.js';
 import { Orcamento } from './orcamento.js';
 
@@ -8,11 +9,13 @@ export const REGIAO = 'us-east-1';
 
 export interface AgenticPaymentsStackProps extends StackProps {
   readonly pagadorLocal?: string;
+  readonly dominioDeAcesso?: string;
 }
 
 export class AgenticPaymentsStack extends Stack {
   readonly carteira: Carteira;
   readonly orcamento: Orcamento;
+  readonly acesso: Acesso;
 
   constructor(scope: Construct, id: string, props: AgenticPaymentsStackProps = {}) {
     super(scope, id, props);
@@ -22,6 +25,9 @@ export class AgenticPaymentsStack extends Stack {
     });
     this.orcamento = new Orcamento(this, 'Orcamento', {
       rolePagamento: this.carteira.rolePagamento,
+    });
+    this.acesso = new Acesso(this, 'Acesso', {
+      ...(props.dominioDeAcesso !== undefined && { dominio: props.dominioDeAcesso }),
     });
   }
 }

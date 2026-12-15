@@ -11,7 +11,8 @@ export const PAGADOR = `arn:aws:iam::${CONTA}:role/aws-reserved/sso.amazonaws.co
 export function buildStack({
   envAgnostic = false,
   pagadorLocal,
-}: { envAgnostic?: boolean; pagadorLocal?: string } = {}): {
+  dominioDeAcesso,
+}: { envAgnostic?: boolean; pagadorLocal?: string; dominioDeAcesso?: string } = {}): {
   app: App;
   stack: AgenticPaymentsStack;
 } {
@@ -19,6 +20,7 @@ export function buildStack({
   const stack = new AgenticPaymentsStack(app, 'TestStack', {
     ...(!envAgnostic && { env: { account: CONTA, region: REGIAO } }),
     ...(pagadorLocal !== undefined && { pagadorLocal }),
+    ...(dominioDeAcesso !== undefined && { dominioDeAcesso }),
   });
   return { app, stack };
 }
