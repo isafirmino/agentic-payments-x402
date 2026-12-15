@@ -17,7 +17,8 @@ import {
 
 const CAMINHO = `/tarefas/${TAREFA}/mensagens`;
 const PERGUNTA = { pergunta: 'Somos 4, barco hoje?' };
-const RESUMO = (getEventos('turno_com_compra')[1] as { resumo: Record<string, unknown> }).resumo;
+const RESUMO = (getEventos('turno_com_compra').at(-1) as { resumo: Record<string, unknown> })
+  .resumo;
 
 const RESUMO_GRAVADO = { ...RESUMO, avisos: [AVISO_SEM_CONFERENCIA] };
 const STATUS_POR_EXEMPLO: Record<string, number> = {
@@ -32,6 +33,14 @@ const FLUXO_VALIDO = buildFluxo(['Oi', { resumo: RESUMO }]);
 
 function createRespostaDoAgente(fluxo: string, opcoes: ResponseInit = {}): Response {
   return new Response(fluxo, { headers: { 'Content-Type': 'text/event-stream' }, ...opcoes });
+}
+
+function createRespostaDoAgenteAberta(
+  start: (controle: ReadableStreamDefaultController<Uint8Array>) => void,
+): Response {
+  return new Response(new ReadableStream<Uint8Array>({ start }), {
+    headers: { 'Content-Type': 'text/event-stream' },
+  });
 }
 
 describe('pedido ao agente', () => {
@@ -315,5 +324,106 @@ describe('resposta do agente', () => {
     const { app } = createCenario({}, agente);
     const resposta = await app.request(CAMINHO, buildPost(PERGUNTA));
     expect(await resposta.json()).toMatchObject({ resposta: 'às 15h' });
+  });
+});
+
+describe('resposta em fluxo', () => {
+  const ETAPA = { id: 1, acao: 'bilheteria', consulta: { tipo: 'barco' }, situacao: 'iniciada' };
+
+  function buildPostEmFluxo(): RequestInit {
+    return buildPost(PERGUNTA, { ...buildCabecalhos(), Accept: 'text/event-stream' });
+  }
+
+  function parseEventos(texto: string): unknown[] {
+    return texto
+      .split('\n\n')
+      .filter((bloco) => bloco !== '')
+      .map((bloco) => JSON.parse(bloco.replace('data: ', '')) as unknown);
+  }
+
+  it('entrega etapas e textos na ordem e o resumo no fim', async () => {
+    const { app, linhas } = createCenario();
+    const resposta = await app.request(CAMINHO, buildPostEmFluxo());
+    expect(resposta.status).toBe(200);
+    expect(resposta.headers.get('Content-Type')).toContain('text/event-stream');
+    expect(resposta.headers.get('Cache-Control')).toBe('no-store');
+    const [inicio, fim] = getEventos('turno_com_compra');
+    expect(parseEventos(await resposta.text())).toEqual([
+      inicio,
+      fim,
+      { texto: 'Há vagas às 15h.' },
+      { fim: { erro: null, resumo: RESUMO } },
+    ]);
+    expect(linhas).toHaveLength(1);
+    expect(JSON.parse(linhas[0] ?? '')).toMatchObject({ status: 200, tarefaId: TAREFA });
+  });
+
+  it('entrega o primeiro trecho antes de o agente terminar', async () => {
+    const agente = createAgenteFalso();
+    let concluir: () => void = () => undefined;
+    agente.responder = () =>
+      Promise.resolve(
+        createRespostaDoAgenteAberta((controle) => {
+          controle.enqueue(new TextEncoder().encode(buildFluxo([{ etapa: ETAPA }])));
+          concluir = () => {
+            controle.enqueue(new TextEncoder().encode(buildFluxo(['Oi', { resumo: RESUMO }])));
+            controle.close();
+          };
+        }),
+      );
+    const { app, linhas } = createCenario({}, agente);
+    const resposta = await app.request(CAMINHO, buildPostEmFluxo());
+    const leitor = (resposta.body as ReadableStream<Uint8Array>).getReader();
+    const primeiro = await leitor.read();
+    expect(parseEventos(new TextDecoder().decode(primeiro.value))).toEqual([{ etapa: ETAPA }]);
+    expect(linhas).toEqual([]);
+    concluir();
+    let restante = '';
+    for (let parte = await leitor.read(); !parte.done; parte = await leitor.read()) {
+      restante += new TextDecoder().decode(parte.value);
+    }
+    expect(parseEventos(restante)).toEqual([
+      { texto: 'Oi' },
+      { fim: { erro: null, resumo: RESUMO } },
+    ]);
+  });
+
+  it('avisa no fim quando a resposta falha depois de começar', async () => {
+    const { app, linhas } = createCenario(
+      {},
+      createAgenteFalso([{ etapa: ETAPA }, 'Há va', { erro: { tipo: 'falha_no_turno' } }]),
+    );
+    const resposta = await app.request(CAMINHO, buildPostEmFluxo());
+    expect(parseEventos(await resposta.text()).at(-1)).toMatchObject({
+      fim: { erro: { tipo: 'agente', motivo: 'falha_no_turno' }, resumo: RESUMO_GRAVADO },
+    });
+    expect(JSON.parse(linhas[0] ?? '')).toMatchObject({ status: 200, motivo: 'falha_no_turno' });
+  });
+
+  it('termina de ler o agente mesmo se quem pediu desconectar', async () => {
+    const { app, linhas } = createCenario();
+    const resposta = await app.request(CAMINHO, buildPostEmFluxo());
+    await resposta.body?.cancel();
+    await expect.poll(() => linhas.length).toBe(1);
+  });
+
+  it.each([
+    ['turno_em_andamento', 409],
+    ['falha_no_turno', 502],
+  ])('%s antes do primeiro trecho vira erro comum', async (nome, status) => {
+    const { app } = createCenario({}, createAgenteFalso(getEventos(nome)));
+    const resposta = await app.request(CAMINHO, buildPostEmFluxo());
+    expect(resposta.status).toBe(status);
+    expect(await resposta.json()).toMatchObject({ erro: { tipo: 'agente', motivo: nome } });
+  });
+
+  it.each([
+    ['com ação desconhecida', { ...ETAPA, acao: 'ingresso' }],
+    ['com parâmetro fora do formato', { ...ETAPA, consulta: { tipo: '<b>barco</b>' } }],
+  ])('não repassa etapa %s', async (_caso, etapa) => {
+    const { app } = createCenario({}, createAgenteFalso([{ etapa }, 'Oi', { resumo: RESUMO }]));
+    const resposta = await app.request(CAMINHO, buildPostEmFluxo());
+    expect(resposta.status).toBe(502);
+    expect(await resposta.json()).toMatchObject({ erro: { motivo: 'resposta_invalida' } });
   });
 });

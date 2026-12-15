@@ -60,6 +60,7 @@ class ComprasDaConversa:
     def __init__(self) -> None:
         self.trava = threading.Lock()
         self.resultados: dict[str, str | None] = {}
+        self.por_chamada: dict[str, Compra] = {}
 
 
 def format_usdc(unidades: str) -> str:
@@ -142,20 +143,21 @@ def execute_compra(
     rota: Rota,
     consulta: dict[str, str | int],
     comprado_em: str,
-) -> tuple[str, bool]:
+) -> tuple[str, bool, Compra | None]:
     try:
         resultado = cliente.buy_informacao(tarefa_id, rota, consulta)
     except BuyerNaoAlcancadoError:
         return (
             build_erro_da_ferramenta("buyer_indisponivel", "Não foi possível falar com o buyer; nada foi comprado."),
             False,
+            None,
         )
     except CompraIncertaError:
-        return build_resultado_incerto(cliente, tarefa_id, rota), True
+        return build_resultado_incerto(cliente, tarefa_id, rota), True, None
     if isinstance(resultado, CompraConcluida):
-        return build_resultado_da_compra(rota, resultado, comprado_em), True
+        return build_resultado_da_compra(rota, resultado, comprado_em), True, resultado
     pago = resultado.compra is not None and resultado.compra.estado != "liberada"
-    return build_resultado_da_recusa(resultado, comprado_em), pago
+    return build_resultado_da_recusa(resultado, comprado_em), pago, resultado.compra
 
 
 def run_compra(
@@ -188,8 +190,10 @@ def run_compra(
         "compra_incerta", "A compra foi interrompida: pode ter sido paga. Não repita esta consulta."
     )
     try:
-        saida, pago = execute_compra(cliente, tarefa_id, rota, filtrada, agora().isoformat(timespec="seconds"))
+        saida, pago, compra = execute_compra(cliente, tarefa_id, rota, filtrada, agora().isoformat(timespec="seconds"))
         guardar = saida if pago else None
+        if compra is not None:
+            conversa.por_chamada[contexto.tool_use["toolUseId"]] = compra
         return saida
     finally:
         with conversa.trava:

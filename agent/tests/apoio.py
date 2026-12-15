@@ -35,6 +35,7 @@ def create_cliente(responder: Callable[[httpx.Request], httpx.Response]) -> http
 class ContextoFalso:
     def __init__(self, invocation_state: dict[str, Any]) -> None:
         self.invocation_state = invocation_state
+        self.tool_use = {"toolUseId": "uso_1"}
 
 
 class ModeloRoteiro(Model):

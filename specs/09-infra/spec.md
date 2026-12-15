@@ -62,3 +62,7 @@ A stack CDK `AgenticPayments` (em `us-east-1`) passa a publicar toda a aplicaç�
 - **Confiança da role de pagamento:** em vez de `aws:SourceArn` na trust policy, a role confia em `lambda.amazonaws.com`, e um `Deny` de `kms:Sign` na política da própria role vale para toda Lambda que não seja a do buyer, pela chave `lambda:SourceFunctionArn`. A documentação do Lambda não prevê `aws:SourceArn` na trust policy da role de execução; a condição nova é a que ela documenta para esse caso. Com `-c pagadorLocal`, o login SSO informado também assina.
 - **Etapas:** sem contexto, a stack tem a base e o ECR. Com `-c sellerPayTo`, ganha o seller e o buyer. Com `-c sellerPayTo` e `-c tagAgente`, ganha o agente e a API. Um deploy sem um contexto já usado **remove** o que ele criou.
 - **CORS:** fica só no código da API, por `ORIGEM_DO_FRONTEND`, e não na Function URL, para o cabeçalho não sair duplicado.
+
+## Emenda — 2026-12-15
+
+A resposta da mensagem passa a ser transmitida, com as etapas do agente, a quem pede `Accept: text/event-stream` ([ADR 0021](../../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)). Reverte o item "Streaming SSE da API para o frontend" de Fora de escopo: a Function URL da API usa `RESPONSE_STREAM`. O agente e a API precisam ser publicados juntos.

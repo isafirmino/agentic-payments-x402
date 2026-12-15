@@ -62,11 +62,35 @@ Regras para o cliente:
 
 O `POST /tarefas` não é idempotente: cada pedido cria uma tarefa. Criar uma tarefa não gasta nada. O `POST` de mensagem também não é, e pode gastar: o cliente nunca reenvia sozinho. Depois de uma falha, mostra o `resumo` do erro. Se a falha vier sem `resumo` (conexão perdida, erro de um intermediário) ou com motivo diferente de `falha_no_turno`, consulta o `GET` e avisa que o agente ainda pode estar trabalhando e comprando, dentro do teto.
 
+### Resposta em fluxo
+
+Com `Accept: text/event-stream`, o `POST` de mensagem responde em SSE ([ADR 0021](../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)), um JSON por linha `data:`:
+
+| Evento                  | Conteúdo                                                            |
+| ----------------------- | ------------------------------------------------------------------- |
+| `{texto}`               | Trecho da resposta, na ordem                                        |
+| `{etapa}`               | Início ou fim de uma consulta do agente, no formato descrito abaixo |
+| `{fim: {erro, resumo}}` | Último evento. `erro` é `null` ou o mesmo objeto do `502`           |
+
+Falha antes do primeiro evento usa os status da tabela acima. Fluxo sem `fim` foi cortado e conta como resultado incerto.
+
 `pergunta` tem de 1 a 2000 caracteres. `resposta` é texto escrito pelo modelo: o cliente a exibe como texto, nunca como HTML.
 
 ## Invocação do agente
 
-[`agente.json`](agente.json) é o contrato entre a API e o container do agente (`POST /invocations`). O vitest da API e o pytest do agente conferem os exemplos. A resposta é um fluxo SSE: trechos de texto, um evento `{erro}` se o turno falhar e, no fim, `{resumo}`. Fluxo sem `resumo` no fim foi cortado e conta como falha, exceto em `turno_em_andamento`.
+[`agente.json`](agente.json) é o contrato entre a API e o container do agente (`POST /invocations`). O vitest da API e o pytest do agente conferem os exemplos. A resposta é um fluxo SSE: trechos de texto, eventos `{etapa}`, um evento `{erro}` se o turno falhar e, no fim, `{resumo}`. Fluxo sem `resumo` no fim foi cortado e conta como falha, exceto em `turno_em_andamento`.
+
+Cada `etapa` tem `id` (a ordem no turno), `acao` (`catalogo`, `agenda`, `bilheteria` ou `mobilidade`), `consulta` (só parâmetros no formato conhecido) e `situacao`. A mesma etapa chega duas vezes: `iniciada` e depois o desfecho. `valor` e `reservaId` vêm quando o buyer registrou a compra.
+
+| `situacao`  | Quando                                                     |
+| ----------- | ---------------------------------------------------------- |
+| `iniciada`  | A consulta começou                                         |
+| `concluida` | Catálogo gratuito lido                                     |
+| `paga`      | Compra `confirmada` pelo buyer                             |
+| `incerta`   | Houve ou pode ter havido assinatura, sem confirmação ainda |
+| `bloqueada` | Recusada pelo teto, antes da assinatura                    |
+| `repetida`  | Mesma consulta já feita na conversa; nada foi pago de novo |
+| `falhou`    | Nada foi pago                                              |
 
 ## Catálogo do seller
 

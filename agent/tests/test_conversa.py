@@ -15,6 +15,7 @@ from agente.conversa import (
     create_modelo,
     stream_turno,
 )
+from agente.etapas import Etapa
 from agente.ferramentas import CHAVE_DA_TAREFA, CHAVE_DO_CACHE
 from agente.prompt import build_prompt
 from tests.apoio import ModeloRoteiro
@@ -26,7 +27,7 @@ ESPIA = {"ferramenta": "espiar_estado", "argumentos": {}}
 
 def collect_turno(agente: Agent, conversa: Conversa, texto: str) -> list[str]:
     async def run() -> list[str]:
-        return [trecho async for trecho in stream_turno(agente, conversa, texto)]
+        return [trecho async for trecho in stream_turno(agente, conversa, texto) if isinstance(trecho, str)]
 
     return asyncio.run(run())
 
@@ -85,7 +86,7 @@ def test_remonta_o_prompt_a_cada_turno_com_a_hora_atual() -> None:
     agente = create_agente(ModeloRoteiro([{"texto": "Oi."}]), [])
     instante = datetime(2026, 12, 15, 0, 30, tzinfo=UTC)
 
-    async def consumir() -> list[str]:
+    async def consumir() -> list[str | Etapa]:
         return [trecho async for trecho in stream_turno(agente, Conversa(TAREFA), "Oi", lambda: instante)]
 
     asyncio.run(consumir())

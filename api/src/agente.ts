@@ -42,8 +42,38 @@ const esquemaDoResumo: z.ZodType<ResumoDaTarefa> = z.object({
 });
 
 const esquemaDoErro = z.object({ erro: z.object({ tipo: z.string().regex(/^[a-z_]{1,40}$/) }) });
+const textoDaConsulta = z
+  .string()
+  .regex(/^[a-z0-9:-]{1,64}$/)
+  .exactOptional();
+
+const esquemaDaEtapa = z.object({
+  id: z.int().min(1).max(1000),
+  acao: z.enum(['catalogo', 'agenda', 'bilheteria', 'mobilidade']),
+  situacao: z.enum(['iniciada', 'concluida', 'paga', 'incerta', 'bloqueada', 'repetida', 'falhou']),
+  consulta: z.object({
+    data: textoDaConsulta,
+    de: textoDaConsulta,
+    ate: textoDaConsulta,
+    tipo: textoDaConsulta,
+    atracao: textoDaConsulta,
+    pessoas: z.int().min(1).max(999).exactOptional(),
+    origem: textoDaConsulta,
+    destino: textoDaConsulta,
+    saida: textoDaConsulta,
+    meio: textoDaConsulta,
+  }),
+  valor: unidades.exactOptional(),
+  reservaId: z.string().regex(ID_DA_TAREFA).exactOptional(),
+});
+
+export type EtapaDoAgente = z.infer<typeof esquemaDaEtapa>;
+export type EventoParcial = { texto: string } | { etapa: EtapaDoAgente };
+export type ReceberEvento = (evento: EventoParcial) => void;
+
 const esquemaDoEvento = z.union([
   z.string(),
+  z.object({ etapa: esquemaDaEtapa }),
   z.object({ resumo: esquemaDoResumo.nullable() }),
   esquemaDoErro,
 ]);
@@ -60,7 +90,10 @@ export interface PedidoDoTurno {
   pergunta: string;
 }
 
-export type InvocarAgente = (pedido: PedidoDoTurno) => Promise<ResultadoDoTurno>;
+export type InvocarAgente = (
+  pedido: PedidoDoTurno,
+  aoReceber?: ReceberEvento,
+) => Promise<ResultadoDoTurno>;
 
 export interface OpcoesDoAgente {
   url: string;
@@ -75,20 +108,6 @@ function falhar(
   return { ok: false, motivo, resumo };
 }
 
-async function readFluxo(resposta: Response): Promise<string | undefined> {
-  const partes: Uint8Array[] = [];
-  let tamanho = 0;
-  const corpo = (resposta.body ?? []) as AsyncIterable<Uint8Array>;
-  for await (const parte of corpo) {
-    tamanho += parte.byteLength;
-    if (tamanho > TAMANHO_MAXIMO_DO_FLUXO) {
-      return undefined;
-    }
-    partes.push(parte);
-  }
-  return Buffer.concat(partes).toString('utf8');
-}
-
 function parseJson(texto: string): unknown {
   try {
     return JSON.parse(texto) as unknown;
@@ -97,29 +116,83 @@ function parseJson(texto: string): unknown {
   }
 }
 
-export function parseFluxo(fluxo: string, tarefaId: string): ResultadoDoTurno {
-  let resposta = '';
-  let resumo: ResumoDaTarefa | null | undefined;
-  let falha: MotivoDaFalhaDoAgente | undefined;
-  for (const linha of fluxo.split('\n').filter((texto) => texto.startsWith('data: '))) {
+class LeitorDoFluxo {
+  private readonly decodificador = new TextDecoder();
+  private pendente = '';
+  private tamanho = 0;
+  private resposta = '';
+  private resumo: ResumoDaTarefa | null | undefined;
+  private falha: MotivoDaFalhaDoAgente | undefined;
+
+  constructor(
+    private readonly tarefaId: string,
+    private readonly aoReceber: ReceberEvento,
+  ) {}
+
+  receive(parte: Uint8Array): boolean {
+    this.tamanho += parte.byteLength;
+    if (this.tamanho > TAMANHO_MAXIMO_DO_FLUXO) {
+      return false;
+    }
+    const linhas = (this.pendente + this.decodificador.decode(parte, { stream: true })).split('\n');
+    this.pendente = linhas.pop() ?? '';
+    for (const linha of linhas) {
+      this.readLinha(linha);
+    }
+    return true;
+  }
+
+  finish(): ResultadoDoTurno {
+    this.readLinha(this.pendente + this.decodificador.decode());
+    if (this.falha !== undefined) {
+      return falhar(this.falha, this.resumo);
+    }
+    return this.resumo === undefined
+      ? falhar('resposta_invalida')
+      : { ok: true, resposta: this.resposta, resumo: this.resumo };
+  }
+
+  private readLinha(linha: string): void {
+    if (!linha.startsWith('data: ')) {
+      return;
+    }
     const evento = esquemaDoEvento.safeParse(parseJson(linha.slice('data: '.length)));
-    if (!evento.success || resumo !== undefined) {
-      falha ??= 'resposta_invalida';
+    if (!evento.success || this.resumo !== undefined) {
+      this.falha ??= 'resposta_invalida';
     } else if (typeof evento.data === 'string') {
-      resposta += evento.data;
+      this.resposta += evento.data;
+      this.sendParcial({ texto: evento.data });
+    } else if ('etapa' in evento.data) {
+      this.sendParcial({ etapa: evento.data.etapa });
     } else if ('erro' in evento.data) {
-      falha ??=
+      this.falha ??=
         evento.data.erro.tipo === 'turno_em_andamento' ? 'turno_em_andamento' : 'falha_no_turno';
-    } else if (evento.data.resumo === null || evento.data.resumo.tarefaId === tarefaId) {
-      resumo = evento.data.resumo;
+    } else if (evento.data.resumo === null || evento.data.resumo.tarefaId === this.tarefaId) {
+      this.resumo = evento.data.resumo;
     } else {
-      falha ??= 'resposta_invalida';
+      this.falha ??= 'resposta_invalida';
     }
   }
-  if (falha !== undefined) {
-    return falhar(falha, resumo);
+
+  private sendParcial(evento: EventoParcial): void {
+    if (this.falha === undefined) {
+      this.aoReceber(evento);
+    }
   }
-  return resumo === undefined ? falhar('resposta_invalida') : { ok: true, resposta, resumo };
+}
+
+async function readTurno(
+  corpo: AsyncIterable<Uint8Array>,
+  tarefaId: string,
+  aoReceber: ReceberEvento = () => undefined,
+): Promise<ResultadoDoTurno | undefined> {
+  const leitor = new LeitorDoFluxo(tarefaId, aoReceber);
+  for await (const parte of corpo) {
+    if (!leitor.receive(parte)) {
+      return undefined;
+    }
+  }
+  return leitor.finish();
 }
 
 export function createInvocador({
@@ -127,7 +200,7 @@ export function createInvocador({
   buscar = fetch,
   prazoMs = PRAZO_DO_TURNO_MS,
 }: OpcoesDoAgente): InvocarAgente {
-  return async ({ tarefaId, pergunta }) => {
+  return async ({ tarefaId, pergunta }, aoReceber) => {
     const sinal = AbortSignal.timeout(prazoMs);
     try {
       const resposta = await buscar(`${url}/invocations`, {
@@ -144,8 +217,8 @@ export function createInvocador({
           resposta.status >= 500 || resposta.status === 429 ? 'fora_do_ar' : 'resposta_invalida',
         );
       }
-      const fluxo = await readFluxo(resposta);
-      return fluxo === undefined ? falhar('resposta_invalida') : parseFluxo(fluxo, tarefaId);
+      const corpo = (resposta.body ?? []) as AsyncIterable<Uint8Array>;
+      return (await readTurno(corpo, tarefaId, aoReceber)) ?? falhar('resposta_invalida');
     } catch {
       return falhar(sinal.aborted ? 'prazo' : 'fora_do_ar');
     }
@@ -175,25 +248,6 @@ async function closeFluxoAgentCore(
   }
 }
 
-async function readFluxoAgentCore(
-  corpo: InvokeAgentRuntimeCommandOutput['response'],
-): Promise<string | undefined> {
-  if (corpo === undefined) {
-    return undefined;
-  }
-  const partes: Uint8Array[] = [];
-  let tamanho = 0;
-  for await (const trecho of corpo as AsyncIterable<Uint8Array>) {
-    tamanho += trecho.byteLength;
-    if (tamanho > TAMANHO_MAXIMO_DO_FLUXO) {
-      await closeFluxoAgentCore(corpo);
-      return undefined;
-    }
-    partes.push(trecho);
-  }
-  return Buffer.concat(partes).toString('utf8');
-}
-
 export function createInvocadorAgentCore({
   runtimeArn,
   regiao = REGIAO,
@@ -211,7 +265,7 @@ export function createInvocadorAgentCore({
     invocar = enviar;
   }
 
-  return async ({ tarefaId, pergunta }) => {
+  return async ({ tarefaId, pergunta }, aoReceber) => {
     const sinal = AbortSignal.timeout(prazoMs);
     try {
       const resposta = await invocar(
@@ -230,8 +284,16 @@ export function createInvocadorAgentCore({
         await closeFluxoAgentCore(resposta.response);
         return falhar(status >= 500 || status === 429 ? 'fora_do_ar' : 'resposta_invalida');
       }
-      const fluxo = await readFluxoAgentCore(resposta.response);
-      return fluxo === undefined ? falhar('resposta_invalida') : parseFluxo(fluxo, tarefaId);
+      if (resposta.response === undefined) {
+        return falhar('resposta_invalida');
+      }
+      const corpo = resposta.response as AsyncIterable<Uint8Array>;
+      const turno = await readTurno(corpo, tarefaId, aoReceber);
+      if (turno === undefined) {
+        await closeFluxoAgentCore(resposta.response);
+        return falhar('resposta_invalida');
+      }
+      return turno;
     } catch {
       return falhar(sinal.aborted ? 'prazo' : 'fora_do_ar');
     }

@@ -53,7 +53,10 @@ export class Api extends Construct {
       },
       ...(props.raizDosPacotes !== undefined && { raizDosPacotes: props.raizDosPacotes }),
     });
-    const endereco = funcao.addFunctionUrl({ authType: lambda.FunctionUrlAuthType.NONE });
+    const endereco = funcao.addFunctionUrl({
+      authType: lambda.FunctionUrlAuthType.NONE,
+      invokeMode: lambda.InvokeMode.RESPONSE_STREAM,
+    });
 
     new CfnOutput(this, 'Url', {
       description: 'URL da API, que exige o login do Cognito (API_URL)',

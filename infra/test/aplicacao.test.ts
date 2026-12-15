@@ -127,23 +127,28 @@ describe('funções', () => {
   const template = getTemplate();
 
   it.each([
-    ['Seller', NOME_DO_SELLER, 60, 'NONE'],
-    ['Buyer', NOME_DO_BUYER, 120, 'AWS_IAM'],
-    ['Api', NOME_DA_API, 300, 'NONE'],
-  ])('%s tem nome, prazo, logs de 7 dias e URL com o acesso certo', (id, nome, prazo, acesso) => {
-    expect(findRecurso(template, 'AWS::Lambda::Function', id)[1]).toMatchObject({
-      FunctionName: nome,
-      Runtime: 'nodejs24.x',
-      Architectures: ['arm64'],
-      Handler: 'index.handler',
-      Timeout: prazo,
-    });
-    expect(findRecurso(template, 'AWS::Lambda::Url', id)[1]).toMatchObject({ AuthType: acesso });
-    expect(findRecurso(template, 'AWS::Logs::LogGroup', id)[1]).toMatchObject({
-      LogGroupName: `/aws/lambda/${nome}`,
-      RetentionInDays: 7,
-    });
-  });
+    ['Seller', NOME_DO_SELLER, 60, 'NONE', undefined],
+    ['Buyer', NOME_DO_BUYER, 120, 'AWS_IAM', undefined],
+    ['Api', NOME_DA_API, 300, 'NONE', 'RESPONSE_STREAM'],
+  ])(
+    '%s tem nome, prazo, logs de 7 dias e URL com o acesso certo',
+    (id, nome, prazo, acesso, modo) => {
+      expect(findRecurso(template, 'AWS::Lambda::Function', id)[1]).toMatchObject({
+        FunctionName: nome,
+        Runtime: 'nodejs24.x',
+        Architectures: ['arm64'],
+        Handler: 'index.handler',
+        Timeout: prazo,
+      });
+      const endereco = findRecurso(template, 'AWS::Lambda::Url', id)[1];
+      expect(endereco).toMatchObject({ AuthType: acesso });
+      expect(endereco.InvokeMode).toBe(modo);
+      expect(findRecurso(template, 'AWS::Logs::LogGroup', id)[1]).toMatchObject({
+        LogGroupName: `/aws/lambda/${nome}`,
+        RetentionInDays: 7,
+      });
+    },
+  );
 
   it('abre ao público só o seller e a API, e só pela URL', () => {
     const permissoes = Object.entries(template.findResources('AWS::Lambda::Permission'));

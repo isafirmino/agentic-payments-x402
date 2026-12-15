@@ -14,6 +14,7 @@ from strands.types.tools import AgentTool
 from agente.buyer import ClienteDoBuyer
 from agente.catalogo import create_consultar_catalogo
 from agente.config import Config
+from agente.etapas import Etapa, RegistroDeEtapas
 from agente.ferramentas import CHAVE_DA_TAREFA, CHAVE_DO_CACHE, ComprasDaConversa, create_ferramentas_de_compra
 from agente.prompt import build_prompt
 
@@ -52,16 +53,21 @@ def get_agora() -> datetime:
 
 async def stream_turno(
     agente: Agent, conversa: Conversa, texto: str, relogio: Callable[[], datetime] = get_agora
-) -> AsyncGenerator[str]:
+) -> AsyncGenerator[str | Etapa]:
     agente.system_prompt = build_prompt(relogio())
     anteriores = list(agente.messages)
+    registro = RegistroDeEtapas(conversa.compras)
     fluxo = agente.stream_async(texto, invocation_state=build_estado_do_turno(conversa))
     try:
         async with aclosing(cast(AsyncGenerator[Any], fluxo)) as eventos:
             async for evento in eventos:
-                trecho = evento.get("data") if isinstance(evento, dict) else None
+                if not isinstance(evento, dict):
+                    continue
+                trecho = evento.get("data")
                 if isinstance(trecho, str) and trecho:
                     yield trecho
+                for etapa in registro.read_mensagem(evento.get("message")):
+                    yield etapa
     except BaseException:
         agente.messages[:] = anteriores
         raise
