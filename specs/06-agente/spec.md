@@ -89,3 +89,8 @@ Nesta unidade, o agente roda localmente, num chat no terminal, e chama o buyer l
 - API autenticada, Cognito, CLI do teto e persistência das conversas (Unidade 7); frontend (Unidade 8).
 - Medição do KPI nos 20 casos (Unidade 12).
 - Compra de ingressos: o agente compra informação, não ingressos.
+
+## Emenda — 2026-12-15
+
+- O histórico da conversa **não** é persistido na Unidade 7, ao contrário do que esta spec previa. Uma tarefa é uma conversa, em memória; tarefa, reservas e compras continuam gravadas pelo buyer ([ADR 0015](../../docs/adr/0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md)).
+- O serviço do buyer não recebe token na Unidade 7: o token do usuário para na API.

@@ -46,3 +46,7 @@ O `POST` não é idempotente: cada pedido pode assinar e pagar. O cliente nunca 
 O formato exato das respostas fica em `contrato/README.md`.
 
 Na Unidade 9, o transporte muda para invocação de Lambda, e a defesa contra o navegador passa a ser a permissão do IAM.
+
+## Emenda — 2026-12-15 (#45)
+
+O serviço do buyer não recebe token na Unidade 7, como este ADR previa. O token do usuário para na API, que confere de quem é a tarefa e só então chama o agente ([ADR 0015](0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md)). O buyer continua protegido por `127.0.0.1` até a Unidade 9, quando passa a depender do IAM.
