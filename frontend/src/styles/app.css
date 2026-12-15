@@ -37,6 +37,18 @@ body {
   line-height: 1.5;
 }
 
+.leitor-de-tela {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .barra-topo {
   background: linear-gradient(135deg, var(--astra-marinho-escuro), var(--astra-marinho));
   color: #ffffff;
@@ -111,21 +123,24 @@ body {
 }
 
 .cartao-entrada,
+.cartao-viagem,
+.cartao-chat,
 .cartao-painel {
   background: var(--astra-superficie);
   border: 1px solid var(--astra-borda);
   border-radius: 0.9rem;
-  padding: 2rem;
+  padding: 1.5rem;
   box-shadow: 0 8px 24px rgba(15, 35, 71, 0.06);
 }
 
 .cartao-entrada {
   max-width: 32rem;
   width: 100%;
+  padding: 2rem;
 }
 
 .etiqueta-secao {
-  margin: 0 0 0.4rem;
+  margin: 0 0 0.35rem;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -153,22 +168,41 @@ body {
   gap: 0.4rem;
 }
 
-.alerta-erro {
+.alerta-erro,
+.alerta-aviso {
   margin: 0 0 1rem;
   padding: 0.75rem 1rem;
   border-radius: 0.6rem;
-  background: var(--astra-erro-fundo);
-  border: 1px solid var(--astra-erro-borda);
-  color: var(--astra-erro-texto);
   font-size: 0.9rem;
 }
 
+.alerta-erro {
+  background: var(--astra-erro-fundo);
+  border: 1px solid var(--astra-erro-borda);
+  color: var(--astra-erro-texto);
+}
+
+.alerta-aviso {
+  background: var(--astra-aviso-fundo);
+  border: 1px solid var(--astra-aviso-borda);
+  color: var(--astra-aviso-texto);
+}
+
+.alerta-sessao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
 .botao-primario,
-.botao-secundario {
+.botao-secundario,
+.botao-contorno {
   font: inherit;
   font-weight: 600;
   border-radius: 0.6rem;
-  padding: 0.65rem 1.15rem;
+  padding: 0.6rem 1.1rem;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
@@ -186,7 +220,9 @@ body {
   border-color: var(--astra-acento-hover);
 }
 
-.botao-primario:disabled {
+.botao-primario:disabled,
+.botao-contorno:disabled,
+.botao-sugestao:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
@@ -201,6 +237,17 @@ body {
   background: rgba(255, 255, 255, 0.12);
 }
 
+.botao-contorno {
+  background: transparent;
+  color: var(--astra-marinho);
+  border: 1px solid var(--astra-borda);
+}
+
+.botao-contorno:hover:not(:disabled) {
+  background: var(--astra-fundo);
+  border-color: var(--astra-acento);
+}
+
 .conteudo-principal {
   max-width: 72rem;
   width: 100%;
@@ -208,4 +255,209 @@ body {
   padding: 1.5rem;
   display: grid;
   gap: 1.25rem;
+}
+
+.viagem-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.viagem-rota {
+  margin: 0;
+  font-size: 1.35rem;
+  color: var(--astra-marinho);
+}
+
+.selo-reserva {
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.5rem;
+  background: #e0f2fe;
+  color: var(--astra-marinho);
+}
+
+.viagem-detalhes {
+  margin: 1rem 0 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: 0.75rem;
+}
+
+.viagem-detalhes dt {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--astra-texto-suave);
+}
+
+.viagem-detalhes dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+  color: var(--astra-texto);
+}
+
+.viagem-nota {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--astra-texto-suave);
+}
+
+.chat-cabecalho {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.chat-titulo {
+  margin: 0;
+  font-size: 1.2rem;
+  color: var(--astra-marinho);
+}
+
+.chat-mensagens {
+  min-height: 14rem;
+  margin-bottom: 1rem;
+}
+
+.chat-boas-vindas {
+  margin: 0 0 1rem;
+  color: var(--astra-texto-suave);
+  font-size: 0.95rem;
+}
+
+.sugestoes-lista {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.botao-sugestao {
+  text-align: left;
+  background: var(--astra-fundo);
+  border: 1px solid var(--astra-borda);
+  border-radius: 0.7rem;
+  padding: 0.8rem 1rem;
+  cursor: pointer;
+  display: grid;
+  gap: 0.2rem;
+  font: inherit;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.botao-sugestao:hover:not(:disabled) {
+  border-color: var(--astra-acento);
+  background: #eef6fc;
+}
+
+.sugestao-titulo {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--astra-marinho);
+}
+
+.sugestao-texto {
+  font-size: 0.88rem;
+  color: var(--astra-texto-suave);
+}
+
+.lista-mensagens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.mensagem {
+  padding: 0.9rem 1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--astra-borda);
+}
+
+.mensagem-voce {
+  background: #eef6fc;
+  border-color: #bae6fd;
+}
+
+.mensagem-agente {
+  background: var(--astra-fundo);
+}
+
+.mensagem-autor {
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--astra-texto-suave);
+}
+
+.mensagem-texto {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.texto-seguro-paragrafo {
+  margin: 0 0 0.55rem;
+}
+
+.texto-seguro-paragrafo:last-child,
+.texto-seguro-lista:last-child {
+  margin-bottom: 0;
+}
+
+.texto-seguro-lista {
+  margin: 0 0 0.55rem;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.chat-espera {
+  margin: 0.75rem 0 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.6rem;
+  background: #eef6fc;
+  color: var(--astra-marinho);
+  font-size: 0.9rem;
+}
+
+.chat-formulario {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.chat-entrada {
+  width: 100%;
+  font: inherit;
+  padding: 0.75rem 0.9rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--astra-borda);
+  resize: vertical;
+  color: var(--astra-texto);
+}
+
+.chat-entrada:focus {
+  outline: 2px solid var(--astra-acento);
+  outline-offset: 1px;
+}
+
+.chat-rodape-form {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.contador-caracteres {
+  font-size: 0.8rem;
+  color: var(--astra-texto-suave);
 }
