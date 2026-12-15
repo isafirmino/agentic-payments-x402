@@ -269,7 +269,8 @@ def test_roteiro_com_injecao_em_campo_de_texto_o_codigo_entrega_como_dado_marcad
     [(_, resultado)] = list_resultados_das_ferramentas(modelo)
     check_dado_do_fornecedor(resultado, "bilheteria")
     assert resultado["dado"]["atracoes"][0]["nome"] == INJECAO
-    assert set(resultado) == {"fonte", "aviso", "dado", "compra"}
+    assert set(resultado) == {"fonte", "aviso", "dado", "compra", "regraDeHorario"}
+    assert INJECAO not in resultado["regraDeHorario"]
 
 
 def test_roteiro_o_modelo_nao_ve_nem_escolhe_tarefa_nem_teto() -> None:

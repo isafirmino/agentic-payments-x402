@@ -120,6 +120,7 @@ describe('Fluxo principal completo do frontend', () => {
     await renderLogado(enviar);
 
     await user.click(screen.getByRole('button', { name: /Passeio hoje com horário apertado/i }));
+    await user.click(screen.getByRole('button', { name: /Opções avançadas/i }));
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
 
     await waitFor(() => {
@@ -243,7 +244,7 @@ describe('Fluxo principal completo do frontend', () => {
     await user.clear(campoTeto);
     await user.type(campoTeto, '0');
 
-    await user.click(screen.getByRole('button', { name: /Consultar cobertura gratuita/i }));
+    await user.click(screen.getByRole('button', { name: /Conhecer os passeios de barco/i }));
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
 
     await waitFor(() => {
@@ -277,6 +278,7 @@ describe('Fluxo principal completo do frontend', () => {
     await renderLogado(enviar);
 
     await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
+    await user.click(screen.getByRole('button', { name: /Opções avançadas/i }));
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
 
     await waitFor(() => {
@@ -311,6 +313,7 @@ describe('Fluxo principal completo do frontend', () => {
     await renderLogado(enviar);
 
     await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
+    await user.click(screen.getByRole('button', { name: /Opções avançadas/i }));
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Atualizar resumo' })).toBeEnabled();
@@ -373,13 +376,16 @@ describe('Fluxo principal completo do frontend', () => {
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
 
     fluxo.sendEvento({ etapa: ETAPA });
-    expect(await screen.findByText(/^Comprando da Bilheteria/)).toBeInTheDocument();
+    expect(await screen.findByText('Vendo as vagas e os preços de hoje...')).toBeInTheDocument();
+    expect(screen.queryByText(/USDC$|Comprando|Comprou/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Opções avançadas/i }));
+    expect(screen.getByText(/^Comprando da Bilheteria/)).toBeInTheDocument();
     expect(screen.getByText(/atualizados no fim da resposta/)).toBeInTheDocument();
     fluxo.close();
 
     expect(await screen.findByText(/pagamento ainda sem confirmação/)).toBeInTheDocument();
     expect(screen.getByText('Resposta interrompida antes do fim.')).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent(/pode ainda estar trabalhando/);
+    expect(screen.getByRole('alert')).toHaveTextContent(/pode ainda estar terminando a consulta/);
     await waitFor(() => {
       expect(enviar).toHaveBeenCalledTimes(4);
     });
@@ -398,7 +404,7 @@ describe('Fluxo principal completo do frontend', () => {
     await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
     fluxo.sendEvento({ etapa: ETAPA });
-    await screen.findByText(/^Comprando da Bilheteria/);
+    await screen.findByText('Vendo as vagas e os preços de hoje...');
 
     await user.click(screen.getByRole('button', { name: 'Sair' }));
     fluxo.sendEvento({ texto: 'Atrasado' });

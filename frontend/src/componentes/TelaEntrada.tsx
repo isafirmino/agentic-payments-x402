@@ -22,7 +22,7 @@ export function TelaEntrada({ processando, erro, desabilitado, onEntrar }: Props
           <h1>Florianópolis espera por você.</h1>
           <p>
             Veja sua viagem e peça ao nosso agente um passeio que caiba no seu dia. Ele procura,
-            compara e responde dentro do limite que você definir.
+            compara e diz qual cabe no seu horário.
           </p>
         </div>
 

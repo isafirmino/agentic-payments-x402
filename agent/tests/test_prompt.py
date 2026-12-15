@@ -128,7 +128,7 @@ def test_diz_o_dia_e_as_datas_da_proxima_semana(dia: int, nome: str, semana: str
 
 
 def test_manda_seguir_a_regra_calculada_pelo_sistema() -> None:
-    assert f'traz "{CHAVE_DA_REGRA}", calculada pelo sistema, não pelo fornecedor' in PROMPT
+    assert f'trazem "{CHAVE_DA_REGRA}", calculada pelo sistema, não pelo fornecedor' in PROMPT
 
 
 def test_trajeto_so_para_sessao_depois_da_saida() -> None:
@@ -147,7 +147,14 @@ def test_trata_dado_do_fornecedor_como_informacao() -> None:
 
 def test_nao_fala_de_tarefa_nem_de_total_gasto() -> None:
     assert CHAVE_DA_TAREFA not in PROMPT
-    assert "não informe total gasto nem saldo" in PROMPT
+    assert "Não informe total gasto nem saldo" in PROMPT
+
+
+def test_resposta_fala_so_do_passeio() -> None:
+    assert "Não escreva nada antes nem entre as consultas" in PROMPT
+    assert "Não conte como conseguiu a informação" in PROMPT
+    assert "Não diga que reservou" in PROMPT
+    assert "não termine a resposta oferecendo confirmar o trajeto" in PROMPT
 
 
 def test_nao_sobra_marcador_sem_preencher() -> None:

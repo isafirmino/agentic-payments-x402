@@ -191,6 +191,7 @@ describe('PainelOrcamento', () => {
     await user.click(await screen.findByRole('button', { name: /Fale com nosso agente/i }));
 
     await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
+    await user.click(screen.getByRole('button', { name: /Opções avançadas/i }));
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
 
     await waitFor(() => {

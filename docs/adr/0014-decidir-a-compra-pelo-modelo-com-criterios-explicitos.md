@@ -42,3 +42,14 @@ O modelo também é a parte mais fácil de enganar: o chat ou um dado do seller 
 ## Emenda — 2026-12-15
 
 Na execução real, o modelo comprou certo, mas errou ao comparar a chegada com o início da sessão, mesmo com a regra no prompt. O código passa a calcular, no resultado do `comprar_trajeto`, a partir de que horas uma sessão serve para aquele destino: pela chegada, ou com 2 horas de folga quando o trajeto não foi comprado. A decisão de comprar continua com o modelo. O limite de 2 horas fica agora em dois lugares, no prompt e em `agent/agente/horario.py`, e os dois mudam juntos.
+
+## Emenda — 2026-12-15 (resposta para o passageiro)
+
+No uso real, o modelo listou uma sessão que já tinha passado, chamou de "apertada" a que começava na hora da saída e ofereceu confirmar o trajeto em vez de confirmar. O código passa a tratar também o resultado da bilheteria:
+
+- retira as sessões que já começaram e as que começam até a hora da saída, informada pelo modelo em um parâmetro que não vai para o fornecedor;
+- diz, em `regraDeHorario`, se a próxima sessão está a menos de 2 horas da saída e pede o trajeto antes da resposta. A compra continua sendo uma chamada do modelo, dentro do teto.
+
+O dado retirado não é comprado de novo se a saída mudar: o resultado completo fica na conversa.
+
+O total gasto deixa de ser anexado à conversa do frontend e fica em **Opções avançadas**. Na CLI, ele continua logo após a resposta. O texto do agente fala só do passeio, sem compras nem tentativas.

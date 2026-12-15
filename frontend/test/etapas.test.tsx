@@ -70,13 +70,22 @@ describe('leitura do fluxo da API', () => {
     });
   });
 
-  it('separa o texto escrito antes e depois de uma consulta', async () => {
-    const { progressos } = await sendComFluxo([
-      { texto: 'Vou ver.' },
-      EVENTOS[0],
-      { texto: 'Há.' },
+  it('descarta o que o modelo escreve antes de uma consulta', async () => {
+    const { progressos, resultado } = await sendComFluxo([
+      { texto: 'Vou comprar a bilheteria.' },
+      ...EVENTOS,
     ]);
-    expect(progressos.at(-1)?.texto).toBe('Vou ver.\n\nHá.');
+    expect(progressos.at(-1)?.texto).toBe('Há vagas às 15h.');
+    expect(resultado).toMatchObject({ resposta: { resposta: 'Há vagas às 15h.' } });
+  });
+
+  it('mantém o texto quando nada é escrito depois da última consulta', async () => {
+    const { resultado } = await sendComFluxo([
+      { texto: 'Há vagas às 15h.' },
+      EVENTOS[0],
+      EVENTOS.at(-1),
+    ]);
+    expect(resultado).toMatchObject({ ok: true, resposta: { resposta: 'Há vagas às 15h.' } });
   });
 
   it('trata fluxo cortado como incerto e falha no fim como falha do agente', async () => {

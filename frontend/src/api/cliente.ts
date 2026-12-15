@@ -309,7 +309,7 @@ async function readFluxo(
   let pendente = '';
   let texto = '';
   let etapas: readonly EtapaDoAgente[] = [];
-  let separarTexto = false;
+  let narracao = '';
   const desfecho: { resultado: ResultadoDaMensagem | null } = { resultado: null };
 
   function readBloco(bloco: string): void {
@@ -318,17 +318,22 @@ async function readFluxo(
       return;
     }
     if ('texto' in evento) {
-      texto += separarTexto && texto !== '' ? `\n\n${evento.texto}` : evento.texto;
-      separarTexto = false;
+      texto += evento.texto;
     } else if ('etapa' in evento) {
       etapas = replaceEtapa(etapas, evento.etapa);
-      separarTexto = true;
+      if (evento.etapa.situacao === 'iniciada' && cleanTexto(texto) !== '') {
+        narracao = texto;
+        texto = '';
+      }
     } else {
       const { erro, resumo } = evento.fim;
       const limpo = resumo === null ? null : sanitizeResumo(resumo);
       desfecho.resultado =
         erro === null
-          ? { ok: true, resposta: { resposta: cleanTexto(texto), resumo: limpo } }
+          ? {
+              ok: true,
+              resposta: { resposta: cleanTexto(texto) || cleanTexto(narracao), resumo: limpo },
+            }
           : {
               ok: false,
               motivo: 'agente',

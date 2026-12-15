@@ -1,8 +1,11 @@
 import json
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from agente.dados import Meio
 
+FUSO_DO_DESTINO = "America/Sao_Paulo"
 FOLGA_SEM_TRAJETO_EM_MINUTOS = 120
 MINUTOS_DO_DIA = 24 * 60
 CHAVE_DA_REGRA = "regraDeHorario"
@@ -65,3 +68,40 @@ def add_regra_de_horario(resultado: str, destino: str, saida: str, meio: Meio | 
     else:
         regra = describe_regra_sem_trajeto(destino, saida)
     return json.dumps({**conteudo, CHAVE_DA_REGRA: regra}, ensure_ascii=False)
+
+
+def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], saida: str | None) -> str:
+    if not sessoes:
+        return "Não há mais sessão com vagas hoje para este pedido. Diga isso e sugira outro dia ou outra atração."
+    regra = "As sessões que já começaram ou que começam até a hora da saída foram retiradas; não fale delas."
+    if saida is None:
+        return regra
+    limite = parse_minutos(saida) + FOLGA_SEM_TRAJETO_EM_MINUTOS
+    inicio, atracao = sessoes[0]
+    if inicio < limite:
+        return (
+            f"{regra} A sessão das {format_horario(inicio)} de {atracao} começa menos de 2 horas depois da saída: "
+            f"antes de responder, use comprar_trajeto com destino {atracao}, sem perguntar se o viajante quer. "
+            "Se ainda não souber o ponto de partida exato, pergunte só isso."
+        )
+    return f"{regra} Todas começam 2 horas ou mais depois da saída: dá tempo, e o trajeto não é necessário."
+
+
+def add_regra_da_bilheteria(resultado: str, saida: str | None, agora: datetime) -> str:
+    conteudo: dict[str, Any] = json.loads(resultado)
+    if "dado" not in conteudo:
+        return resultado
+    local = agora.astimezone(ZoneInfo(FUSO_DO_DESTINO))
+    dado = conteudo["dado"]
+    corte = -1 if saida is None else parse_minutos(saida)
+    if dado["data"] == local.date().isoformat():
+        corte = max(corte, local.hour * 60 + local.minute)
+    atracoes = [
+        {**atracao, "sessoes": [sessao for sessao in atracao["sessoes"] if parse_minutos(sessao["horario"]) > corte]}
+        for atracao in dado["atracoes"]
+    ]
+    sessoes = sorted(
+        (parse_minutos(sessao["horario"]), atracao["id"]) for atracao in atracoes for sessao in atracao["sessoes"]
+    )
+    regra = describe_regra_da_bilheteria(sessoes, saida)
+    return json.dumps({**conteudo, "dado": {**dado, "atracoes": atracoes}, CHAVE_DA_REGRA: regra}, ensure_ascii=False)

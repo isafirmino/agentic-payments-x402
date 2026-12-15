@@ -1,10 +1,11 @@
 import json
+from datetime import UTC, datetime
 from typing import Any, get_args
 
 import pytest
 
 from agente.dados import Meio
-from agente.horario import CHAVE_DA_REGRA, NOMES_DOS_MEIOS, add_regra_de_horario
+from agente.horario import CHAVE_DA_REGRA, NOMES_DOS_MEIOS, add_regra_da_bilheteria, add_regra_de_horario
 from tests.apoio import read_contrato
 
 DADO = read_contrato("dados/mobilidade.json")["dado"]
@@ -75,3 +76,46 @@ def test_consulta_que_sera_corrigida_ou_ainda_corre_nao_leva_regra(tipo: str) ->
 
 def test_todo_meio_tem_nome() -> None:
     assert set(NOMES_DOS_MEIOS) == set(get_args(Meio))
+
+
+BILHETERIA = read_contrato("dados/bilheteria.json")["dado"]
+
+
+def apply_bilheteria(saida: str | None, hora_em_utc: int = 15, dia: int = 14) -> tuple[list[str], str]:
+    agora = datetime(2026, 12, dia, hora_em_utc, 48, tzinfo=UTC)
+    resultado = json.loads(add_regra_da_bilheteria(json.dumps({"dado": BILHETERIA}), saida, agora))
+    horarios = [sessao["horario"] for atracao in resultado["dado"]["atracoes"] for sessao in atracao["sessoes"]]
+    return horarios, resultado[CHAVE_DA_REGRA]
+
+
+def test_retira_as_sessoes_que_ja_comecaram_hoje() -> None:
+    assert apply_bilheteria(None)[0] == ["14:30", "16:00", "17:30"]
+    assert apply_bilheteria(None, hora_em_utc=17)[0] == ["16:00", "17:30"]
+    assert apply_bilheteria(None, hora_em_utc=17, dia=15)[0] == ["14:30", "16:00", "17:30", "10:00"]
+
+
+def test_saida_as_16h_retira_a_das_16h_e_manda_confirmar_o_trajeto_da_proxima() -> None:
+    horarios, regra = apply_bilheteria("16:00", hora_em_utc=17)
+    assert horarios == ["17:30"]
+    assert "A sessão das 17:30 de barco-baia começa menos de 2 horas depois da saída" in regra
+    assert "comprar_trajeto com destino barco-baia" in regra
+
+
+def test_com_duas_horas_de_folga_nao_pede_o_trajeto() -> None:
+    horarios, regra = apply_bilheteria("15:30")
+    assert horarios == ["16:00", "17:30"]
+    assert "menos de 2 horas" in regra
+    horarios, regra = apply_bilheteria("14:30", hora_em_utc=19)
+    assert horarios == ["17:30"]
+    assert "dá tempo, e o trajeto não é necessário" in regra
+
+
+def test_sem_sessao_restante_diz_que_nao_ha_opcao_hoje() -> None:
+    horarios, regra = apply_bilheteria("18:00")
+    assert horarios == []
+    assert "Não há mais sessão com vagas hoje" in regra
+
+
+def test_bilheteria_que_falhou_passa_sem_mudanca() -> None:
+    resultado = json.dumps({"erro": {"tipo": "orcamento", "mensagem": "x"}})
+    assert add_regra_da_bilheteria(resultado, "14:00", datetime(2026, 12, 14, tzinfo=UTC)) == resultado

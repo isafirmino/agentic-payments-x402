@@ -31,3 +31,10 @@ describe('TextoSeguro', () => {
     expect(container.textContent).toContain('[site](https://golpe.exemplo)');
   });
 });
+
+it('mostra itálico sem deixar asterisco na tela', () => {
+  render(<TextoSeguro texto={'**14:30** *(já passou)* e 2 * 3 * 4'} />);
+  expect(screen.getByText('(já passou)').tagName).toBe('EM');
+  expect(screen.getByText('14:30').tagName).toBe('STRONG');
+  expect(screen.getByText(/2 \* 3 \* 4/)).toBeInTheDocument();
+});

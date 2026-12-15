@@ -74,7 +74,9 @@ def test_compra_a_bilheteria_e_entrega_o_dado_marcado_com_a_compra() -> None:
     assert str(buyer.pedidos[0].url) == f"{BUYER}/tarefas/{TAREFA}/compras"
     assert resultado["fonte"] == "bilheteria"
     assert resultado["aviso"] == AVISO_DO_FORNECEDOR
-    assert resultado["dado"] == DADOS["bilheteria"]
+    assert [atracao["id"] for atracao in resultado["dado"]["atracoes"]] == ["barco-baia", "barco-lagoa"]
+    assert resultado["dado"]["atracoes"][0] == DADOS["bilheteria"]["atracoes"][0]
+    assert resultado["dado"]["atracoes"][1]["sessoes"] == []
     assert resultado["compra"] == {
         "estado": "confirmada",
         "valorUsdc": "0.03",
@@ -99,7 +101,12 @@ def test_compra_a_bilheteria_e_entrega_o_dado_marcado_com_a_compra() -> None:
             {"origem": "museu-historico", "destino": "barco-baia", "saida": "14:00"},
             {"origem": "museu-historico", "destino": "barco-baia", "saida": "14:00"},
         ),
-        ("comprar_bilheteria", "bilheteria", {"atracao": "barco-baia"}, {"atracao": "barco-baia"}),
+        (
+            "comprar_bilheteria",
+            "bilheteria",
+            {"atracao": "barco-baia", "saida": "14:00"},
+            {"atracao": "barco-baia"},
+        ),
     ],
 )
 def test_monta_a_consulta_de_cada_rota(
@@ -109,7 +116,8 @@ def test_monta_a_consulta_de_cada_rota(
     buyer.queue_compra(rota)
     resultado = call(ferramentas[nome], build_estado(), **argumentos)
     assert buyer.get_corpos() == [{"rota": rota, "consulta": consulta}]
-    assert resultado["dado"] == DADOS[rota]
+    assert resultado["dado"].keys() == DADOS[rota].keys()
+    assert resultado["fonte"] == rota
 
 
 @pytest.mark.parametrize(
@@ -124,6 +132,7 @@ def test_monta_a_consulta_de_cada_rota(
         ("comprar_bilheteria", {"tipo": "barco", "pessoas": 0}),
         ("comprar_bilheteria", {"tipo": "barco", "pessoas": 1000}),
         ("comprar_bilheteria", {"atracao": "Barco Baía"}),
+        ("comprar_bilheteria", {"tipo": "barco", "saida": "14h"}),
         ("comprar_agenda", {"data": "21/12/2026"}),
         ("comprar_trajeto", {"origem": "museu-historico", "destino": "barco-baia", "saida": "2pm"}),
         ("comprar_trajeto", {"origem": "../catalogo", "destino": "barco-baia", "saida": "14:00"}),
@@ -412,7 +421,8 @@ def test_parametros_batem_com_o_catalogo_do_seller(nome: str, rota: str) -> None
     ferramentas, _ = create_ferramentas()
     especificacao = ferramentas[nome].tool_spec["inputSchema"]["json"]
     do_seller = get_parametros_do_seller(rota)
-    assert set(especificacao["properties"]) == set(do_seller["properties"])
+    so_do_agente = {"saida"} if rota == "bilheteria" else set()
+    assert set(especificacao["properties"]) == set(do_seller["properties"]) | so_do_agente
     assert set(especificacao.get("required", [])) == set(do_seller.get("required", []))
     for parametro, esquema in do_seller["properties"].items():
         assert get_enum(especificacao["properties"][parametro]) == esquema.get("enum")
@@ -446,3 +456,15 @@ def test_o_agente_passa_a_tarefa_pelo_estado_da_invocacao_e_o_modelo_nao_a_escol
     assert "tarefa_id" not in json.dumps(ferramentas["comprar_bilheteria"].tool_spec["inputSchema"])
     resultado_da_ferramenta = modelo.chamadas[1][-1]["content"][0]["toolResult"]
     assert resultado_da_ferramenta["status"] == "success"
+
+
+def test_mudar_a_saida_reaproveita_a_bilheteria_sem_pagar_de_novo() -> None:
+    ferramentas, buyer = create_ferramentas()
+    buyer.queue_compra("bilheteria")
+    estado = build_estado()
+    primeira = call(ferramentas["comprar_bilheteria"], estado, tipo="barco", saida="16:30")
+    segunda = call(ferramentas["comprar_bilheteria"], estado, tipo="barco", saida="14:00")
+    assert len(buyer.pedidos) == 1
+    assert [sessao["horario"] for sessao in primeira["dado"]["atracoes"][0]["sessoes"]] == ["17:30"]
+    assert [sessao["horario"] for sessao in segunda["dado"]["atracoes"][0]["sessoes"]] == ["14:30", "16:00", "17:30"]
+    assert "repetida" in segunda
