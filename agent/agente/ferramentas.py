@@ -301,7 +301,7 @@ def create_ferramentas_de_compra(
         """Compra o tempo de trajeto (0,02 USDC): duração e hora de chegada entre dois lugares, por meio.
 
         Args:
-            origem: Id do lugar de saída: atração ou ponto de partida.
+            origem: Id do lugar de onde o viajante sai. Qualquer lugar do catálogo serve, inclusive uma atração.
             destino: Id do lugar de chegada: atração ou ponto de partida.
             saida: Horário de saída (HH:MM), no fuso America/Sao_Paulo.
             meio: Meio de transporte; sem ele, vêm todos os disponíveis.

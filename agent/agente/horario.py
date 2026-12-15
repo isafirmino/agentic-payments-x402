@@ -141,7 +141,8 @@ def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], partida: int, s
         return (
             f"{regra} A sessão das {format_horario(inicio)} de {atracao} começa menos de 2 horas depois da saída: "
             f"antes de responder, use comprar_trajeto com destino {atracao} e saida {format_horario(partida)}, sem "
-            "perguntar se o viajante quer. Se ainda não souber o ponto de partida exato, pergunte só isso."
+            "perguntar se o viajante quer. A origem é o lugar de onde o viajante disse que sai, mesmo que seja uma "
+            "atração; só pergunte se ele não disse."
         )
     return f"{regra} Todas começam 2 horas ou mais depois da saída: dá tempo, e o trajeto não é necessário."
 
