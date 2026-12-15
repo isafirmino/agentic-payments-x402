@@ -1,6 +1,6 @@
 # 0018 — Construir o frontend com React, Vite e token em memória
 
-Status: aceita
+Status: substituída em parte por ADR-0023
 
 Data: 2026-12-15
 

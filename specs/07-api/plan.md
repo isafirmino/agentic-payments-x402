@@ -27,7 +27,7 @@ Guia de implementação; o contrato é o [`spec.md`](spec.md).
 
 - O construct `Acesso` entra na stack `AgenticPayments`. O `cdk diff` da operadora passa a mostrar também o user pool, o domínio, o aplicativo e a aparência da tela.
 - A versão nova da tela de login só abre com um estilo associado ao aplicativo; `CfnManagedLoginBranding` associa o padrão do Cognito.
-- O CDK omite `ExplicitAuthFlows` quando `authFlows` está vazio, e o Cognito então liga fluxos por conta própria. Por isso a lista é posta direto no recurso, só com `ALLOW_REFRESH_TOKEN_AUTH`: senha por API (`USER_PASSWORD_AUTH`, `USER_SRP_AUTH`) fica desligada. Falta confirmar no login real que a tela funciona assim.
+- O CDK omite `ExplicitAuthFlows` quando `authFlows` está vazio, e o Cognito então liga fluxos por conta própria. Por isso a lista é posta direto no recurso, só com `ALLOW_REFRESH_TOKEN_AUTH`: senha por API (`USER_PASSWORD_AUTH`, `USER_SRP_AUTH`) fica desligada (o [ADR 0023](../../docs/adr/0023-entrar-pelo-cartao-da-astra-direto-no-cognito.md) ligou `USER_PASSWORD_AUTH`). Falta confirmar no login real que a tela funciona assim.
 - Um aplicativo serve à tela e à CLI. O retorno da tela usa `localhost:5173` e o da CLI, `127.0.0.1:8976`, para o navegador não resolver `localhost` para `::1`, onde a CLI não escuta. `infra/lib/acesso.ts` é a referência dos dois; a tela precisa de porta fixa (`strictPort` no Vite). A Unidade 9 acrescenta o endereço publicado.
 - O login ignora maiúsculas no e-mail (`signInCaseSensitive: false`). Isso não muda depois da criação sem recriar o user pool.
 - O cdk-nag desta versão não tem a regra COG3; a equivalente é a COG8, que pede o plano Plus, suprimida com motivo.

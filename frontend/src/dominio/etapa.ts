@@ -17,6 +17,7 @@ const PRECOS: Record<Acao, bigint> = {
   agenda: 10_000n,
   bilheteria: 30_000n,
   mobilidade: 20_000n,
+  indicacao: 0n,
 };
 
 const FORNECEDORES: Record<Acao, string> = {
@@ -24,6 +25,7 @@ const FORNECEDORES: Record<Acao, string> = {
   agenda: 'Agenda',
   bilheteria: 'Bilheteria',
   mobilidade: 'Mobilidade',
+  indicacao: 'Astra',
 };
 
 const INFORMACOES: Record<Acao, string> = {
@@ -31,6 +33,7 @@ const INFORMACOES: Record<Acao, string> = {
   agenda: 'os horários e preços por dia',
   bilheteria: 'as vagas e os preços de hoje',
   mobilidade: 'o tempo de trajeto',
+  indicacao: 'o cartão de reserva',
 };
 
 const TIPOS = new Map([
@@ -114,6 +117,16 @@ function updateSituacao(etapa: EtapaDoAgente, compra: Compra | undefined): Situa
 function describeTitulo(acao: Acao, situacao: Situacao): string {
   const informacao = INFORMACOES[acao];
   const fornecedor = FORNECEDORES[acao];
+  if (acao === 'indicacao') {
+    switch (situacao) {
+      case 'iniciada':
+        return 'Conferindo vagas e saldo para o cartão de reserva';
+      case 'falhou':
+        return 'Não mostrou o cartão de reserva';
+      default:
+        return 'Mostrou o cartão de reserva';
+    }
+  }
   if (acao === 'catalogo') {
     switch (situacao) {
       case 'iniciada':
@@ -141,8 +154,12 @@ function describeTitulo(acao: Acao, situacao: Situacao): string {
   }
 }
 
+function isGratis(acao: Acao): boolean {
+  return acao === 'catalogo' || acao === 'indicacao';
+}
+
 function describePreco(etapa: EtapaDoAgente, situacao: Situacao): string {
-  if (etapa.acao === 'catalogo') {
+  if (isGratis(etapa.acao)) {
     return 'grátis';
   }
   if (situacao === 'repetida') {
@@ -174,6 +191,7 @@ const ANDAMENTOS: Record<Acao, string> = {
   agenda: 'Vendo os horários e preços por dia...',
   bilheteria: 'Vendo as vagas e os preços de hoje...',
   mobilidade: 'Calculando o tempo até o passeio...',
+  indicacao: 'Conferindo se cabe no seu saldo...',
 };
 
 export function describeAndamento(etapas: readonly EtapaDoAgente[]): string {
@@ -184,7 +202,7 @@ export function describeAndamento(etapas: readonly EtapaDoAgente[]): string {
 export function closeEtapas(etapas: readonly EtapaDoAgente[]): EtapaDoAgente[] {
   return etapas.map((etapa) =>
     etapa.situacao === 'iniciada'
-      ? { ...etapa, situacao: etapa.acao === 'catalogo' ? 'falhou' : 'incerta' }
+      ? { ...etapa, situacao: isGratis(etapa.acao) ? 'falhou' : 'incerta' }
       : etapa,
   );
 }

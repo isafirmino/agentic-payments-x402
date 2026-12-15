@@ -58,7 +58,7 @@ describe('contrato da API', () => {
     const corpo = (await resposta.json()) as Record<string, unknown>;
     expect(resposta.status).toBe(esperada.status);
     expect(corpo).toEqual(
-      esperada.status === 201
+      'tarefaId' in esperada.corpo && esperada.status === 201
         ? { ...esperada.corpo, tarefaId: expect.stringMatching(/^[0-9a-f-]{36}$/) as string }
         : esperada.corpo,
     );

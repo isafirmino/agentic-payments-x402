@@ -24,7 +24,13 @@ from agente.buyer import (
 )
 from agente.dados import Meio, TipoDeAtracao, parse_dado
 from agente.fornecedor import AVISO_DO_FORNECEDOR, build_erro_da_ferramenta, wrap_dado_do_fornecedor
-from agente.horario import FUSO_DO_DESTINO, add_regra_da_bilheteria, add_regra_de_horario
+from agente.horario import (
+    FUSO_DO_DESTINO,
+    add_regra_da_bilheteria,
+    add_regra_de_horario,
+    get_duracao_do_trajeto,
+    parse_minutos,
+)
 
 CHAVE_DA_TAREFA = "tarefa_id"
 CHAVE_DO_CACHE = "compras_da_conversa"
@@ -64,6 +70,14 @@ class ComprasDaConversa:
         self.resultados: dict[str, str | None] = {}
         self.por_chamada: dict[str, Compra] = {}
         self.pedidas: set[str] = set()
+        self.saida: int | None = None
+        self.duracoes: dict[str, int] = {}
+
+    def save_saida(self, saida: str) -> None:
+        minutos = parse_minutos(saida)
+        if minutos != self.saida:
+            self.saida = minutos
+            self.duracoes.clear()
 
 
 def format_usdc(unidades: str) -> str:
@@ -266,6 +280,9 @@ def create_ferramentas_de_compra(
         resultado = run_compra(
             cliente, tool_context, "bilheteria", {"atracao": atracao, "tipo": tipo, "pessoas": pessoas}, agora
         )
+        conversa = tool_context.invocation_state.get(CHAVE_DO_CACHE)
+        if isinstance(conversa, ComprasDaConversa) and saida is not None:
+            conversa.save_saida(saida)
         return add_regra_da_bilheteria(resultado, saida, agora())
 
     @tool(name="comprar_trajeto", context=True)
@@ -293,6 +310,11 @@ def create_ferramentas_de_compra(
             {"origem": origem, "destino": destino, "saida": saida, "meio": meio},
             agora,
         )
+        conversa = tool_context.invocation_state.get(CHAVE_DO_CACHE)
+        duracao = get_duracao_do_trajeto(resultado)
+        if isinstance(conversa, ComprasDaConversa) and duracao is not None:
+            conversa.save_saida(saida)
+            conversa.duracoes[destino] = duracao
         return add_regra_de_horario(resultado, destino, saida, meio)
 
     return [comprar_agenda, comprar_bilheteria, comprar_trajeto]

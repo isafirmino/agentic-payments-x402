@@ -11,10 +11,10 @@ const TAREFA = '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e';
 const RESERVA = '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d';
 const EXEMPLOS = (
   JSON.parse(readFileSync('../contrato/fluxo.json', 'utf8')) as {
-    exemplos: { eventos: unknown[] }[];
+    exemplos: { nome: string; eventos: unknown[] }[];
   }
 ).exemplos;
-const EVENTOS = EXEMPLOS.flatMap(({ eventos }) => eventos);
+const EVENTOS = EXEMPLOS.slice(0, 1).flatMap(({ eventos }) => eventos);
 
 function createFluxo(eventos: readonly unknown[], tamanho = 7): Response {
   const bytes = new TextEncoder().encode(
@@ -67,6 +67,17 @@ describe('leitura do fluxo da API', () => {
     expect(resultado).toMatchObject({
       ok: true,
       resposta: { resposta: 'Há vagas às 15h.', resumo: { gastoConfirmado: 30_000n } },
+    });
+  });
+
+  it('entrega o passeio indicado no fim do fluxo', async () => {
+    const eventos = EXEMPLOS.filter(({ nome }) => nome === 'turno_com_oferta').flatMap(
+      (exemplo) => exemplo.eventos,
+    );
+    const { resultado } = await sendComFluxo(eventos);
+    expect(resultado).toMatchObject({
+      ok: true,
+      resposta: { oferta: { atracao: 'barco-baia', horario: '16:00', totalCentavos: 52_800 } },
     });
   });
 

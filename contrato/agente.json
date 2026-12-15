@@ -8,7 +8,8 @@
         "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
         "corpo": {
           "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
-          "pergunta": "Somos 4, barco hoje?"
+          "pergunta": "Somos 4, barco hoje?",
+          "saldoCentavos": 100000
         }
       },
       "resposta": {
@@ -63,12 +64,107 @@
       }
     },
     {
+      "nome": "turno_com_oferta",
+      "pedido": {
+        "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "corpo": {
+          "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+          "pergunta": "Somos 4, barco hoje?",
+          "saldoCentavos": 100000
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "eventos": [
+          {
+            "etapa": {
+              "id": 1,
+              "acao": "bilheteria",
+              "consulta": {
+                "tipo": "barco",
+                "pessoas": 4
+              },
+              "situacao": "iniciada"
+            }
+          },
+          {
+            "etapa": {
+              "id": 1,
+              "acao": "bilheteria",
+              "consulta": {
+                "tipo": "barco",
+                "pessoas": 4
+              },
+              "situacao": "paga",
+              "valor": "30000",
+              "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+            }
+          },
+          {
+            "etapa": {
+              "id": 2,
+              "acao": "indicacao",
+              "consulta": {
+                "atracao": "barco-baia",
+                "pessoas": 4
+              },
+              "situacao": "iniciada"
+            }
+          },
+          {
+            "etapa": {
+              "id": 2,
+              "acao": "indicacao",
+              "consulta": {
+                "atracao": "barco-baia",
+                "pessoas": 4
+              },
+              "situacao": "concluida"
+            }
+          },
+          "Recomendo o barco das 16:00.",
+          {
+            "oferta": {
+              "atracao": "barco-baia",
+              "nome": "Passeio de barco pela baía",
+              "data": "2026-12-14",
+              "horario": "16:00",
+              "pessoas": 4,
+              "vagas": 8,
+              "precoPorPessoaCentavos": 13200
+            }
+          },
+          {
+            "resumo": {
+              "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+              "teto": "50000",
+              "disponivel": "20000",
+              "reservado": "0",
+              "gastoConfirmado": "30000",
+              "compras": [
+                {
+                  "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                  "rota": "bilheteria",
+                  "valor": "30000",
+                  "estado": "confirmada",
+                  "criadaEm": "2026-12-14T16:05:00.000Z",
+                  "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+                }
+              ],
+              "avisos": []
+            }
+          }
+        ]
+      }
+    },
+    {
       "nome": "falha_no_turno",
       "pedido": {
         "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
         "corpo": {
           "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
-          "pergunta": "Somos 4, barco hoje?"
+          "pergunta": "Somos 4, barco hoje?",
+          "saldoCentavos": 100000
         }
       },
       "resposta": {
@@ -109,7 +205,8 @@
         "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
         "corpo": {
           "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
-          "pergunta": "Oi"
+          "pergunta": "Oi",
+          "saldoCentavos": 100000
         }
       },
       "resposta": {
@@ -128,7 +225,8 @@
         "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
         "corpo": {
           "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
-          "pergunta": "E agora?"
+          "pergunta": "E agora?",
+          "saldoCentavos": 100000
         }
       },
       "resposta": {
@@ -149,7 +247,8 @@
         "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
         "corpo": {
           "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
-          "pergunta": "Somos 4, barco hoje?"
+          "pergunta": "Somos 4, barco hoje?",
+          "saldoCentavos": 100000
         }
       },
       "resposta": {

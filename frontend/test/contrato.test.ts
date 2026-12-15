@@ -55,6 +55,11 @@ const EXEMPLOS_COBERTOS = [
   'mensagem_com_falha_do_agente',
   'mensagem_com_prazo_vencido',
   'mensagem_com_conversa_ocupada',
+  'passageiro_novo',
+  'passageiro_sem_token',
+  'reserva_criada',
+  'reserva_de_oferta_inexistente',
+  'cancelamento_de_reserva_inexistente',
 ] as const;
 
 describe('Compatibilidade do cliente do frontend com contrato/api.json', () => {
@@ -191,5 +196,36 @@ describe('Compatibilidade do cliente do frontend com contrato/api.json', () => {
     const r6 = await cliente.sendMensagem(contrato.tarefaId, 'Somos 4, barco hoje?');
     expect(r6.ok).toBe(false);
     if (!r6.ok) expect(r6.motivo).toBe('recusado');
+  });
+
+  it('interpreta o saldo e as reservas e manda só o id da oferta', async () => {
+    const criada = findExemplo('reserva_criada');
+    const inexistente = findExemplo('cancelamento_de_reserva_inexistente');
+    const enviar = vi
+      .fn<FetchHttp>()
+      .mockResolvedValueOnce(createRespostaDoExemplo(findExemplo('passageiro_novo')))
+      .mockResolvedValueOnce(createRespostaDoExemplo(findExemplo('passageiro_sem_token')))
+      .mockResolvedValueOnce(createRespostaDoExemplo(criada))
+      .mockResolvedValueOnce(createRespostaDoExemplo(findExemplo('reserva_de_oferta_inexistente')))
+      .mockResolvedValueOnce(createRespostaDoExemplo(inexistente));
+    const cliente = createClienteDaApi(enviar, 'http://127.0.0.1:3002', 'token-teste');
+    const { ofertaId } = criada.pedido.corpo as { ofertaId: string };
+
+    expect(await cliente.getPassageiro()).toEqual({
+      ok: true,
+      passageiro: { saldoCentavos: 100_000, reservas: [] },
+    });
+    expect(await cliente.getPassageiro()).toEqual({ ok: false, motivo: 'nao_autenticado' });
+    expect(await cliente.createReserva(contrato.tarefaId, ofertaId)).toEqual({
+      ok: true,
+      passageiro: criada.resposta.corpo,
+    });
+    expect(enviar.mock.calls[2]?.[0]).toBe(`http://127.0.0.1:3002${criada.pedido.caminho}`);
+    expect(enviar.mock.calls[2]?.[1]?.body).toBe(JSON.stringify({ ofertaId }));
+    expect(await cliente.createReserva(contrato.tarefaId, ofertaId)).toMatchObject({
+      motivo: 'recusado',
+    });
+    expect(await cliente.cancelReserva(ofertaId)).toMatchObject({ motivo: 'recusado' });
+    expect(enviar.mock.calls[4]?.[0]).toBe(`http://127.0.0.1:3002${inexistente.pedido.caminho}`);
   });
 });

@@ -6,7 +6,7 @@ from agente.buyer import Compra, EstadoDaCompra
 from agente.dados import Meio, TipoDeAtracao
 from agente.ferramentas import PESSOAS_MAXIMAS, ComprasDaConversa, find_parametro_invalido
 
-Acao = Literal["catalogo", "agenda", "bilheteria", "mobilidade"]
+Acao = Literal["catalogo", "agenda", "bilheteria", "mobilidade", "indicacao"]
 Situacao = Literal["iniciada", "concluida", "paga", "incerta", "bloqueada", "repetida", "falhou"]
 Etapa = dict[str, Any]
 
@@ -15,6 +15,7 @@ ACOES: dict[str, Acao] = {
     "comprar_agenda": "agenda",
     "comprar_bilheteria": "bilheteria",
     "comprar_trajeto": "mobilidade",
+    "indicar_passeio": "indicacao",
 }
 SITUACOES_DO_ERRO: dict[str, Situacao] = {"compra_incerta": "incerta", "compra_em_andamento": "repetida"}
 MOTIVOS_DO_TETO = ("saldo_insuficiente", "compras_desativadas")
@@ -62,7 +63,7 @@ def classify_resultado(acao: Acao, resultado: dict[str, Any] | None, compra: Com
         return "repetida"
     erro = resultado.get("erro")
     if not isinstance(erro, dict):
-        return "concluida" if acao == "catalogo" else "falhou"
+        return "concluida" if acao in ("catalogo", "indicacao") else "falhou"
     if erro.get("tipo") == "orcamento" and resultado.get("motivo") in MOTIVOS_DO_TETO:
         return "bloqueada"
     return SITUACOES_DO_ERRO.get(str(erro.get("tipo")), "falhou")

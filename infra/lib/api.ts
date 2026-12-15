@@ -4,7 +4,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
 import type { Acesso } from './acesso.js';
-import { RETORNO_DO_FRONTEND } from './acesso.js';
+import { ORIGEM_DO_FRONTEND } from './acesso.js';
 import { createFuncao } from './funcao.js';
 
 export const NOME_DA_API = 'AgenticPayments-Api';
@@ -49,7 +49,7 @@ export class Api extends Construct {
         COGNITO_USER_POOL_ID: props.acesso.usuarios.userPoolId,
         COGNITO_CLIENT_ID: props.acesso.aplicativo.userPoolClientId,
         AGENTE_RUNTIME_ARN: props.runtimeArn,
-        ORIGEM_DO_FRONTEND: new URL(RETORNO_DO_FRONTEND).origin,
+        ORIGEM_DO_FRONTEND,
       },
       ...(props.raizDosPacotes !== undefined && { raizDosPacotes: props.raizDosPacotes }),
     });

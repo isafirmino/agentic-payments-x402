@@ -66,3 +66,7 @@ A stack CDK `AgenticPayments` (em `us-east-1`) passa a publicar toda a aplicaç�
 ## Emenda — 2026-12-15
 
 A resposta da mensagem passa a ser transmitida, com as etapas do agente, a quem pede `Accept: text/event-stream` ([ADR 0021](../../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)). Reverte o item "Streaming SSE da API para o frontend" de Fora de escopo: a Function URL da API usa `RESPONSE_STREAM`. O agente e a API precisam ser publicados juntos.
+
+## Emenda — 2026-12-15 (login no cartão)
+
+O aplicativo do Cognito passa a aceitar `ALLOW_USER_PASSWORD_AUTH`, e os endereços de retorno e saída do frontend são removidos; o da CLI fica ([ADR 0023](../../docs/adr/0023-entrar-pelo-cartao-da-astra-direto-no-cognito.md)). A reserva simulada não exige permissão nova.

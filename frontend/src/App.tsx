@@ -1,43 +1,30 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { createClienteDaApi } from './api/cliente.js';
 import type { ClienteDaApi, ProgressoDaResposta, Resumo } from './api/cliente.js';
-import {
-  buildUrlDeEntrada,
-  buildUrlDeRetorno,
-  buildUrlDeSaida,
-  buildUrlDeSaidaPadrao,
-  processRetorno,
-} from './autenticacao/cognito.js';
-import type { FetchHttp, ResultadoDoLogin } from './autenticacao/cognito.js';
-import { createSegredos, saveEstadoPendente } from './autenticacao/pkce.js';
-import type { ArmazenamentoDeSessao, GerarBytes } from './autenticacao/pkce.js';
+import type { FetchHttp } from './autenticacao/cognito.js';
+import { BuscaDeViagem } from './componentes/BuscaDeViagem.js';
+import { CartaoDaOferta } from './componentes/CartaoDaOferta.js';
+import { CartaoDeAcesso } from './componentes/CartaoDeAcesso.js';
 import { CartaoViagem } from './componentes/CartaoViagem.js';
-import { ChamadaDoAgente } from './componentes/ChamadaDoAgente.js';
 import { Chat } from './componentes/Chat.js';
 import type { MensagemDoChat } from './componentes/Chat.js';
 import { EtapasDoAgente } from './componentes/EtapasDoAgente.js';
 import { Marca } from './componentes/Marca.js';
+import { MeusPasseios } from './componentes/MeusPasseios.js';
 import { OpcoesAvancadas } from './componentes/OpcoesAvancadas.js';
 import { Paisagem } from './componentes/Paisagem.js';
 import { PainelOrcamento } from './componentes/PainelOrcamento.js';
-import { TelaEntrada } from './componentes/TelaEntrada.js';
+import { Vitrine } from './componentes/Vitrine.js';
 import { readConfig } from './config.js';
 import type { ResultadoDaConfig } from './config.js';
 import { closeEtapas } from './dominio/etapa.js';
+import { formatReais } from './dominio/reais.js';
 import { TETO_PADRAO_TEXTO, parseTeto } from './dominio/teto.js';
+import { usePassageiro } from './usePassageiro.js';
 
 export interface DependenciasDoApp {
   readonly config?: ResultadoDaConfig;
   readonly enviar?: FetchHttp;
-  readonly armazenamento?: ArmazenamentoDeSessao;
-  readonly gerarBytes?: GerarBytes;
-  readonly redirecionar?: (url: string) => void;
-  readonly limparEndereco?: () => void;
-  readonly localizacao?: {
-    readonly origin: string;
-    readonly pathname: string;
-    readonly search: string;
-  };
   readonly agora?: Date;
 }
 
@@ -61,36 +48,15 @@ function cleanMensagem(mensagem: string): string {
   return mensagem.replace(AVISO_DE_COMPRA, '').trim();
 }
 
-function redirectPadrao(url: string): void {
-  window.location.assign(url);
-}
-
-function clearEnderecoPadrao(): void {
-  window.history.replaceState(null, '', '/');
-}
-
 export function App({
   config = CONFIG_PADRAO,
   enviar = sendFetchPadrao,
-  armazenamento = window.sessionStorage,
-  gerarBytes,
-  redirecionar = redirectPadrao,
-  limparEndereco = clearEnderecoPadrao,
-  localizacao = window.location,
   agora,
 }: DependenciasDoApp) {
-  const retornoInicial = useRef({
-    emRetorno: localizacao.pathname === '/entrar',
-    origin: localizacao.origin,
-    search: localizacao.search,
-  });
-
+  const [aberturaDaPagina] = useState(() => agora ?? new Date());
   const [token, setToken] = useState<string | null>(null);
   const [sessaoExpirada, setSessaoExpirada] = useState(false);
-  const [processandoLogin, setProcessandoLogin] = useState(
-    retornoInicial.current.emRetorno && config.ok,
-  );
-  const [erroLogin, setErroLogin] = useState<string | null>(config.ok ? null : config.erro);
+  const [acessoVirado, setAcessoVirado] = useState(false);
 
   const [resumo, setResumo] = useState<Resumo | null>(null);
   const [tetoTexto, setTetoTexto] = useState(TETO_PADRAO_TEXTO);
@@ -102,85 +68,70 @@ export function App({
   const [atualizandoResumo, setAtualizandoResumo] = useState(false);
   const [erroResumo, setErroResumo] = useState<string | null>(null);
 
-  const promessaDeRetorno = useRef<Promise<ResultadoDoLogin> | null>(null);
   const contadorDeMensagens = useRef(0);
   const geracaoDaConversa = useRef(0);
   const enviandoRef = useRef(false);
-  const entrandoRef = useRef(false);
   const atualizandoRef = useRef(false);
 
-  useEffect(() => {
-    const { emRetorno, origin, search } = retornoInicial.current;
-    if (!emRetorno || !config.ok) {
-      return;
-    }
-    let ativo = true;
-    if (promessaDeRetorno.current === null) {
-      const parametros = new URLSearchParams(search);
-      limparEndereco();
-      const urlDeRetorno = buildUrlDeRetorno(origin);
-      promessaDeRetorno.current = processRetorno(
-        parametros,
-        armazenamento,
-        enviar,
-        config.config,
-        urlDeRetorno,
-      );
-    }
+  const {
+    passageiro,
+    erro: erroDoPassageiro,
+    erroDaOferta,
+    emAndamento,
+    loadPassageiro,
+    reservePasseio,
+    cancelReserva,
+    clearPassageiro,
+  } = usePassageiro(handleSessaoExpirada);
 
-    void promessaDeRetorno.current.then((resultado) => {
-      if (!ativo) {
-        return;
-      }
-      if (resultado.ok) {
-        setToken(resultado.token);
-        setSessaoExpirada(false);
-        setErroLogin(null);
-      } else {
-        setErroLogin(resultado.mensagem);
-      }
-      setProcessandoLogin(false);
-    });
+  const logado = token !== null || sessaoExpirada;
 
-    return () => {
-      ativo = false;
-    };
-  }, [armazenamento, config, enviar, limparEndereco]);
+  function runComCliente(acao: (cliente: ClienteDaApi) => Promise<void>): void {
+    if (token !== null && config.ok) {
+      void acao(createClienteDaApi(enviar, config.config.apiUrl, token));
+    }
+  }
 
   function nextIdMensagem(): string {
     contadorDeMensagens.current += 1;
     return `msg-${String(contadorDeMensagens.current)}`;
   }
 
-  async function startEntrada(): Promise<void> {
-    if (!config.ok || entrandoRef.current) {
-      if (!config.ok) {
-        setErroLogin(config.erro);
-      }
-      return;
+  function startSessao(novoToken: string): void {
+    setToken(novoToken);
+    setSessaoExpirada(false);
+    setAcessoVirado(false);
+    if (config.ok) {
+      void loadPassageiro(createClienteDaApi(enviar, config.config.apiUrl, novoToken));
     }
-    entrandoRef.current = true;
-    setProcessandoLogin(true);
-    setErroLogin(null);
-    try {
-      const segredos = await createSegredos(gerarBytes);
-      saveEstadoPendente(armazenamento, {
-        verificador: segredos.verificador,
-        state: segredos.state,
-      });
-      const urlDeRetorno = buildUrlDeRetorno(retornoInicial.current.origin);
-      redirecionar(buildUrlDeEntrada(config.config, segredos, urlDeRetorno));
-    } catch {
-      entrandoRef.current = false;
-      setProcessandoLogin(false);
-      setErroLogin(
-        'Não foi possível iniciar o login neste navegador. Verifique se o armazenamento de sessão está habilitado.',
-      );
+    window.scrollTo({ top: 0 });
+  }
+
+  function showAcesso(): void {
+    setChatAberto(false);
+    setAcessoVirado(true);
+    const acesso = document.getElementById('acesso');
+    acesso?.scrollIntoView({ block: 'center' });
+    acesso?.querySelector('input')?.focus({ preventScroll: true });
+  }
+
+  function askAgente(pedido?: string): void {
+    if (pedido !== undefined && !enviandoRef.current) {
+      setPergunta(pedido);
     }
+    setChatAberto(true);
+  }
+
+  function releasePedidos(): void {
+    geracaoDaConversa.current += 1;
+    enviandoRef.current = false;
+    atualizandoRef.current = false;
+    setEnviando(false);
+    setAtualizandoResumo(false);
   }
 
   function finishSessao(): void {
-    geracaoDaConversa.current += 1;
+    releasePedidos();
     setToken(null);
     setSessaoExpirada(false);
     setChatAberto(false);
@@ -190,11 +141,7 @@ export function App({
     setPergunta('');
     setErroChat(null);
     setErroResumo(null);
-    if (!config.ok) {
-      return;
-    }
-    const urlDeSaida = buildUrlDeSaidaPadrao(retornoInicial.current.origin);
-    redirecionar(buildUrlDeSaida(config.config, urlDeSaida));
+    clearPassageiro();
   }
 
   function handleSessaoExpirada(): void {
@@ -207,7 +154,7 @@ export function App({
     if (enviandoRef.current) {
       return;
     }
-    geracaoDaConversa.current += 1;
+    releasePedidos();
     setResumo(null);
     setTetoTexto(TETO_PADRAO_TEXTO);
     setMensagens([]);
@@ -261,8 +208,10 @@ export function App({
       const cliente = createClienteDaApi(enviar, config.config.apiUrl, token);
       await syncResumo(cliente, resumo.tarefaId, geracao);
     } finally {
-      atualizandoRef.current = false;
-      setAtualizandoResumo(false);
+      if (geracaoDaConversa.current === geracao) {
+        atualizandoRef.current = false;
+        setAtualizandoResumo(false);
+      }
     }
   }
 
@@ -333,14 +282,15 @@ export function App({
         });
       }
       if (resultado.ok) {
-        const { resposta, resumo: resumoFinal } = resultado.resposta;
+        const { resposta, resumo: resumoFinal, oferta } = resultado.resposta;
         saveMensagem({
           id: idDaResposta,
           autor: 'agente',
           texto: resposta,
           etapas,
+          ...(oferta === undefined ? {} : { oferta: { tarefaId: tarefaAtual, dados: oferta } }),
         });
-        if (resposta === '') {
+        if (resposta === '' && oferta === undefined) {
           setErroChat(ERRO_SEM_TEXTO);
         }
         if (resumoFinal !== null) {
@@ -383,19 +333,24 @@ export function App({
         await syncResumo(cliente, tarefaAtual, geracao);
       }
     } finally {
-      enviandoRef.current = false;
-      setEnviando(false);
+      if (geracaoDaConversa.current === geracao) {
+        enviandoRef.current = false;
+        setEnviando(false);
+      }
     }
   }
 
-  if (token === null && !sessaoExpirada) {
+  function renderOferta({ tarefaId, dados }: NonNullable<MensagemDoChat['oferta']>) {
     return (
-      <TelaEntrada
-        processando={processandoLogin}
-        erro={erroLogin}
-        desabilitado={!config.ok}
-        onEntrar={() => {
-          void startEntrada();
+      <CartaoDaOferta
+        oferta={dados}
+        reserva={passageiro?.reservas.find(({ id }) => id === dados.id)}
+        saldoCentavos={passageiro?.saldoCentavos ?? null}
+        reservando={emAndamento === dados.id}
+        desabilitado={emAndamento !== null || sessaoExpirada}
+        erro={erroDaOferta?.ofertaId === dados.id ? erroDaOferta.mensagem : null}
+        onReservar={() => {
+          runComCliente((cliente) => reservePasseio(cliente, tarefaId, dados.id));
         }}
       />
     );
@@ -403,44 +358,168 @@ export function App({
 
   return (
     <div className="pagina-aplicacao">
+      <header className="topo">
+        <div className="barra-topo">
+          <Marca />
+          <nav className="acoes-topo" aria-label="Sua conta">
+            {logado ? (
+              <>
+                <a className="botao-topo" href="#meus-passeios">
+                  Meus passeios
+                </a>
+                <span className="selo-saldo" aria-live="polite">
+                  Saldo{' '}
+                  <strong>
+                    {passageiro === null ? '...' : formatReais(passageiro.saldoCentavos)}
+                  </strong>
+                </span>
+                <button
+                  type="button"
+                  className="botao-secundario"
+                  onClick={() => {
+                    finishSessao();
+                    window.scrollTo({ top: 0 });
+                  }}
+                >
+                  Sair
+                </button>
+              </>
+            ) : (
+              <>
+                <a className="botao-topo" href="#passeios">
+                  Passeios
+                </a>
+                <button type="button" className="botao-secundario" onClick={showAcesso}>
+                  Login
+                </button>
+              </>
+            )}
+          </nav>
+        </div>
+      </header>
+
       <div className="capa">
         <Paisagem />
-        <header className="barra-topo">
-          <Marca />
-          <div className="acoes-topo">
-            <span className="selo-ambiente">Minhas Viagens</span>
-            <button type="button" className="botao-secundario" onClick={finishSessao}>
-              Sair
-            </button>
+        <div className={logado ? 'capa-conteudo' : 'capa-conteudo capa-com-acesso'}>
+          <div className="capa-texto">
+            <h1>{logado ? 'Boa estadia em Florianópolis!' : 'Florianópolis espera por você.'}</h1>
+            <p>
+              {logado
+                ? 'Sua viagem já começou. Falta só escolher os passeios.'
+                : 'Voe com a Astra e peça ao nosso agente um passeio que caiba no seu dia.'}
+            </p>
           </div>
-        </header>
-        <div className="capa-texto">
-          <h1>Boa estadia em Florianópolis!</h1>
-          <p>Sua viagem já começou. Falta só escolher os passeios.</p>
+          {!logado && (
+            <CartaoDeAcesso
+              config={config}
+              enviar={enviar}
+              virado={acessoVirado}
+              onVirar={setAcessoVirado}
+              onEntrar={startSessao}
+            />
+          )}
         </div>
       </div>
 
       <main className="conteudo-principal">
-        <CartaoViagem {...(agora === undefined ? {} : { agora })} />
-        {chatAberto ? (
-          <div className="area-trabalho">
-            <Chat
-              mensagens={mensagens}
-              pergunta={pergunta}
-              enviando={enviando}
-              erro={erroChat}
-              sessaoExpirada={sessaoExpirada}
-              processandoLogin={processandoLogin}
-              podeIniciarNovaConversa={resumo !== null || mensagens.length > 0}
-              onPerguntaChange={setPergunta}
-              onEnviar={() => {
-                void sendPergunta();
-              }}
-              onNovaConversa={resetConversa}
-              onEntrarNovamente={() => {
-                void startEntrada();
-              }}
-            />
+        {logado && <CartaoViagem agora={aberturaDaPagina} />}
+        {logado && (
+          <MeusPasseios
+            passageiro={passageiro}
+            erro={erroDoPassageiro}
+            cancelando={emAndamento}
+            desabilitado={sessaoExpirada}
+            onCancelar={(reservaId) => {
+              runComCliente((cliente) => cancelReserva(cliente, reservaId));
+            }}
+            onRecarregar={() => {
+              runComCliente(loadPassageiro);
+            }}
+          />
+        )}
+        <BuscaDeViagem agora={aberturaDaPagina} onPedir={askAgente} />
+        <Vitrine
+          onPedir={askAgente}
+          onAbrirChat={() => {
+            askAgente();
+          }}
+        />
+      </main>
+
+      <footer className="rodape">
+        Astra é uma companhia aérea fictícia, criada para demonstração. Viagem, voos, saldo e
+        reservas são simulados, e as consultas do agente usam USDC de teste na Base Sepolia.
+      </footer>
+
+      <aside className="chat-flutuante" aria-label="Chat com o agente">
+        {!chatAberto && (
+          <button
+            type="button"
+            className="chat-abrir"
+            onClick={() => {
+              askAgente();
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-8l-5 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />
+            </svg>
+            Agente Astra
+          </button>
+        )}
+        {chatAberto && !logado && (
+          <section className="chat-janela chat-convite" aria-labelledby="titulo-convite">
+            <div className="chat-cabecalho">
+              <h2 id="titulo-convite" className="chat-titulo">
+                Agente Astra
+              </h2>
+              <button
+                type="button"
+                className="chat-fechar"
+                aria-label="Minimizar chat"
+                onClick={() => {
+                  setChatAberto(false);
+                }}
+              >
+                <span aria-hidden="true">–</span>
+              </button>
+            </div>
+            <div className="chat-conversa">
+              <p className="mensagem mensagem-agente">
+                Oi! Eu encontro passeios que cabem no seu horário e no seu saldo. Entre na sua conta
+                para a gente conversar.
+              </p>
+              {pergunta !== '' && (
+                <p className="mensagem-nota">Seu pedido fica guardado: “{pergunta}”</p>
+              )}
+              <button type="button" className="botao-primario" onClick={showAcesso}>
+                Entrar para conversar
+              </button>
+            </div>
+          </section>
+        )}
+        {chatAberto && logado && (
+          <Chat
+            mensagens={mensagens}
+            pergunta={pergunta}
+            enviando={enviando}
+            erro={erroChat}
+            sessaoExpirada={sessaoExpirada}
+            podeIniciarNovaConversa={resumo !== null || mensagens.length > 0}
+            onPerguntaChange={setPergunta}
+            onEnviar={() => {
+              void sendPergunta();
+            }}
+            onNovaConversa={resetConversa}
+            onEntrarNovamente={() => {
+              finishSessao();
+              setAcessoVirado(true);
+              window.scrollTo({ top: 0 });
+            }}
+            onFechar={() => {
+              setChatAberto(false);
+            }}
+            renderOferta={renderOferta}
+          >
             <OpcoesAvancadas
               tetoTexto={tetoTexto}
               tetoTravado={resumo === null ? null : resumo.teto}
@@ -465,21 +544,9 @@ export function App({
                 compras={resumo?.compras ?? []}
               />
             </OpcoesAvancadas>
-          </div>
-        ) : (
-          <ChamadaDoAgente
-            onAbrir={(texto = '') => {
-              setPergunta(texto);
-              setChatAberto(true);
-            }}
-          />
+          </Chat>
         )}
-      </main>
-
-      <footer className="rodape">
-        Astra é uma companhia aérea fictícia, criada para demonstração. Viagem, horários e atrações
-        são simulados, e os pagamentos usam USDC de teste na Base Sepolia.
-      </footer>
+      </aside>
     </div>
   );
 }

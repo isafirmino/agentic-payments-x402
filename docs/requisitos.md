@@ -145,7 +145,7 @@ Os critérios completos ficam em cada issue de unidade no [GitHub Project](https
 ## 10. Fora de escopo
 
 - Pagamento humano via MetaMask (opcional no enunciado): entra só se sobrar tempo depois da Unidade 12.
-- Compra de ingressos: o agente compra **informação**, não ingressos.
+- Compra real de ingressos: o agente compra **informação**. A reserva do passeio é simulada, com saldo fictício em reais e confirmação da pessoa ([ADR 0022](adr/0022-reservar-passeio-simulado-com-saldo-em-reais.md)).
 - Pagamentos na Base Mainnet: a mainnet aparece só na simulação de viabilidade econômica.
 - Dados reais de atrações, preços ou trajetos.
 

@@ -13,6 +13,8 @@ import { respondErro, respondPedidoInvalido, respondTabelaIndisponivel } from '.
 import { logRequisicoes } from './log.js';
 import type { EscreverLog } from './log.js';
 import { sendMensagem } from './mensagens.js';
+import { getPassageiro } from './passageiro.js';
+import { cancelReservaDoUsuario, createReserva } from './reservas.js';
 import { buildResumo } from './resumo.js';
 import type { VerificadorDeToken } from './token.js';
 
@@ -47,6 +49,18 @@ export function createApp(dependencias: Dependencias): Hono<Ambiente> {
     );
   }
   app.use('/tarefas/*', authenticateUsuario(verificar));
+  app.use('/passageiro/*', authenticateUsuario(verificar));
+
+  app.get('/passageiro', async (c) => {
+    const resultado = await getPassageiro(dynamo, c.get('usuarioId'));
+    return resultado.ok
+      ? c.json(resultado.passageiro)
+      : respondTabelaIndisponivel(c, resultado.erro);
+  });
+
+  app.post('/passageiro/reservas/:id/cancelamento', (c) =>
+    cancelReservaDoUsuario(c, dynamo, agora()),
+  );
 
   app.post('/tarefas', requireJson(), limitCorpo(), async (c) => {
     const leitura = await readCorpo(c);
@@ -90,7 +104,11 @@ export function createApp(dependencias: Dependencias): Hono<Ambiente> {
   });
 
   app.post('/tarefas/:id/mensagens', requireJson(), limitCorpo(), checkDonoDaTarefa(dynamo), (c) =>
-    sendMensagem(c, dynamo, invocar),
+    sendMensagem(c, { dynamo, invocar, agora }),
+  );
+
+  app.post('/tarefas/:id/reservas', requireJson(), limitCorpo(), checkDonoDaTarefa(dynamo), (c) =>
+    createReserva(c, dynamo, agora()),
   );
 
   app.notFound((c) => respondPedidoInvalido(c, 404, 'caminho', 'Caminho fora do contrato da API.'));

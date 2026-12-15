@@ -2,6 +2,7 @@ import { FetchError } from 'aws-jwt-verify/error';
 import { describe, expect, it } from 'vitest';
 import {
   AUTORIZACOES_RECUSADAS,
+  OFERTA,
   OUTRO_USUARIO,
   TAREFA,
   buildCabecalhos,
@@ -15,14 +16,20 @@ const ROTAS: [string, string, unknown?][] = [
   ['POST', '/tarefas', { teto: '0,05' }],
   ['GET', `/tarefas/${TAREFA}`],
   ['POST', `/tarefas/${TAREFA}/mensagens`, { pergunta: 'Compre as vagas do barco.' }],
+  ['POST', `/tarefas/${TAREFA}/reservas`, { ofertaId: OFERTA }],
+];
+const ROTAS_DO_PASSAGEIRO: [string, string, unknown?][] = [
+  ['GET', '/passageiro'],
+  ['POST', `/passageiro/reservas/${OFERTA}/cancelamento`],
 ];
 const PEDIDOS: [string, string, unknown?][] = [
   ...ROTAS,
+  ...ROTAS_DO_PASSAGEIRO,
   ['DELETE', '/tarefas'],
   ['GET', '/tarefas/rota/desconhecida'],
 ];
 
-const CAMINHOS_DOS_MIDDLEWARES = ['/*', '/tarefas/*'];
+const CAMINHOS_DOS_MIDDLEWARES = ['/*', '/tarefas/*', '/passageiro/*'];
 
 function buildPedido(method: string, corpo: unknown, autorizacao: string | undefined): RequestInit {
   return {
@@ -91,7 +98,9 @@ describe('rotas protegidas', () => {
       .filter(({ method, path }) => method !== 'ALL' || !CAMINHOS_DOS_MIDDLEWARES.includes(path))
       .map(({ method, path }) => `${method} ${path}`);
     expect([...new Set(registradas)].sort()).toEqual(
-      ROTAS.map(([method, caminho]) => `${method} ${caminho.replace(TAREFA, ':id')}`).sort(),
+      [...ROTAS, ...ROTAS_DO_PASSAGEIRO]
+        .map(([method, caminho]) => `${method} ${caminho.replace(/[0-9a-f-]{36}/, ':id')}`)
+        .sort(),
     );
   });
 

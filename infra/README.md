@@ -36,7 +36,7 @@ Stack `AgenticPayments`, com a tag `projeto=agentic-payments-x402` em todos os r
 **Acesso dos convidados** ([ADR 0016](../docs/adr/0016-entrar-com-cognito-por-convite-e-mfa.md)):
 
 - **User pool do Cognito** sem cadastro público, com login por e-mail, senha de 12 caracteres ou mais e MFA opcional por aplicativo autenticador ([ADR 0019](../docs/adr/0019-tornar-mfa-opcional-no-cognito.md)). É apagado num `cdk destroy`, com os usuários.
-- **Aplicativo público**, sem segredo, que só aceita código de autorização pela tela de login do Cognito. Os endereços de retorno são locais nesta unidade: `http://localhost:5173/entrar` (tela) e `http://127.0.0.1:8976/entrar` (CLI).
+- **Aplicativo público**, sem segredo, que aceita e-mail e senha enviados pela página da Astra ([ADR 0023](../docs/adr/0023-entrar-pelo-cartao-da-astra-direto-no-cognito.md)) e, para a CLI, código de autorização pela tela do Cognito, com retorno em `http://127.0.0.1:8976/entrar`.
 - **Domínio da tela de login:** `agentic-payments-x402`, único na região. Se já estiver em uso, o deploy falha; escolha outro com `-c dominioDeAcesso=<prefixo>` em todo `diff` e `deploy`, sempre o mesmo. Sem ele, o CDK volta ao domínio padrão, e a troca de domínio num user pool existente tende a falhar e desfazer o deploy inteiro. Para trocar de propósito, remova o domínio antes, num deploy separado.
 
 **Aplicação** ([ADR 0020](../docs/adr/0020-publicar-servicos-com-function-urls-e-agentcore.md)), criada só com os contextos indicados:

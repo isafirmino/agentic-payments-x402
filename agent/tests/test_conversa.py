@@ -17,6 +17,7 @@ from agente.conversa import (
 )
 from agente.etapas import Etapa
 from agente.ferramentas import CHAVE_DA_TAREFA, CHAVE_DO_CACHE
+from agente.passeio import CHAVE_DO_PASSEIO
 from agente.prompt import build_prompt
 from tests.apoio import ModeloRoteiro
 from tests.falsos import CONFIG, TAREFA, ModeloComFalha, ServicosFalsos, create_espia, create_sessao_isolada
@@ -36,7 +37,7 @@ def test_estado_do_turno_e_um_dicionario_novo_com_a_tarefa_e_a_memoria() -> None
     conversa = Conversa(TAREFA)
     primeiro = build_estado_do_turno(conversa)
     segundo = build_estado_do_turno(conversa)
-    assert primeiro == {CHAVE_DA_TAREFA: TAREFA, CHAVE_DO_CACHE: conversa.compras}
+    assert primeiro == {CHAVE_DA_TAREFA: TAREFA, CHAVE_DO_CACHE: conversa.compras, CHAVE_DO_PASSEIO: conversa.passeio}
     assert primeiro is not segundo
     assert primeiro[CHAVE_DO_CACHE] is segundo[CHAVE_DO_CACHE]
 
@@ -69,9 +70,9 @@ def test_dois_turnos_reusam_a_memoria_sem_pagar_de_novo_e_com_estado_novo() -> N
     assert estados[1][CHAVE_DA_TAREFA] == TAREFA
 
 
-def test_as_ferramentas_sao_o_catalogo_e_as_tres_compras() -> None:
+def test_as_ferramentas_sao_o_catalogo_as_tres_compras_e_o_cartao() -> None:
     nomes = [ferramenta.tool_name for ferramenta in create_ferramentas(CONFIG, ServicosFalsos().create_cliente())]
-    assert nomes == ["consultar_catalogo", "comprar_agenda", "comprar_bilheteria", "comprar_trajeto"]
+    assert nomes == ["consultar_catalogo", "comprar_agenda", "comprar_bilheteria", "comprar_trajeto", "indicar_passeio"]
 
 
 def test_cria_o_modelo_do_bedrock_com_a_sessao_e_a_temperatura(monkeypatch: pytest.MonkeyPatch) -> None:

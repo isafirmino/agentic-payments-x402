@@ -10,9 +10,11 @@ interface Exemplo {
   resposta: { status: number; corpo: unknown };
 }
 
-const { exemplos } = JSON.parse(
+const SO_DA_TELA = /^(passageiro|reserva|cancelamento)_/;
+const { exemplos: todos } = JSON.parse(
   readFileSync(new URL('../../../contrato/api.json', import.meta.url), 'utf8'),
 ) as { exemplos: Exemplo[] };
+const exemplos = todos.filter(({ nome }) => !SO_DA_TELA.test(nome));
 
 const ESPERADO: Record<string, object> = {
   tarefa_criada: { ok: true },

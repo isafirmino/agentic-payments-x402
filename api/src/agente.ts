@@ -9,6 +9,8 @@ import type {
 import { REGIAO } from 'buyer/src/config.js';
 import { ID_DA_TAREFA } from 'buyer/src/tarefa.js';
 import { z } from 'zod';
+import { esquemaDaOferta } from './oferta.js';
+import type { OfertaDoAgente } from './oferta.js';
 import type { ResumoDaTarefa } from './resumo.js';
 
 export const PRAZO_DO_TURNO_MS = 290_000;
@@ -49,7 +51,7 @@ const textoDaConsulta = z
 
 const esquemaDaEtapa = z.object({
   id: z.int().min(1).max(1000),
-  acao: z.enum(['catalogo', 'agenda', 'bilheteria', 'mobilidade']),
+  acao: z.enum(['catalogo', 'agenda', 'bilheteria', 'mobilidade', 'indicacao']),
   situacao: z.enum(['iniciada', 'concluida', 'paga', 'incerta', 'bloqueada', 'repetida', 'falhou']),
   consulta: z.object({
     data: textoDaConsulta,
@@ -74,6 +76,7 @@ export type ReceberEvento = (evento: EventoParcial) => void;
 const esquemaDoEvento = z.union([
   z.string(),
   z.object({ etapa: esquemaDaEtapa }),
+  z.object({ oferta: esquemaDaOferta }),
   z.object({ resumo: esquemaDoResumo.nullable() }),
   esquemaDoErro,
 ]);
@@ -82,12 +85,13 @@ export type MotivoDaFalhaDoAgente =
   'turno_em_andamento' | 'fora_do_ar' | 'prazo' | 'resposta_invalida' | 'falha_no_turno';
 
 export type ResultadoDoTurno =
-  | { ok: true; resposta: string; resumo: ResumoDaTarefa | null }
+  | { ok: true; resposta: string; resumo: ResumoDaTarefa | null; oferta?: OfertaDoAgente }
   | { ok: false; motivo: MotivoDaFalhaDoAgente; resumo: ResumoDaTarefa | null };
 
 export interface PedidoDoTurno {
   tarefaId: string;
   pergunta: string;
+  saldoCentavos?: number;
 }
 
 export type InvocarAgente = (
@@ -122,6 +126,7 @@ class LeitorDoFluxo {
   private tamanho = 0;
   private resposta = '';
   private resumo: ResumoDaTarefa | null | undefined;
+  private oferta: OfertaDoAgente | undefined;
   private falha: MotivoDaFalhaDoAgente | undefined;
 
   constructor(
@@ -149,7 +154,12 @@ class LeitorDoFluxo {
     }
     return this.resumo === undefined
       ? falhar('resposta_invalida')
-      : { ok: true, resposta: this.resposta, resumo: this.resumo };
+      : {
+          ok: true,
+          resposta: this.resposta,
+          resumo: this.resumo,
+          ...(this.oferta === undefined ? {} : { oferta: this.oferta }),
+        };
   }
 
   private readLinha(linha: string): void {
@@ -164,6 +174,8 @@ class LeitorDoFluxo {
       this.sendParcial({ texto: evento.data });
     } else if ('etapa' in evento.data) {
       this.sendParcial({ etapa: evento.data.etapa });
+    } else if ('oferta' in evento.data) {
+      this.oferta = evento.data.oferta;
     } else if ('erro' in evento.data) {
       this.falha ??=
         evento.data.erro.tipo === 'turno_em_andamento' ? 'turno_em_andamento' : 'falha_no_turno';
@@ -200,13 +212,14 @@ export function createInvocador({
   buscar = fetch,
   prazoMs = PRAZO_DO_TURNO_MS,
 }: OpcoesDoAgente): InvocarAgente {
-  return async ({ tarefaId, pergunta }, aoReceber) => {
+  return async (pedido, aoReceber) => {
+    const { tarefaId } = pedido;
     const sinal = AbortSignal.timeout(prazoMs);
     try {
       const resposta = await buscar(`${url}/invocations`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', [CABECALHO_DA_SESSAO]: tarefaId },
-        body: JSON.stringify({ tarefaId, pergunta }),
+        body: JSON.stringify(pedido),
         redirect: 'error',
         signal: sinal,
       });
@@ -265,7 +278,8 @@ export function createInvocadorAgentCore({
     invocar = enviar;
   }
 
-  return async ({ tarefaId, pergunta }, aoReceber) => {
+  return async (pedido, aoReceber) => {
+    const { tarefaId } = pedido;
     const sinal = AbortSignal.timeout(prazoMs);
     try {
       const resposta = await invocar(
@@ -274,7 +288,7 @@ export function createInvocadorAgentCore({
           runtimeSessionId: tarefaId,
           contentType: 'application/json',
           accept: 'text/event-stream',
-          payload: new TextEncoder().encode(JSON.stringify({ tarefaId, pergunta })),
+          payload: new TextEncoder().encode(JSON.stringify(pedido)),
         },
         sinal,
       );

@@ -3,9 +3,8 @@ import * as cognito from 'aws-cdk-lib/aws-cognito';
 import { Construct } from 'constructs';
 
 export const DOMINIO_PADRAO = 'agentic-payments-x402';
-export const RETORNO_DO_FRONTEND = 'http://localhost:5173/entrar';
+export const ORIGEM_DO_FRONTEND = 'http://localhost:5173';
 export const RETORNO_DA_CLI = 'http://127.0.0.1:8976/entrar';
-export const SAIDA_DO_FRONTEND = 'http://localhost:5173/';
 
 const FORMATO_DO_DOMINIO = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 const TERMO_RESERVADO = /aws|amazon|cognito/;
@@ -73,8 +72,7 @@ export class Acesso extends Construct {
       oAuth: {
         flows: { authorizationCodeGrant: true },
         scopes: [cognito.OAuthScope.OPENID],
-        callbackUrls: [RETORNO_DO_FRONTEND, RETORNO_DA_CLI],
-        logoutUrls: [SAIDA_DO_FRONTEND],
+        callbackUrls: [RETORNO_DA_CLI],
       },
       supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.COGNITO],
       preventUserExistenceErrors: true,
@@ -85,6 +83,7 @@ export class Acesso extends Construct {
     });
 
     (this.aplicativo.node.defaultChild as cognito.CfnUserPoolClient).explicitAuthFlows = [
+      'ALLOW_USER_PASSWORD_AUTH',
       'ALLOW_REFRESH_TOKEN_AUTH',
     ];
 

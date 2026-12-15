@@ -41,9 +41,11 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0013](0013-separar-agente-e-buyer-por-contrato-http.md) | Separar agente e buyer por um contrato HTTP | aceita |
 | [0014](0014-decidir-a-compra-pelo-modelo-com-criterios-explicitos.md) | Decidir a compra pelo modelo, com critérios explícitos e total pelo código | aceita |
 | [0015](0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md) | Autenticar na API e levar só a tarefa adiante | aceita |
-| [0016](0016-entrar-com-cognito-por-convite-e-mfa.md) | Entrar com Cognito, por convite e com MFA | substituída em parte por 0019 |
+| [0016](0016-entrar-com-cognito-por-convite-e-mfa.md) | Entrar com Cognito, por convite e com MFA | substituída em parte por 0019 e 0023 |
 | [0017](0017-liquidar-pelo-facilitador-do-payai.md) | Liquidar pelo facilitador do PayAI | aceita |
-| [0018](0018-construir-o-frontend-com-react-vite-e-token-em-memoria.md) | Construir o frontend com React, Vite e token em memória | aceita |
+| [0018](0018-construir-o-frontend-com-react-vite-e-token-em-memoria.md) | Construir o frontend com React, Vite e token em memória | substituída em parte por 0023 |
 | [0019](0019-tornar-mfa-opcional-no-cognito.md) | Tornar MFA opcional no Cognito | aceita |
 | [0020](0020-publicar-servicos-com-function-urls-e-agentcore.md) | Publicar serviços com Lambda Function URLs, ECR e Bedrock AgentCore | aceita |
 | [0021](0021-transmitir-a-resposta-e-as-etapas-do-agente.md) | Transmitir a resposta e as etapas do agente | aceita |
+| [0022](0022-reservar-passeio-simulado-com-saldo-em-reais.md) | Reservar passeio simulado com saldo em reais e confirmação do passageiro | aceita |
+| [0023](0023-entrar-pelo-cartao-da-astra-direto-no-cognito.md) | Entrar pelo cartão da Astra, direto no Cognito | aceita |

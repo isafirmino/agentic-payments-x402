@@ -1,6 +1,6 @@
 export interface ConfigDoFrontend {
   readonly apiUrl: string;
-  readonly urlDeLogin: string;
+  readonly urlDoCognito: string;
   readonly clientId: string;
 }
 
@@ -8,6 +8,7 @@ export type ResultadoDaConfig =
   { ok: true; config: ConfigDoFrontend } | { ok: false; erro: string };
 
 const HOSTS_LOCAIS = new Set(['localhost', '127.0.0.1']);
+const HOST_DO_LOGIN = /^[a-z0-9-]+\.auth\.([a-z]{2}(?:-[a-z]+)+-\d)\.amazoncognito\.com$/;
 const CLIENT_ID_VALIDO = /^[a-zA-Z0-9_-]{8,128}$/;
 
 function readTextoObrigatorio(
@@ -18,7 +19,7 @@ function readTextoObrigatorio(
   return bruto === undefined || bruto.length === 0 ? null : bruto;
 }
 
-function parseUrlBase(bruto: string, exigirHttps: boolean): string | null {
+function parseUrlBase(bruto: string): string | null {
   let url: URL;
   try {
     url = new URL(bruto);
@@ -28,17 +29,18 @@ function parseUrlBase(bruto: string, exigirHttps: boolean): string | null {
   if (url.username !== '' || url.password !== '' || url.search !== '' || url.hash !== '') {
     return null;
   }
-  if (exigirHttps) {
-    if (url.protocol !== 'https:') {
-      return null;
-    }
-  } else {
-    const localHttp = url.protocol === 'http:' && HOSTS_LOCAIS.has(url.hostname);
-    if (url.protocol !== 'https:' && !localHttp) {
-      return null;
-    }
+  const localHttp = url.protocol === 'http:' && HOSTS_LOCAIS.has(url.hostname);
+  if (url.protocol !== 'https:' && !localHttp) {
+    return null;
   }
   return url.href.replace(/\/+$/, '');
+}
+
+function buildUrlDoCognito(urlDeLogin: string): string | null {
+  const base = parseUrlBase(urlDeLogin);
+  const url = base === null ? null : new URL(base);
+  const regiao = url?.protocol === 'https:' ? HOST_DO_LOGIN.exec(url.host)?.[1] : undefined;
+  return regiao === undefined ? null : `https://cognito-idp.${regiao}.amazonaws.com`;
 }
 
 export function readConfig(
@@ -55,7 +57,7 @@ export function readConfig(
     };
   }
 
-  const apiUrl = parseUrlBase(apiBruta, false);
+  const apiUrl = parseUrlBase(apiBruta);
   if (apiUrl === null) {
     return {
       ok: false,
@@ -63,11 +65,11 @@ export function readConfig(
     };
   }
 
-  const urlDeLogin = parseUrlBase(loginBruto, true);
-  if (urlDeLogin === null) {
+  const urlDoCognito = buildUrlDoCognito(loginBruto);
+  if (urlDoCognito === null) {
     return {
       ok: false,
-      erro: 'VITE_COGNITO_URL_DE_LOGIN inválida: informe um endereço https:// do Cognito sem query nem credenciais.',
+      erro: 'VITE_COGNITO_URL_DE_LOGIN inválida: informe a saída UrlDeLogin do deploy, no formato https://<nome>.auth.<região>.amazoncognito.com.',
     };
   }
 
@@ -78,5 +80,5 @@ export function readConfig(
     };
   }
 
-  return { ok: true, config: { apiUrl, urlDeLogin, clientId } };
+  return { ok: true, config: { apiUrl, urlDoCognito, clientId } };
 }

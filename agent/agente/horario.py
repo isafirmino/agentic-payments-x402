@@ -70,6 +70,15 @@ def add_regra_de_horario(resultado: str, destino: str, saida: str, meio: Meio | 
     return json.dumps({**conteudo, CHAVE_DA_REGRA: regra}, ensure_ascii=False)
 
 
+def get_duracao_do_trajeto(resultado: str) -> int | None:
+    conteudo: dict[str, Any] = json.loads(resultado)
+    if "dado" in conteudo:
+        return min((int(item["duracaoMinutos"]) for item in conteudo["dado"]["trajetos"]), default=MINUTOS_DO_DIA)
+    if conteudo["erro"]["tipo"] in ERROS_SEM_CONSULTA:
+        return None
+    return FOLGA_SEM_TRAJETO_EM_MINUTOS
+
+
 def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], havia_sessao: bool, partida: int, saida: bool) -> str:
     if not sessoes:
         motivo = (

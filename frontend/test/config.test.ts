@@ -14,7 +14,7 @@ describe('readConfig', () => {
       ok: true,
       config: {
         apiUrl: 'http://127.0.0.1:3002',
-        urlDeLogin: 'https://exemplo.auth.us-east-1.amazoncognito.com',
+        urlDoCognito: 'https://cognito-idp.us-east-1.amazonaws.com',
         clientId: 'cliente12345678',
       },
     });
@@ -46,6 +46,15 @@ describe('readConfig', () => {
     expect(readConfig({ ...AMBIENTE_VALIDO, VITE_API_URL: 'http://127.0.0.1:3002?x=1' }).ok).toBe(
       false,
     );
+  });
+
+  it.each([
+    'http://exemplo.auth.us-east-1.amazoncognito.com',
+    'https://exemplo.auth.us-east-1.amazoncognito.com.site.com',
+    'https://exemplo.auth.us-east-1.evil/x.amazoncognito.com',
+    'https://login.exemplo.com',
+  ])('não manda a senha para fora da AWS: %s', (url) => {
+    expect(readConfig({ ...AMBIENTE_VALIDO, VITE_COGNITO_URL_DE_LOGIN: url }).ok).toBe(false);
   });
 
   it('exige https na URL do Cognito e valida o clientId', () => {
