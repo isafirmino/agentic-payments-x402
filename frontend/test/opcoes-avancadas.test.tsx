@@ -103,10 +103,9 @@ describe('Opções avançadas e teto da tarefa', () => {
     await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Teto desta tarefa:/i)).toBeInTheDocument();
+      expect(screen.getByText(/Teto desta tarefa:/i)).toHaveTextContent('0,03 USDC');
     });
 
-    expect(screen.getByText('0,03 USDC')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Teto de gasto da tarefa/i)).not.toBeInTheDocument();
     expect(enviar.mock.calls[1]?.[1]?.body).toBe(JSON.stringify({ teto: '0,03' }));
     expect(enviar.mock.calls[2]?.[1]?.body).toBe(JSON.stringify({ pergunta: 'Barco hoje?' }));
