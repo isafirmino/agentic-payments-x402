@@ -50,7 +50,8 @@ export function validateBilheteria(): MiddlewareHandler<AmbienteBilheteria> {
     const { atracao: idAtracao, tipo, pessoas } = resultado.dados;
     let atracoes: readonly Atracao[];
     if (idAtracao === undefined) {
-      atracoes = ATRACOES.filter((atracao) => atracao.tipo === tipo);
+      atracoes =
+        tipo === undefined ? ATRACOES : ATRACOES.filter((atracao) => atracao.tipo === tipo);
     } else {
       const atracao = findAtracao(idAtracao);
       if (atracao === undefined) {

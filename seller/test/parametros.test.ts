@@ -24,8 +24,11 @@ function isAceitoPelaRegra(regra: Regra, consulta: Record<string, string>): bool
 }
 
 function isAceitoPeloJsonSchema(esquema: Esquema, consulta: Record<string, string>): boolean {
-  const json = toJsonSchema(esquema) as { oneOf?: Regra[] };
-  const opcoes = json.oneOf ?? [];
+  const json = toJsonSchema(esquema) as { oneOf?: Regra[] } & Regra;
+  const opcoes = json.oneOf;
+  if (opcoes === undefined) {
+    return isAceitoPelaRegra(json, consulta);
+  }
   return opcoes.filter((opcao) => isAceitoPelaRegra(opcao, consulta)).length === 1;
 }
 
@@ -82,12 +85,12 @@ describe('esquemaBilheteria', () => {
   const combinacoes: [Record<string, string>, boolean][] = [
     [{ atracao: 'barco-baia' }, true],
     [{ tipo: 'barco', pessoas: '4' }, true],
-    [{}, false],
-    [{ pessoas: '4' }, false],
+    [{}, true],
+    [{ pessoas: '4' }, true],
     [{ atracao: 'barco-baia', tipo: 'barco' }, false],
   ];
 
-  it.each(combinacoes)('aceita atracao ou tipo: %j → %s', (consulta, aceito) => {
+  it.each(combinacoes)('aceita atracao, tipo ou nenhum dos dois: %j → %s', (consulta, aceito) => {
     expect(esquemaBilheteria.safeParse(consulta).success).toBe(aceito);
   });
 

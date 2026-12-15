@@ -137,7 +137,9 @@ describe('GET /catalogo', () => {
     const agenda = getOferta(catalogo, 'agenda').parametros;
     expect(Object.keys(agenda.properties ?? {})).toEqual(['data', 'de', 'ate', 'tipo']);
     expect(agenda.oneOf).toHaveLength(2);
-    expect(getOferta(catalogo, 'bilheteria').parametros.oneOf).toHaveLength(2);
+    expect(getOferta(catalogo, 'bilheteria').parametros.not).toEqual({
+      required: ['atracao', 'tipo'],
+    });
   });
 
   it('lista os lugares só com id, nome e tipo', async () => {

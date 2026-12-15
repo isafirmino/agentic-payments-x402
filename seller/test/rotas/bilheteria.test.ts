@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildApp, requestPago } from '../apoio.js';
+import { ATRACOES } from '../../src/dados/lugares.js';
 import type { Bilheteria } from '../../src/rotas/bilheteria.js';
 
 const sabadoAsMeioDia = new Date('2026-12-12T15:00:00Z');
@@ -77,6 +78,15 @@ describe('GET /bilheteria/cotacoes', () => {
     expect(listHorarios(bilheteria, 'barco-lagoa')).toEqual(['10:00']);
   });
 
+  it('sem atração nem tipo, devolve todas as atrações de hoje', async () => {
+    const bilheteria = await getBilheteriaValida('');
+    expect(bilheteria.pessoas).toBeNull();
+    expect(bilheteria.atracoes.map((atracao) => atracao.id)).toEqual(
+      ATRACOES.map((atracao) => atracao.id),
+    );
+    expect(listHorarios(await getBilheteriaValida('pessoas=6'), 'city-tour')).toEqual(['09:30']);
+  });
+
   it('inclui a sessão com vagas exatamente iguais ao grupo', async () => {
     const bilheteria = await getBilheteriaValida('atracao=barco-lagoa&pessoas=3');
     expect(listHorarios(bilheteria, 'barco-lagoa')).toEqual(['10:00', '15:00']);
@@ -110,8 +120,6 @@ describe('GET /bilheteria/cotacoes', () => {
   });
 
   it.each([
-    ['', 'Informe atracao ou tipo, não os dois.'],
-    ['pessoas=4', 'Informe atracao ou tipo, não os dois.'],
     ['atracao=barco-baia&tipo=barco', 'Informe atracao ou tipo, não os dois.'],
     ['atracao=barco-baia&pessoas=0', 'pessoas deve ser um inteiro de 1 a 999.'],
     ['atracao=barco-baia&pessoas=quatro', 'pessoas deve ser um inteiro de 1 a 999.'],

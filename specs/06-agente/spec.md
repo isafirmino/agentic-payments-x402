@@ -98,3 +98,7 @@ Nesta unidade, o agente roda localmente, num chat no terminal, e chama o buyer l
 ## Emenda — 2026-12-15
 
 A resposta da mensagem passa a ser transmitida, com as etapas do agente, a quem pede `Accept: text/event-stream` ([ADR 0021](../../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)). O fluxo do agente ganha o evento `etapa`, montado a partir da resposta do buyer e nunca do texto do modelo.
+
+## Emenda — 2026-12-15 (todos os passeios de hoje em uma compra)
+
+`comprar_bilheteria` compra sempre a lista completa de hoje; `atracao`, `tipo` e `pessoas` viram filtros do código, que não geram nova compra na conversa. Sem opção no que foi pedido, o agente oferece os outros passeios de hoje; sem nenhum, confere a agenda de amanhã ([ADR 0014](../../docs/adr/0014-decidir-a-compra-pelo-modelo-com-criterios-explicitos.md)).

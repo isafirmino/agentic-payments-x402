@@ -54,3 +54,13 @@ No uso real, o modelo listou uma sessão que já tinha passado, chamou de "apert
 O dado retirado não é comprado de novo se a saída mudar: o resultado completo fica na conversa. A reutilização vale só para o mesmo dia: vagas de ontem não servem hoje.
 
 O total gasto deixa de ser anexado à conversa do frontend e fica em **Opções avançadas**. Na CLI, ele continua logo após a resposta. O texto do agente fala só do passeio, sem compras nem tentativas.
+
+## Emenda — 2026-12-15 (todos os passeios de hoje em uma compra)
+
+No uso real, a bilheteria comprada só para city tour gastou 0,03 do teto de 0,05, e o agente não pôde conferir os outros passeios quando a pessoa perguntou o que mais dava para fazer. Agora:
+
+- a bilheteria aceita consulta sem `atracao` nem `tipo`, pelo mesmo preço, e traz todas as atrações de hoje;
+- o agente compra sempre a lista completa, e o código filtra por tipo, atração e grupo. Mudar de ideia na mesma conversa não gasta de novo;
+- se o pedido não tem sessão que dê tempo, o resultado já traz os outros passeios de hoje. Se não há nenhum, a regra manda conferir a agenda de amanhã (0,01).
+
+Com o teto de 0,05, bilheteria e trajeto gastam tudo: se o trajeto mostrar que não dá tempo, a agenda de amanhã é recusada pelo teto.

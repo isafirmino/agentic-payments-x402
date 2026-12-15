@@ -26,8 +26,10 @@ from agente.dados import Meio, TipoDeAtracao, parse_dado
 from agente.fornecedor import AVISO_DO_FORNECEDOR, build_erro_da_ferramenta, wrap_dado_do_fornecedor
 from agente.horario import (
     FUSO_DO_DESTINO,
+    FiltroDaBilheteria,
     add_regra_da_bilheteria,
     add_regra_de_horario,
+    format_horario,
     get_duracao_do_trajeto,
     parse_minutos,
 )
@@ -266,24 +268,27 @@ def create_ferramentas_de_compra(
         saida: str | None = None,
     ) -> str:
         """Compra a bilheteria (0,03 USDC): sessões de hoje com preço final por pessoa e vagas no momento.
+        Uma compra traz todos os passeios de hoje: chamar de novo com outro tipo, atração ou grupo não paga de novo.
 
         Args:
-            atracao: Id de uma atração (ver lugares no catálogo). Use atracao ou tipo, nunca os dois.
-            tipo: Tipo de atração.
+            atracao: Id de uma atração (ver lugares no catálogo), se o viajante quer só ela. Não use junto com tipo.
+            tipo: Tipo de atração, se o viajante escolheu um. Sem atracao nem tipo, vêm todos os passeios de hoje.
             pessoas: Tamanho do grupo, de 1 a 999; só vêm sessões com vagas para todos.
             saida: Horário em que o viajante sai para o passeio (HH:MM), se ele disse. Não vai para o fornecedor.
         """
-        if (atracao is None) == (tipo is None):
+        if atracao is not None and tipo is not None:
             return build_erro_da_ferramenta("pedido_invalido", "Informe atracao ou tipo, nunca os dois.")
-        if find_parametro_invalido({"saida": saida}) is not None:
-            return build_erro_da_ferramenta("pedido_invalido", "O parâmetro saida está fora do formato esperado.")
-        resultado = run_compra(
-            cliente, tool_context, "bilheteria", {"atracao": atracao, "tipo": tipo, "pessoas": pessoas}, agora
-        )
+        invalido = find_parametro_invalido({"atracao": atracao, "tipo": tipo, "pessoas": pessoas, "saida": saida})
+        if invalido is not None:
+            return build_erro_da_ferramenta("pedido_invalido", f"O parâmetro {invalido} está fora do formato esperado.")
+        resultado = run_compra(cliente, tool_context, "bilheteria", {}, agora)
         conversa = tool_context.invocation_state.get(CHAVE_DO_CACHE)
-        if isinstance(conversa, ComprasDaConversa) and saida is not None:
-            conversa.save_saida(saida)
-        return add_regra_da_bilheteria(resultado, saida, agora())
+        if isinstance(conversa, ComprasDaConversa):
+            if saida is not None:
+                conversa.save_saida(saida)
+            elif conversa.saida is not None:
+                saida = format_horario(conversa.saida)
+        return add_regra_da_bilheteria(resultado, saida, agora(), FiltroDaBilheteria(atracao, tipo, pessoas))
 
     @tool(name="comprar_trajeto", context=True)
     def comprar_trajeto(

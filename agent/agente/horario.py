@@ -1,5 +1,6 @@
 import json
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -79,14 +80,40 @@ def get_duracao_do_trajeto(resultado: str) -> int | None:
     return FOLGA_SEM_TRAJETO_EM_MINUTOS
 
 
-def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], havia_sessao: bool, partida: int, saida: bool) -> str:
-    if not sessoes:
-        motivo = (
-            f"Há sessões com vagas hoje, mas nenhuma começa depois das {format_horario(partida)}"
-            if havia_sessao
-            else "Não há sessão com vagas hoje para este pedido"
-        )
-        return f"{motivo}. Diga isso e sugira outro dia ou outra atração."
+@dataclass(frozen=True)
+class FiltroDaBilheteria:
+    atracao: str | None = None
+    tipo: str | None = None
+    pessoas: int | None = None
+
+    def has_atracao(self, item: dict[str, Any]) -> bool:
+        return self.atracao in (None, item["id"]) and self.tipo in (None, item["tipo"])
+
+
+SEM_FILTRO = FiltroDaBilheteria()
+
+
+def list_sessoes(atracoes: list[dict[str, Any]]) -> list[tuple[int, str]]:
+    return sorted(
+        (parse_minutos(sessao["horario"]), atracao["id"]) for atracao in atracoes for sessao in atracao["sessoes"]
+    )
+
+
+def describe_falta_de_sessao(havia_sessao: bool, partida: int) -> str:
+    if havia_sessao:
+        return f"Há sessões com vagas hoje, mas nenhuma começa depois das {format_horario(partida)}"
+    return "Não há sessão com vagas hoje para este pedido"
+
+
+def describe_dia_sem_opcao(havia_sessao: bool, partida: int, amanha: str) -> str:
+    return (
+        f"{describe_falta_de_sessao(havia_sessao, partida)}, em nenhum tipo de passeio. Antes de responder, use "
+        f"comprar_agenda com data {amanha}. Diga que hoje não há mais opção e ofereça até três de amanhã, com horário "
+        "e preço base, avisando que as vagas só podem ser confirmadas no próprio dia."
+    )
+
+
+def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], partida: int, saida: bool) -> str:
     regra = (
         f"As sessões que começam até as {format_horario(partida)} foram retiradas, porque não dão tempo. "
         "Não as ofereça; se o viajante perguntou por uma delas, diga só que não dá tempo."
@@ -103,7 +130,9 @@ def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], havia_sessao: b
     return f"{regra} Todas começam 2 horas ou mais depois da saída: dá tempo, e o trajeto não é necessário."
 
 
-def add_regra_da_bilheteria(resultado: str, saida: str | None, agora: datetime) -> str:
+def add_regra_da_bilheteria(
+    resultado: str, saida: str | None, agora: datetime, filtro: FiltroDaBilheteria = SEM_FILTRO
+) -> str:
     conteudo: dict[str, Any] = json.loads(resultado)
     if "dado" not in conteudo:
         return resultado
@@ -112,22 +141,33 @@ def add_regra_da_bilheteria(resultado: str, saida: str | None, agora: datetime) 
     de_hoje = dado["data"] == local.date().isoformat()
     minuto_atual = local.hour * 60 + local.minute
     partida = minuto_atual if saida is None else max(minuto_atual, parse_minutos(saida))
-    atracoes = [
-        {
-            **atracao,
-            "sessoes": [
-                sessao for sessao in atracao["sessoes"] if de_hoje and parse_minutos(sessao["horario"]) > partida
-            ],
-        }
+    com_vagas = [
+        {**atracao, "sessoes": [item for item in atracao["sessoes"] if item["vagas"] >= (filtro.pessoas or 1)]}
         for atracao in dado["atracoes"]
     ]
-    sessoes = sorted(
-        (parse_minutos(sessao["horario"]), atracao["id"]) for atracao in atracoes for sessao in atracao["sessoes"]
-    )
-    havia_sessao = any(atracao["sessoes"] for atracao in dado["atracoes"])
-    regra = (
-        describe_regra_da_bilheteria(sessoes, havia_sessao, partida, saida is not None)
-        if de_hoje
-        else "Estas vagas não são de hoje e foram retiradas. Diga que não foi possível confirmar as vagas de hoje."
-    )
-    return json.dumps({**conteudo, "dado": {**dado, "atracoes": atracoes}, CHAVE_DA_REGRA: regra}, ensure_ascii=False)
+    a_tempo = [
+        {
+            **atracao,
+            "sessoes": [item for item in atracao["sessoes"] if de_hoje and parse_minutos(item["horario"]) > partida],
+        }
+        for atracao in com_vagas
+    ]
+    pedidas = [atracao for atracao in a_tempo if filtro.has_atracao(atracao)]
+    if not de_hoje:
+        regra = "Estas vagas não são de hoje e foram retiradas. Diga que não foi possível confirmar as vagas de hoje."
+    elif list_sessoes(pedidas):
+        regra = describe_regra_da_bilheteria(list_sessoes(pedidas), partida, saida is not None)
+    elif list_sessoes(a_tempo):
+        havia_sessao = any(atracao["sessoes"] for atracao in com_vagas if filtro.has_atracao(atracao))
+        pedidas = [atracao for atracao in a_tempo if atracao["sessoes"]]
+        regra = (
+            f"{describe_falta_de_sessao(havia_sessao, partida)}, no que o viajante pediu. O dado traz os outros "
+            "passeios de hoje: diga em uma frase que o pedido não dá e já recomende um deles, sem perguntar qual tipo "
+            f"ele prefere. {describe_regra_da_bilheteria(list_sessoes(pedidas), partida, saida is not None)}"
+        )
+    else:
+        amanha = (local.date() + timedelta(days=1)).isoformat()
+        regra = describe_dia_sem_opcao(bool(list_sessoes(com_vagas)), partida, amanha)
+    pessoas = dado["pessoas"] if filtro.pessoas is None else filtro.pessoas
+    entregue = {**dado, "pessoas": pessoas, "atracoes": pedidas}
+    return json.dumps({**conteudo, "dado": entregue, CHAVE_DA_REGRA: regra}, ensure_ascii=False)
