@@ -5,18 +5,21 @@ import { TETO_PADRAO, parseTeto } from 'buyer/src/teto.js';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
+import type { InvocarAgente } from './agente.js';
 import { authenticateUsuario, checkDonoDaTarefa } from './acesso.js';
 import type { Ambiente } from './ambiente.js';
 import { limitCorpo, readCorpo, requireJson } from './corpo.js';
 import { respondErro, respondPedidoInvalido, respondTabelaIndisponivel } from './erro.js';
 import { logRequisicoes } from './log.js';
 import type { EscreverLog } from './log.js';
+import { sendMensagem } from './mensagens.js';
 import { buildResumo } from './resumo.js';
 import type { VerificadorDeToken } from './token.js';
 
 export interface Dependencias {
   verificar: VerificadorDeToken;
   dynamo: ClienteDynamo;
+  invocar: InvocarAgente;
   origemDoFrontend?: string;
   escreverLog?: EscreverLog;
   agora?: () => Date;
@@ -25,7 +28,7 @@ export interface Dependencias {
 const esquemaDaNovaTarefa = z.strictObject({ teto: z.string().optional() });
 
 export function createApp(dependencias: Dependencias): Hono<Ambiente> {
-  const { verificar, dynamo, origemDoFrontend } = dependencias;
+  const { verificar, dynamo, invocar, origemDoFrontend } = dependencias;
   const agora = dependencias.agora ?? (() => new Date());
   const app = new Hono<Ambiente>();
 
@@ -85,6 +88,10 @@ export function createApp(dependencias: Dependencias): Hono<Ambiente> {
     }
     return c.json(buildResumo(tarefa, listagem.reservas, listagem.ilegiveis));
   });
+
+  app.post('/tarefas/:id/mensagens', requireJson(), limitCorpo(), checkDonoDaTarefa(dynamo), (c) =>
+    sendMensagem(c, dynamo, invocar),
+  );
 
   app.notFound((c) => respondPedidoInvalido(c, 404, 'caminho', 'Caminho fora do contrato da API.'));
   app.onError((erro, c) =>

@@ -4,17 +4,17 @@ import type { Ambiente } from './ambiente.js';
 
 export type EscreverLog = (linha: string) => void;
 
-const CAMINHO_DA_TAREFA = /^\/tarefas\/([^/]+)$/;
+const CAMINHO_DA_TAREFA = /^\/tarefas\/([^/]+)(\/mensagens)?$/;
 
 export function describeCaminho(caminho: string): { rota: string; tarefaId?: string } {
   if (caminho === '/tarefas') {
     return { rota: '/tarefas' };
   }
-  const id = CAMINHO_DA_TAREFA.exec(caminho)?.[1];
+  const [, id, mensagens = ''] = CAMINHO_DA_TAREFA.exec(caminho) ?? [];
   if (id === undefined) {
     return { rota: 'desconhecida' };
   }
-  return { rota: '/tarefas/{id}', ...(ID_DA_TAREFA.test(id) ? { tarefaId: id } : {}) };
+  return { rota: `/tarefas/{id}${mensagens}`, ...(ID_DA_TAREFA.test(id) ? { tarefaId: id } : {}) };
 }
 
 export function logRequisicoes(escrever: EscreverLog): MiddlewareHandler<Ambiente> {

@@ -5,6 +5,9 @@ const PORTA_PADRAO = 3002;
 const HOSTS_LOCAIS = new Set(['localhost', '127.0.0.1', '[::1]']);
 const USER_POOL_ID = new RegExp(`^${REGIAO}_[A-Za-z0-9]{1,55}$`);
 const ERRO_PORTA = 'API_PORT precisa ser um inteiro entre 1 e 65535.';
+const AGENTE_PADRAO = 'http://127.0.0.1:8080';
+const ERRO_AGENTE =
+  'AGENTE_URL precisa ser uma origem https, ou http só para localhost, sem caminho, usuário, senha, query ou fragmento.';
 const ERRO_ORIGEM =
   'ORIGEM_DO_FRONTEND precisa ser uma origem https, ou http só para localhost, sem caminho, usuário, senha, query ou fragmento.';
 
@@ -30,6 +33,7 @@ export interface Config {
   userPoolId: string;
   clientId: string;
   porta: number;
+  agenteUrl: string;
   origemDoFrontend?: string;
 }
 
@@ -57,6 +61,14 @@ const schema = z.object({
       .refine((porta) => porta >= 1 && porta <= 65_535, ERRO_PORTA)
       .default(PORTA_PADRAO),
   ),
+  AGENTE_URL: z.preprocess(
+    tratarVazioComoAusente,
+    z
+      .url({ protocol: /^https?$/, error: ERRO_AGENTE, abort: true })
+      .refine(isOrigemSegura, ERRO_AGENTE)
+      .transform((valor) => new URL(valor).origin)
+      .default(AGENTE_PADRAO),
+  ),
   ORIGEM_DO_FRONTEND: z.preprocess(
     tratarVazioComoAusente,
     z
@@ -72,13 +84,15 @@ export function loadConfig(env: Record<string, string | undefined>): ResultadoCo
   if (!resultado.success) {
     return { ok: false, erros: resultado.error.issues.map((issue) => issue.message) };
   }
-  const { COGNITO_USER_POOL_ID, COGNITO_CLIENT_ID, API_PORT, ORIGEM_DO_FRONTEND } = resultado.data;
+  const { COGNITO_USER_POOL_ID, COGNITO_CLIENT_ID, API_PORT, AGENTE_URL, ORIGEM_DO_FRONTEND } =
+    resultado.data;
   return {
     ok: true,
     config: {
       userPoolId: COGNITO_USER_POOL_ID,
       clientId: COGNITO_CLIENT_ID,
       porta: API_PORT,
+      agenteUrl: AGENTE_URL,
       ...(ORIGEM_DO_FRONTEND === undefined ? {} : { origemDoFrontend: ORIGEM_DO_FRONTEND }),
     },
   };

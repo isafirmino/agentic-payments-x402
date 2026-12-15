@@ -2,7 +2,8 @@ import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { Ambiente } from './ambiente.js';
 
-export type TipoDeErro = 'pedido_invalido' | 'nao_autenticado' | 'orcamento' | 'indisponivel';
+export type TipoDeErro =
+  'pedido_invalido' | 'nao_autenticado' | 'orcamento' | 'indisponivel' | 'agente';
 
 export interface Erro {
   tipo: TipoDeErro;

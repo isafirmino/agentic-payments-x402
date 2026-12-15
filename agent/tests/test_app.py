@@ -222,6 +222,39 @@ def test_nao_descarta_a_sessao_que_esta_respondendo(monkeypatch: pytest.MonkeyPa
     assert len(criadas) == 2
 
 
+def join_textos(eventos: list[Any]) -> list[Any]:
+    juntos: list[Any] = []
+    for evento in eventos:
+        if isinstance(evento, str) and juntos and isinstance(juntos[-1], str):
+            juntos[-1] += evento
+        else:
+            juntos.append(evento)
+    return juntos
+
+
+@pytest.mark.parametrize("nome", ["turno_com_compra", "falha_no_turno", "buyer_sem_resposta"])
+def test_responde_como_o_contrato_da_invocacao(nome: str) -> None:
+    exemplo = next(item for item in read_contrato("agente.json")["exemplos"] if item["nome"] == nome)
+    roteiros: dict[str, list[dict[str, Any]] | ModeloRoteiro] = {
+        "turno_com_compra": [COMPRA_DA_BILHETERIA, {"texto": "Há vagas às 15h."}],
+        "falha_no_turno": ModeloQueFalhaUmaVez([]),
+        "buyer_sem_resposta": [{"texto": "Oi!"}],
+    }
+    ambiente = Ambiente([roteiros[nome]])
+    if nome == "buyer_sem_resposta":
+        ambiente.buyer.status_do_resumo = 503
+    resposta = ambiente.invoke(exemplo["pedido"]["corpo"], sessao=exemplo["pedido"]["sessao"])
+    assert resposta.status_code == exemplo["resposta"]["status"]
+    assert join_textos(read_fluxo(resposta)) == exemplo["resposta"]["eventos"]
+
+
+def test_falha_ao_abrir_a_conversa_segue_o_contrato() -> None:
+    exemplo = next(item for item in read_contrato("agente.json")["exemplos"] if item["nome"] == "agente_indisponivel")
+    resposta = Ambiente([]).invoke(exemplo["pedido"]["corpo"], sessao=exemplo["pedido"]["sessao"])
+    assert resposta.status_code == exemplo["resposta"]["status"]
+    assert resposta.json() == exemplo["resposta"]["corpo"]
+
+
 def test_sessoes_diferentes_tem_conversas_separadas() -> None:
     ambiente = Ambiente(
         [
@@ -291,7 +324,8 @@ def test_recusa_turno_simultaneo_na_mesma_sessao() -> None:
         return [trecho async for trecho in stream_resposta(sessao, "Oi", create_cliente_do_buyer())]
 
     eventos = asyncio.run(collect())
-    assert [evento["erro"]["tipo"] for evento in eventos] == ["turno_em_andamento"]
+    exemplos = {item["nome"]: item["resposta"] for item in read_contrato("agente.json")["exemplos"]}
+    assert eventos == exemplos["turno_em_andamento"]["eventos"]
     assert sessao.ocupada
 
 

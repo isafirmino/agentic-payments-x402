@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "descricao": "Exemplos do contrato da API (ADR 0015). Valores em unidades inteiras de USDC (6 casas), como string. Cada exemplo parte da tabela com a tarefa do usuário, com uma compra, e a tarefa de outra pessoa.",
+  "descricao": "Exemplos do contrato da API (ADR 0015). Valores em unidades inteiras de USDC (6 casas), como string. Cada exemplo parte da tabela com a tarefa do usuário, com uma compra, e a tarefa de outra pessoa. Nos exemplos de mensagem, o agente responde como o exemplo equivalente de agente.json.",
   "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
   "tarefaDeOutraPessoa": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
   "camposVariaveis": ["tarefaId"],
@@ -11,7 +11,9 @@
         "metodo": "POST",
         "caminho": "/tarefas",
         "autenticado": true,
-        "corpo": { "teto": "0,03" }
+        "corpo": {
+          "teto": "0,03"
+        }
       },
       "resposta": {
         "status": 201,
@@ -53,7 +55,9 @@
         "metodo": "POST",
         "caminho": "/tarefas",
         "autenticado": true,
-        "corpo": { "teto": "1,01" }
+        "corpo": {
+          "teto": "1,01"
+        }
       },
       "resposta": {
         "status": 400,
@@ -72,7 +76,10 @@
         "metodo": "POST",
         "caminho": "/tarefas",
         "autenticado": true,
-        "corpo": { "teto": "0,05", "usuarioId": "outra-pessoa" }
+        "corpo": {
+          "teto": "0,05",
+          "usuarioId": "outra-pessoa"
+        }
       },
       "resposta": {
         "status": 400,
@@ -91,7 +98,9 @@
         "metodo": "POST",
         "caminho": "/tarefas",
         "autenticado": false,
-        "corpo": { "teto": "0,05" }
+        "corpo": {
+          "teto": "0,05"
+        }
       },
       "resposta": {
         "status": 401,
@@ -165,6 +174,158 @@
             "tipo": "orcamento",
             "motivo": "tarefa_inexistente",
             "mensagem": "Tarefa inexistente."
+          }
+        }
+      }
+    },
+    {
+      "nome": "mensagem_respondida",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/mensagens",
+        "autenticado": true,
+        "corpo": {
+          "pergunta": "Somos 4, barco hoje?"
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": {
+          "resposta": "Há vagas às 15h.",
+          "resumo": {
+            "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+            "teto": "50000",
+            "disponivel": "20000",
+            "reservado": "0",
+            "gastoConfirmado": "30000",
+            "compras": [
+              {
+                "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                "rota": "bilheteria",
+                "valor": "30000",
+                "estado": "confirmada",
+                "criadaEm": "2026-12-14T16:05:00.000Z",
+                "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+              }
+            ],
+            "avisos": []
+          }
+        }
+      }
+    },
+    {
+      "nome": "mensagem_com_resumo_gravado",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/mensagens",
+        "autenticado": true,
+        "corpo": {
+          "pergunta": "Somos 4, barco hoje?"
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "corpo": {
+          "resposta": "Oi!",
+          "resumo": {
+            "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+            "teto": "50000",
+            "disponivel": "20000",
+            "reservado": "0",
+            "gastoConfirmado": "30000",
+            "compras": [
+              {
+                "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                "rota": "bilheteria",
+                "valor": "30000",
+                "estado": "confirmada",
+                "criadaEm": "2026-12-14T16:05:00.000Z",
+                "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+              }
+            ],
+            "avisos": ["Resumo sem conferência na blockchain agora."]
+          }
+        }
+      }
+    },
+    {
+      "nome": "mensagem_com_campo_a_mais",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/mensagens",
+        "autenticado": true,
+        "corpo": {
+          "pergunta": "Somos 4, barco hoje?",
+          "teto": "1,00"
+        }
+      },
+      "resposta": {
+        "status": 400,
+        "corpo": {
+          "erro": {
+            "tipo": "pedido_invalido",
+            "motivo": "esquema",
+            "mensagem": "O pedido aceita só o campo pergunta, com texto de 1 a 2000 caracteres."
+          }
+        }
+      }
+    },
+    {
+      "nome": "mensagem_com_falha_do_agente",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/mensagens",
+        "autenticado": true,
+        "corpo": {
+          "pergunta": "Somos 4, barco hoje?"
+        }
+      },
+      "resposta": {
+        "status": 502,
+        "corpo": {
+          "erro": {
+            "tipo": "agente",
+            "motivo": "falha_no_turno",
+            "mensagem": "O agente não conseguiu concluir a resposta. Confira no resumo se houve compra."
+          },
+          "resumo": {
+            "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+            "teto": "50000",
+            "disponivel": "20000",
+            "reservado": "0",
+            "gastoConfirmado": "30000",
+            "compras": [
+              {
+                "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                "rota": "bilheteria",
+                "valor": "30000",
+                "estado": "confirmada",
+                "criadaEm": "2026-12-14T16:05:00.000Z",
+                "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+              }
+            ],
+            "avisos": []
+          }
+        }
+      }
+    },
+    {
+      "nome": "mensagem_com_conversa_ocupada",
+      "pedido": {
+        "metodo": "POST",
+        "caminho": "/tarefas/3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e/mensagens",
+        "autenticado": true,
+        "corpo": {
+          "pergunta": "Somos 4, barco hoje?"
+        }
+      },
+      "resposta": {
+        "status": 409,
+        "corpo": {
+          "erro": {
+            "tipo": "agente",
+            "motivo": "turno_em_andamento",
+            "mensagem": "Esta conversa já está respondendo a outra pergunta. Espere a resposta."
           }
         }
       }
