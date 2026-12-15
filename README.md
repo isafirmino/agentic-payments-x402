@@ -14,7 +14,39 @@ Um agente recebe um pedido de roteiro ("Somos quatro, saímos do museu às 14h e
 
 ## 1. Arquitetura
 
-_A preencher na Unidade 9 ([#56](https://github.com/isafirmino/agentic-payments-x402/issues/56))._
+```mermaid
+flowchart LR
+  pessoa["Pessoa convidada<br/>tela local ou CLI"]
+  cognito["Cognito<br/>login por convite"]
+  api["API<br/>Lambda"]
+  agente["Agente<br/>Bedrock AgentCore"]
+  modelo["Claude Haiku 4.5<br/>Bedrock"]
+  buyer["Buyer<br/>Lambda, só com IAM"]
+  kms["KMS<br/>chave da carteira"]
+  tabela[("DynamoDB<br/>tarefas e teto")]
+  seller["Seller<br/>Lambda pública"]
+  facilitador["Facilitador<br/>PayAI"]
+  rede["Base Sepolia<br/>USDC de teste"]
+
+  pessoa -- login --> cognito
+  pessoa -- access token --> api
+  api -- cria e lê a tarefa --> tabela
+  api -- pergunta --> agente
+  agente --> modelo
+  agente -- catálogo grátis --> seller
+  agente -- pede a compra --> buyer
+  buyer -- reserva no teto --> tabela
+  buyer -- assina --> kms
+  buyer -- x402 --> seller
+  seller -- verifica e liquida --> facilitador
+  facilitador --> rede
+  buyer -. confirma o gasto .-> rede
+```
+
+- **O agente decide o que comprar, e o buyer decide se pode.** O agente não tem acesso à chave nem à tabela; o teto, a oferta e a assinatura são conferidos no buyer ([ADR 0012](docs/adr/0012-proteger-o-teto-pela-fronteira-entre-agente-e-buyer.md), [ADR 0013](docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)).
+- **O seller é de outra empresa, na prática:** atende qualquer cliente x402, sem login.
+- **O gasto só conta depois da blockchain:** o buyer confere a transferência na Base Sepolia, e não a palavra do seller ou do facilitador ([ADR 0010](docs/adr/0010-confirmar-gastos-so-pela-blockchain.md)).
+- **Publicação:** Lambdas com URL própria e agente no AgentCore ([ADR 0020](docs/adr/0020-publicar-servicos-com-function-urls-e-agentcore.md)). A tela roda na máquina de quem usa, porque a conta de estudo não libera o CloudFront.
 
 ## 2. Ambiente e AWS
 
@@ -35,11 +67,15 @@ npm run check
 
 Requisitos: Node 24 (`.nvmrc`). Opcional: `uvx pre-commit install --install-hooks` na raiz para rodar as verificações antes de cada commit.
 
-_Ainda a preencher na Unidade 9 ([#56](https://github.com/isafirmino/agentic-payments-x402/issues/56)):_
+O deploy é manual, pelo terminal, com Docker e um perfil SSO da AWS:
 
-- Passos do deploy manual
-- Como usar a aplicação com os serviços locais desligados
-- Remoção dos recursos
+1. [Implantar a base](infra/README.md#deploy-manual): carteira, orçamento e login.
+2. [Publicar a aplicação](infra/README.md#publicar-a-aplicação): seller, buyer, agente e API.
+3. [Convidar uma pessoa](infra/README.md#convidar-uma-pessoa).
+4. Usar pela [tela](frontend/README.md) ou pela [CLI](api/README.md#cli), com os serviços locais desligados.
+5. [Remover tudo](infra/README.md#limpeza-no-fim-do-desafio) no fim.
+
+Para a compra, a carteira do buyer precisa de [USDC de teste](buyer/README.md).
 
 ## 3. Integração x402
 

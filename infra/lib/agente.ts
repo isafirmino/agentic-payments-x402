@@ -1,4 +1,4 @@
-import { ArnFormat, CfnOutput, RemovalPolicy, Stack, Validations } from 'aws-cdk-lib';
+import { ArnFormat, CfnOutput, RemovalPolicy, Stack, Token, Validations } from 'aws-cdk-lib';
 import * as agentcore from 'aws-cdk-lib/aws-bedrockagentcore';
 import * as ecr from 'aws-cdk-lib/aws-ecr';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -13,6 +13,18 @@ export const REGIOES_DO_MODELO = ['us-east-1', 'us-east-2', 'us-west-2'];
 
 const ACOES_DO_MODELO = ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'];
 const IMAGENS_GUARDADAS = 10;
+
+function formatParaNag(stack: Stack, recurso: string): string {
+  const trocas: [string, string][] = [
+    [stack.partition, '<AWS::Partition>'],
+    [stack.region, '<AWS::Region>'],
+    [stack.account, '<AWS::AccountId>'],
+  ];
+  return trocas.reduce(
+    (texto, [valor, nome]) => (Token.isUnresolved(valor) ? texto.replaceAll(valor, nome) : texto),
+    recurso,
+  );
+}
 
 export class RepositorioDoAgente extends Construct {
   readonly repositorio: ecr.Repository;
@@ -138,11 +150,24 @@ export class Agente extends Construct {
         resources: [`${grupos}:log-stream:*`],
       }),
     );
-    Validations.of(role).acknowledge({
-      id: 'AwsSolutions-IAM5',
-      reason:
-        'O ecr:GetAuthorizationToken não aceita recurso, e o AgentCore cria os grupos de log com um sufixo que só existe depois do deploy; os curingas ficam no prefixo do runtime do agente (ADR 0020).',
-    });
+    const motivos: [string, string][] = [
+      ['*', 'O ecr:GetAuthorizationToken não aceita restrição por recurso.'],
+      [
+        formatLogs('*'),
+        'O AgentCore lista os grupos de log para achar o do runtime; só leitura de nomes.',
+      ],
+      [grupos, 'O nome do grupo de log termina com um sufixo que o AgentCore cria no deploy.'],
+      [
+        `${grupos}:log-stream:*`,
+        'O AgentCore cria um fluxo de log por sessão, dentro do grupo do runtime.',
+      ],
+    ];
+    for (const [recurso, reason] of motivos) {
+      Validations.of(role).acknowledge({
+        id: `AwsSolutions-IAM5[Resource::${formatParaNag(stack, recurso)}]`,
+        reason,
+      });
+    }
     return role;
   }
 }

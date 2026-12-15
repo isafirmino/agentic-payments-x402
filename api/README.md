@@ -18,6 +18,7 @@ API autenticada na frente do agente, em Hono: cria a tarefa com o teto que o con
 | `COGNITO_CLIENT_ID`    | Sim         | Id do cliente público do user pool. Token de outro cliente é recusado. Não é segredo.                                                             |
 | `API_PORT`             | Não         | Porta do servidor local, inteiro de 1 a 65535 (padrão: `3002`). Ignorada na Lambda.                                                               |
 | `AGENTE_URL`           | Não         | Origem do agente (padrão: `http://127.0.0.1:8080`). `https`, ou `http` só em endereço local.                                                      |
+| `AGENTE_RUNTIME_ARN`   | Só na AWS   | ARN do runtime do agente no AgentCore. Com ele, `AGENTE_URL` não é usada.                                                                         |
 | `ORIGEM_DO_FRONTEND`   | Não         | Única origem aceita pelo CORS. `https`, ou `http` só para `localhost`, sem caminho, credenciais, query ou fragmento. Sem ela, nenhuma é liberada. |
 
 A API se recusa a iniciar se a configuração for inválida. Região e nome da tabela vêm do `buyer/src/config.ts`. Localmente, a tabela é acessada com o perfil da AWS ativo no terminal.
@@ -80,4 +81,4 @@ O access token fica só na memória do processo e vence em 1 hora. Depois disso,
 
 ## Lambda
 
-`src/lambda.ts` expõe o mesmo aplicativo como handler, testado com um evento do API Gateway. O deploy é da Unidade 9.
+`src/lambda.ts` expõe o mesmo aplicativo como handler, atrás de uma Function URL pública ([ADR 0020](../docs/adr/0020-publicar-servicos-com-function-urls-e-agentcore.md)). `npm run build:lambda` gera o bundle. Na AWS, o agente é chamado pelo AgentCore, com `AGENTE_RUNTIME_ARN` no lugar de `AGENTE_URL`; a stack preenche as variáveis. Deploy em [`infra/`](../infra/README.md#publicar-a-aplicação).

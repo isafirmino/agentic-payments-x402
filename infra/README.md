@@ -51,7 +51,7 @@ Stack `AgenticPayments`, com a tag `projeto=agentic-payments-x402` em todos os r
 
 Use sempre os mesmos contextos: um deploy sem `sellerPayTo` ou `tagAgente` **remove** a parte que dependia dele. Antes de cada deploy da aplicação, gere os bundles das Lambdas com `npm run bundles`: o synth só confere se eles existem, não se estão atualizados.
 
-A ordem importa, porque o runtime do agente precisa da imagem pronta: primeiro a base com o ECR, depois o envio da imagem, só então `tagAgente`. Se `tagAgente` apontar para uma imagem que não existe, o deploy falha e é desfeito. O passo a passo completo entra com a [#59](https://github.com/isafirmino/agentic-payments-x402/issues/59).
+A ordem importa, porque o runtime do agente precisa da imagem pronta: primeiro a base com o ECR, depois o envio da imagem, só então `tagAgente`. Se `tagAgente` apontar para uma imagem que não existe, o deploy falha e é desfeito. O passo a passo está em [Publicar a aplicação](#publicar-a-aplicação).
 
 ## Deploy manual
 
@@ -95,6 +95,87 @@ Os comandos abaixo são executados por uma pessoa, no terminal, dentro de `infra
 
 Implantar sem `-c pagadorLocal` não deixa nenhuma pessoa assumir a role: sem a aplicação, a trust policy tem só um `Deny`; com ela, confia só no Lambda. Para voltar a comprar pela sua máquina, implante de novo com o contexto.
 
+## Publicar a aplicação
+
+Coloca seller, buyer, agente e API na AWS, por cima da base do passo a passo anterior. Precisa de Docker. Os valores ficam só em variáveis do terminal: se fechá-lo, repita a preparação.
+
+1. **Preparar o terminal**, na pasta `infra/`, com o perfil SSO ativo. `PAGADOR` é o mesmo ARN do deploy da base. Se você usou `dominioDeAcesso` nela, acrescente `-c dominioDeAcesso=<prefixo>` em todos os comandos `cdk` abaixo:
+
+   ```sh
+   export AWS_PROFILE=<seu-perfil>
+   PAGADOR='<ARN-da-role-do-seu-login>'
+   SELLER_PAY_TO=<endereço da carteira do seller>
+   npm ci
+   npm run bundles
+   ```
+
+2. **Seller, buyer e repositório da imagem.** O diff não pode mostrar troca nem remoção da chave, da tabela ou do user pool. Se mostrar, pare:
+
+   ```sh
+   npx cdk diff -c pagadorLocal="$PAGADOR" -c sellerPayTo="$SELLER_PAY_TO"
+   npx cdk deploy -c pagadorLocal="$PAGADOR" -c sellerPayTo="$SELLER_PAY_TO"
+   ```
+
+3. **Imagem do agente.** O AgentCore só roda `linux/arm64`. Num computador Intel ou AMD, ative a emulação antes; vale até reiniciar a máquina:
+
+   ```sh
+   docker run --privileged --rm tonistiigi/binfmt --install arm64
+   ```
+
+   Depois, construa e envie. A tag é o commit atual, e o repositório não aceita a mesma tag duas vezes:
+
+   ```sh
+   TAG=$(git rev-parse --short HEAD)
+   REPOSITORIO=$(aws cloudformation describe-stacks --region us-east-1 --stack-name AgenticPayments \
+     --query "Stacks[0].Outputs[?starts_with(OutputKey,'ImagemDoAgenteUri')].OutputValue" --output text)
+   aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin "${REPOSITORIO%%/*}"
+   docker buildx build --platform linux/arm64 --provenance=false -t "$REPOSITORIO:$TAG" --push ../agent
+   ```
+
+4. **Agente e API:**
+
+   ```sh
+   npx cdk deploy -c pagadorLocal="$PAGADOR" -c sellerPayTo="$SELLER_PAY_TO" -c tagAgente="$TAG"
+   ```
+
+5. **Usar.** Com nenhum serviço ligado na sua máquina, entre pela CLI ([`api/`](../api/README.md#cli)) ou pela tela ([`frontend/`](../frontend/README.md)), com as saídas `ApiUrl`, `UrlDeLogin` e `AplicativoId` do deploy. A tela é a única parte que roda na sua máquina.
+
+6. **Fechar a role de pagamento.** Quando não precisar mais comprar com o buyer local, implante sem `pagadorLocal`. Daí em diante, só a Lambda do buyer assina:
+
+   ```sh
+   npx cdk deploy -c sellerPayTo="$SELLER_PAY_TO" -c tagAgente="$TAG"
+   ```
+
+**Publicar uma versão nova:** repita do passo 1 ao 4. Sem mudança no `agent/`, use no passo 4 a tag que já está publicada e pule o 3.
+
+**Se algo falhar:**
+
+| Sintoma                                             | O que ver                                                                                              |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Deploy falha com "role cannot be assumed by Lambda" | A permissão nova ainda está se espalhando: repita o deploy                                             |
+| Deploy falha no runtime do agente                   | A tag existe no ECR e a imagem é `arm64`?                                                              |
+| A tela mostra erro de rede ou CORS                  | Logs de `/aws/lambda/AgenticPayments-Api`: quando a função cai, a resposta sai sem o cabeçalho de CORS |
+| O agente não responde                               | Logs em `/aws/bedrock-agentcore/runtimes/agentic_payments_agente-…`                                    |
+| Compra sem confirmação                              | Logs de `/aws/lambda/AgenticPayments-Buyer` e o [gás do facilitador](../seller/README.md)              |
+
+Limite conhecido: o seller é público e divide com a API e o buyer a cota de execuções simultâneas da conta. Um pico nele pode deixar os outros esperando.
+
+## Supressões do cdk-nag
+
+Cada achado aceito está justificado no código, ao lado do recurso. Um achado novo quebra o synth.
+
+| Regra                            | Onde                | Motivo                                                                                                                                     |
+| -------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AwsSolutions-KMS5`              | Chave da carteira   | Chave assimétrica não tem rotação automática, e trocar a chave muda o endereço da carteira                                                 |
+| `AwsSolutions-DDB3`              | Tabela do orçamento | Dados de teste que expiram; a recuperação pontual custaria sem benefício                                                                   |
+| `AwsSolutions-COG2`              | User pool           | Acesso só por convite; MFA opcional para reduzir o atrito na demonstração ([ADR 0019](../docs/adr/0019-tornar-mfa-opcional-no-cognito.md)) |
+| `AwsSolutions-COG8`              | User pool           | O plano Plus cobra por usuário                                                                                                             |
+| `AwsSolutions-L1`                | As três Lambdas     | Node 24 LTS é a versão do projeto inteiro                                                                                                  |
+| `AwsSolutions-IAM5` em `*`       | Role do agente      | `ecr:GetAuthorizationToken` não aceita restrição por recurso                                                                               |
+| `AwsSolutions-IAM5` nos logs (3) | Role do agente      | O AgentCore cria o grupo e os fluxos de log com nomes que só existem depois do deploy                                                      |
+
+As da role do agente valem só para o recurso citado: outro curinga na mesma role volta a quebrar o synth.
+
 ## Convidar uma pessoa
 
 Comandos da operadora, com o perfil SSO ativo. Os ids saem no fim do deploy, nas saídas cujo nome contém `UserPoolId`, `AplicativoId` e `UrlDeLogin`; não são segredos, mas ficam fora do Git.
@@ -128,12 +209,36 @@ Comandos da operadora, com o perfil SSO ativo. Os ids saem no fim do deploy, nas
 
 ## Limpeza no fim do desafio
 
-`npx cdk destroy` remove a role, a tabela do orçamento e o user pool com os convidados, mas **mantém a chave**, para não trancar por engano o USDC da carteira. Para parar a cobrança, agende a exclusão da chave. O saldo que sobrar fica na carteira: o buyer só paga o seller, pelo preço exato de cada rota (no máximo 0,03 USDC), e não transfere para fora. Como é USDC de teste, aceitar perder o saldo é o caminho esperado. Há 7 dias para cancelar:
+Antes de remover, guarde no repositório as evidências que faltarem: os logs e a tabela serão apagados.
 
-```sh
-aws kms schedule-key-deletion --key-id <ChaveId> --pending-window-in-days 7
-```
+1. **Remover a stack.** Apaga as Lambdas, o agente, a API, o repositório com as imagens, a role, a tabela e o user pool com os convidados. Não precisa de contexto:
+
+   ```sh
+   npx cdk destroy
+   ```
+
+2. **Agendar a exclusão da chave.** Ela é mantida de propósito, para não trancar por engano o USDC da carteira, e custa cerca de US$ 1 por mês até ser excluída. O saldo que sobrar fica na carteira: o buyer só paga o seller e não transfere para fora. Como é USDC de teste, aceitar perdê-lo é o caminho esperado. Há 7 dias para cancelar:
+
+   ```sh
+   aws kms schedule-key-deletion --region us-east-1 --key-id <ChaveId> --pending-window-in-days 7
+   ```
+
+3. **Apagar os logs do agente.** O AgentCore cria o grupo fora da stack. Liste e apague cada um:
+
+   ```sh
+   aws logs describe-log-groups --region us-east-1 \
+     --log-group-name-prefix /aws/bedrock-agentcore/runtimes/agentic_payments_agente \
+     --query 'logGroups[].logGroupName' --output text
+   aws logs delete-log-group --region us-east-1 --log-group-name <nome>
+   ```
+
+4. **Conferir.** O primeiro comando deve dizer que a stack não existe, e o segundo, mostrar `PendingDeletion`:
+
+   ```sh
+   aws cloudformation describe-stacks --region us-east-1 --stack-name AgenticPayments
+   aws kms describe-key --region us-east-1 --key-id <ChaveId> --query KeyMetadata.KeyState --output text
+   ```
 
 O alias `alias/agentic-payments-buyer` é apagado no `cdk destroy`. Um deploy novo cria outra chave, com outro endereço, e o alias passa a apontar para ela. Por isso, guarde o `ChaveId`: depois de um destroy, a carteira antiga só é encontrada por ele.
 
-A stack `CDKToolkit` do bootstrap também fica fora do `cdk destroy`.
+**Fora da stack:** a `CDKToolkit`, do bootstrap, e o bucket dela, com os bundles enviados, ficam na conta. Ela é compartilhada com outros projetos CDK da conta, como o do Desafio 1: não a apague sem conferir. O perfil local do agente (`x402-agente`) e a role dele, criados à mão na [Unidade 6](../agent/README.md#perfil-da-aws-do-agente), também são removidos à mão.
