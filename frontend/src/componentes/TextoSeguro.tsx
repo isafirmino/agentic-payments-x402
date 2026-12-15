@@ -39,14 +39,14 @@ function parseBlocos(texto: string): Bloco[] {
   let paragrafoAtual: string[] = [];
   let listaAtual: string[] = [];
 
-  const fecharParagrafo = () => {
+  const closeParagrafo = () => {
     if (paragrafoAtual.length > 0) {
       blocos.push({ tipo: 'paragrafo', linhas: paragrafoAtual });
       paragrafoAtual = [];
     }
   };
 
-  const fecharLista = () => {
+  const closeLista = () => {
     if (listaAtual.length > 0) {
       blocos.push({ tipo: 'lista', itens: listaAtual });
       listaAtual = [];
@@ -55,23 +55,23 @@ function parseBlocos(texto: string): Bloco[] {
 
   for (const linha of linhas) {
     if (linha.trim() === '') {
-      fecharParagrafo();
-      fecharLista();
+      closeParagrafo();
+      closeLista();
       continue;
     }
 
     const item = PADRAO_ITEM_LISTA.exec(linha);
     if (item?.[1] !== undefined) {
-      fecharParagrafo();
+      closeParagrafo();
       listaAtual.push(item[1]);
     } else {
-      fecharLista();
+      closeLista();
       paragrafoAtual.push(linha);
     }
   }
 
-  fecharParagrafo();
-  fecharLista();
+  closeParagrafo();
+  closeLista();
   return blocos;
 }
 

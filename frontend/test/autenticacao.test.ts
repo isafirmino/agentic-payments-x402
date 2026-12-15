@@ -111,6 +111,17 @@ describe('URLs e troca de código no Cognito', () => {
     });
     expect(resultado).toEqual({ ok: true, token: 'token-de-acesso' });
     expect(enviar).toHaveBeenCalledTimes(1);
+    const [urlChamada, initChamado] = enviar.mock.calls[0] ?? [];
+    expect(urlChamada).toBe('https://exemplo.auth.us-east-1.amazoncognito.com/oauth2/token');
+    expect(initChamado?.method).toBe('POST');
+    expect(initChamado?.headers).toEqual({ 'Content-Type': 'application/x-www-form-urlencoded' });
+    const corpoTexto = typeof initChamado?.body === 'string' ? initChamado.body : '';
+    const corpoEnviado = new URLSearchParams(corpoTexto);
+    expect(corpoEnviado.get('grant_type')).toBe('authorization_code');
+    expect(corpoEnviado.get('client_id')).toBe(CONFIG.clientId);
+    expect(corpoEnviado.get('code')).toBe('codigo-123');
+    expect(corpoEnviado.get('code_verifier')).toBe('v'.repeat(43));
+    expect(corpoEnviado.get('redirect_uri')).toBe('http://localhost:5173/entrar');
   });
 
   it('classifica falhas de rede, recusa 4xx e respostas inválidas', async () => {

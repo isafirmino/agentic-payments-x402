@@ -14,6 +14,7 @@ export interface PropsDoChat {
   readonly enviando: boolean;
   readonly erro: string | null;
   readonly sessaoExpirada: boolean;
+  readonly processandoLogin: boolean;
   readonly podeIniciarNovaConversa: boolean;
   readonly opcoesAvancadas?: ReactNode;
   readonly onPerguntaChange: (valor: string) => void;
@@ -43,6 +44,7 @@ export function Chat({
   enviando,
   erro,
   sessaoExpirada,
+  processandoLogin,
   podeIniciarNovaConversa,
   opcoesAvancadas,
   onPerguntaChange,
@@ -81,8 +83,13 @@ export function Chat({
       {sessaoExpirada && (
         <div role="alert" className="alerta-aviso alerta-sessao">
           <span>Sua sessão expirou. Entre novamente para iniciar uma nova conversa.</span>
-          <button type="button" className="botao-primario" onClick={onEntrarNovamente}>
-            Entrar novamente
+          <button
+            type="button"
+            className="botao-primario"
+            disabled={processandoLogin}
+            onClick={onEntrarNovamente}
+          >
+            {processandoLogin ? 'Redirecionando...' : 'Entrar novamente'}
           </button>
         </div>
       )}

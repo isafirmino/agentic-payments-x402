@@ -3,7 +3,9 @@ export const TETO_PADRAO_TEXTO = '0,05';
 export const TETO_PADRAO = 50_000n;
 export const TETO_MAXIMO = 1_000_000n;
 
-const FORMATO_DECIMAL = /^(\d+)(?:[.,](\d*))?$/;
+const DECIMAL = /^(\d{1,7})(?:[.,](\d{1,6}))?$/;
+const MILHAR_AMBIGUO = /^0*[1-9]\d*[.,]\d{3}$/;
+const TAMANHO_MAXIMO_DO_TEXTO = 16;
 
 export type ResultadoDoTeto = { ok: true; unidades: bigint } | { ok: false; erro: string };
 
@@ -18,21 +20,20 @@ export function parseTeto(texto: string): ResultadoDoTeto {
   if (limpo.startsWith('-')) {
     return { ok: false, erro: 'O teto não pode ser negativo.' };
   }
-  const partes = FORMATO_DECIMAL.exec(limpo);
-  if (partes === null) {
+  const encontrado =
+    limpo.length > TAMANHO_MAXIMO_DO_TEXTO || MILHAR_AMBIGUO.test(limpo)
+      ? null
+      : DECIMAL.exec(limpo);
+  if (encontrado === null) {
     return {
       ok: false,
-      erro: 'Formato inválido. Use apenas números com vírgula ou ponto, como "0,05".',
+      erro: 'Teto inválido: use um número decimal com ponto ou vírgula e até 6 casas, como 0,05.',
     };
   }
 
-  const inteira = partes[1] ?? '0';
-  const fracao = partes[2] ?? '';
-  if (fracao.length > CASAS_DECIMAIS) {
-    return { ok: false, erro: 'O teto aceita no máximo 6 casas decimais.' };
-  }
-
-  const unidades = BigInt(`${inteira}${fracao.padEnd(CASAS_DECIMAIS, '0')}`);
+  const inteira = encontrado[1] ?? '0';
+  const fracao = (encontrado[2] ?? '').padEnd(CASAS_DECIMAIS, '0');
+  const unidades = BigInt(inteira) * 10n ** BigInt(CASAS_DECIMAIS) + BigInt(fracao);
   if (unidades > TETO_MAXIMO) {
     return { ok: false, erro: 'Teto acima do máximo de 1,00 USDC por tarefa (ADR 0001).' };
   }
