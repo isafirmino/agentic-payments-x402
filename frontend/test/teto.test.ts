@@ -10,10 +10,15 @@ describe('parseTeto e formatUsdc', () => {
     expect(parseTeto('0,000001')).toEqual({ ok: true, unidades: 1n });
   });
 
-  it('recusa vazio, negativo, notação científica, mais de 6 casas e acima de 1,00', () => {
+  it('recusa vazio, negativo, notação científica, separador solto, milhar ambíguo, > 6 casas e > 1,00', () => {
     expect(parseTeto('   ').ok).toBe(false);
     expect(parseTeto('-0,01').ok).toBe(false);
     expect(parseTeto('1e-2').ok).toBe(false);
+    expect(parseTeto('0,').ok).toBe(false);
+    expect(parseTeto('1.').ok).toBe(false);
+    expect(parseTeto('1,000').ok).toBe(false);
+    expect(parseTeto('1.000').ok).toBe(false);
+    expect(parseTeto('00000000000000000,05').ok).toBe(false);
     expect(parseTeto('0,0000001').ok).toBe(false);
     const acima = parseTeto('1,01');
     expect(acima.ok).toBe(false);

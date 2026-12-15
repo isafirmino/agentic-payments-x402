@@ -12,25 +12,25 @@ export interface PropsDoPainelOrcamento {
 
 const HASH_VALIDO = /^0x[0-9a-f]{64}$/i;
 
-const ROTAS_LEGIVEIS: Readonly<Record<string, string>> = {
-  agenda: 'Agenda (diária)',
-  bilheteria: 'Bilheteria (tempo real)',
-  mobilidade: 'Mobilidade (trajeto)',
-};
+const ROTAS_LEGIVEIS = new Map<string, string>([
+  ['agenda', 'Agenda (diária)'],
+  ['bilheteria', 'Bilheteria (tempo real)'],
+  ['mobilidade', 'Mobilidade (trajeto)'],
+]);
 
-const ESTADOS_LEGIVEIS: Readonly<Record<string, string>> = {
-  confirmada: 'Confirmada',
-  pendente: 'Pendente',
-  incerta: 'Incerta',
-  liberada: 'Liberada',
-};
+const ESTADOS_LEGIVEIS = new Map<string, string>([
+  ['confirmada', 'Confirmada'],
+  ['pendente', 'Pendente'],
+  ['incerta', 'Incerta'],
+  ['liberada', 'Liberada'],
+]);
 
 function describeRota(rota: string): string {
-  return ROTAS_LEGIVEIS[rota] ?? rota;
+  return ROTAS_LEGIVEIS.get(rota) ?? rota;
 }
 
 function describeEstado(estado: string): string {
-  return ESTADOS_LEGIVEIS[estado] ?? estado;
+  return ESTADOS_LEGIVEIS.get(estado) ?? estado;
 }
 
 function calculatePercentualUsado(resumo: Resumo): number {

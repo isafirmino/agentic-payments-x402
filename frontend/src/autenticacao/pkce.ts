@@ -35,14 +35,14 @@ function encodeBase64Url(bytes: Uint8Array): string {
   return btoa(binario).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
 }
 
-function defaultGerarBytes(tamanho: number): Uint8Array {
+function generateBytesPadrao(tamanho: number): Uint8Array {
   const bytes = new Uint8Array(tamanho);
   globalThis.crypto.getRandomValues(bytes);
   return bytes;
 }
 
 export async function createSegredos(
-  gerarBytes: GerarBytes = defaultGerarBytes,
+  gerarBytes: GerarBytes = generateBytesPadrao,
 ): Promise<Segredos> {
   const verificador = encodeBase64Url(gerarBytes(TAMANHO_DOS_BYTES));
   const state = encodeBase64Url(gerarBytes(TAMANHO_DOS_BYTES));
@@ -60,8 +60,13 @@ export function saveEstadoPendente(
 }
 
 export function consumeEstadoPendente(armazenamento: ArmazenamentoDeSessao): EstadoPendente | null {
-  const bruto = armazenamento.getItem(CHAVE_PKCE);
-  armazenamento.removeItem(CHAVE_PKCE);
+  let bruto: string | null;
+  try {
+    bruto = armazenamento.getItem(CHAVE_PKCE);
+    armazenamento.removeItem(CHAVE_PKCE);
+  } catch {
+    return null;
+  }
   if (bruto === null) {
     return null;
   }

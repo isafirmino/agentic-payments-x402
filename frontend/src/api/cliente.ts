@@ -163,16 +163,25 @@ function classifyFalha(resultado: RespostaHttp): FalhaDaApi {
   };
 }
 
+function sanitizeResumo(resumo: Resumo): Resumo {
+  return {
+    ...resumo,
+    compras: resumo.compras.map((compra) => ({
+      ...compra,
+      rota: cleanLinha(compra.rota),
+      estado: cleanLinha(compra.estado),
+    })),
+    avisos: resumo.avisos.map(cleanLinha),
+  };
+}
+
 function readResumo(resultado: RespostaHttp, statusEsperado: number): ResultadoDoResumo {
   if (resultado.ok && resultado.status === statusEsperado) {
     const analisado = esquemaDoResumo.safeParse(resultado.corpo);
     if (analisado.success) {
       return {
         ok: true,
-        resumo: {
-          ...analisado.data,
-          avisos: analisado.data.avisos.map(cleanLinha),
-        },
+        resumo: sanitizeResumo(analisado.data),
       };
     }
   }
@@ -187,13 +196,7 @@ function readMensagem(resultado: RespostaHttp): ResultadoDaMensagem {
         ok: true,
         resposta: {
           resposta: cleanTexto(analisado.data.resposta),
-          resumo:
-            analisado.data.resumo === null
-              ? null
-              : {
-                  ...analisado.data.resumo,
-                  avisos: analisado.data.resumo.avisos.map(cleanLinha),
-                },
+          resumo: analisado.data.resumo === null ? null : sanitizeResumo(analisado.data.resumo),
         },
       };
     }
@@ -206,13 +209,7 @@ function readMensagem(resultado: RespostaHttp): ResultadoDaMensagem {
         motivo: 'agente',
         mensagem: cleanLinha(analisado.data.erro.mensagem),
         emAndamento: analisado.data.erro.motivo !== 'falha_no_turno',
-        resumo:
-          analisado.data.resumo === null
-            ? null
-            : {
-                ...analisado.data.resumo,
-                avisos: analisado.data.resumo.avisos.map(cleanLinha),
-              },
+        resumo: analisado.data.resumo === null ? null : sanitizeResumo(analisado.data.resumo),
       };
     }
   }
