@@ -1,0 +1,142 @@
+{
+  "versao": 1,
+  "descricao": "Exemplos da invocação do agente pela API (ADR 0015). O pedido vai para POST /invocations, com a tarefa também como id da sessão. A resposta 200 é um fluxo SSE, um evento JSON por linha data:. Trechos de texto vizinhos formam a resposta, e o último evento é o resumo lido do buyer.",
+  "exemplos": [
+    {
+      "nome": "turno_com_compra",
+      "pedido": {
+        "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "corpo": {
+          "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+          "pergunta": "Somos 4, barco hoje?"
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "eventos": [
+          "Há vagas às 15h.",
+          {
+            "resumo": {
+              "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+              "teto": "50000",
+              "disponivel": "20000",
+              "reservado": "0",
+              "gastoConfirmado": "30000",
+              "compras": [
+                {
+                  "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                  "rota": "bilheteria",
+                  "valor": "30000",
+                  "estado": "confirmada",
+                  "criadaEm": "2026-12-14T16:05:00.000Z",
+                  "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+                }
+              ],
+              "avisos": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "falha_no_turno",
+      "pedido": {
+        "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "corpo": {
+          "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+          "pergunta": "Somos 4, barco hoje?"
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "eventos": [
+          {
+            "erro": {
+              "tipo": "falha_no_turno",
+              "mensagem": "Não foi possível concluir a resposta. Confira no resumo se houve compra."
+            }
+          },
+          {
+            "resumo": {
+              "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+              "teto": "50000",
+              "disponivel": "20000",
+              "reservado": "0",
+              "gastoConfirmado": "30000",
+              "compras": [
+                {
+                  "reservaId": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d",
+                  "rota": "bilheteria",
+                  "valor": "30000",
+                  "estado": "confirmada",
+                  "criadaEm": "2026-12-14T16:05:00.000Z",
+                  "hash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+                }
+              ],
+              "avisos": []
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "buyer_sem_resposta",
+      "pedido": {
+        "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "corpo": {
+          "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+          "pergunta": "Oi"
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "eventos": [
+          "Oi!",
+          {
+            "resumo": null
+          }
+        ]
+      }
+    },
+    {
+      "nome": "turno_em_andamento",
+      "pedido": {
+        "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "corpo": {
+          "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+          "pergunta": "E agora?"
+        }
+      },
+      "resposta": {
+        "status": 200,
+        "eventos": [
+          {
+            "erro": {
+              "tipo": "turno_em_andamento",
+              "mensagem": "Esta conversa já está respondendo a outra pergunta. Espere a resposta."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "nome": "agente_indisponivel",
+      "pedido": {
+        "sessao": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+        "corpo": {
+          "tarefaId": "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e",
+          "pergunta": "Somos 4, barco hoje?"
+        }
+      },
+      "resposta": {
+        "status": 500,
+        "corpo": {
+          "erro": {
+            "tipo": "indisponivel",
+            "mensagem": "Não foi possível abrir a conversa agora."
+          }
+        }
+      }
+    }
+  ]
+}

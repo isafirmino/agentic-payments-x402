@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createAgenteFalso, getEventos } from './apoio.js';
 import { TAREFA, TAREFA_DE_OUTRO, buildCabecalhos, createCenario } from './apoio.js';
 
 interface Exemplo {
@@ -25,14 +26,23 @@ function getResumo(contrato: Contrato): Record<string, unknown> | undefined {
   return contrato.exemplos.find(({ nome }) => nome === 'resumo_da_tarefa')?.resposta.corpo;
 }
 
+const AGENTE_POR_EXEMPLO: Record<string, string> = {
+  mensagem_com_resumo_gravado: 'buyer_sem_resposta',
+  mensagem_com_falha_do_agente: 'falha_no_turno',
+  mensagem_com_conversa_ocupada: 'turno_em_andamento',
+};
+
 describe('contrato da API', () => {
   it('usa as tarefas do cenário de teste', () => {
     expect(CONTRATO.tarefaId).toBe(TAREFA);
     expect(CONTRATO.tarefaDeOutraPessoa).toBe(TAREFA_DE_OUTRO);
   });
 
-  it.each(CONTRATO.exemplos)('$nome', async ({ pedido, resposta: esperada }) => {
-    const { app } = createCenario();
+  it.each(CONTRATO.exemplos)('$nome', async ({ nome, pedido, resposta: esperada }) => {
+    const { app } = createCenario(
+      {},
+      createAgenteFalso(getEventos(AGENTE_POR_EXEMPLO[nome] ?? 'turno_com_compra')),
+    );
     const resposta = await app.request(pedido.caminho, {
       method: pedido.metodo,
       headers: {

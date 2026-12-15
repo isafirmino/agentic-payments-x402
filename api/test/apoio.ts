@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { SimpleJwksCache } from 'aws-jwt-verify/jwk';
 import { NOME_DA_TABELA } from 'buyer/src/config.js';
 import type { ClienteDynamo } from 'buyer/src/tarefa.js';
+import { createInvocador } from '../src/agente.js';
 import { createApp } from '../src/app.js';
 import type { Dependencias } from '../src/app.js';
 import { createVerificador } from '../src/token.js';
@@ -214,22 +216,76 @@ export function createDynamoFalso(): DynamoFalso {
   return falso;
 }
 
+export interface ExemploDoAgente {
+  nome: string;
+  pedido: { sessao: string; corpo: { tarefaId: string; pergunta: string } };
+  resposta: { status: number; eventos?: unknown[]; corpo?: unknown };
+}
+
+export const EXEMPLOS_DO_AGENTE = (
+  JSON.parse(readFileSync(new URL('../../contrato/agente.json', import.meta.url), 'utf8')) as {
+    exemplos: ExemploDoAgente[];
+  }
+).exemplos;
+
+export function getEventos(nome: string): unknown[] {
+  const exemplo = EXEMPLOS_DO_AGENTE.find((item) => item.nome === nome);
+  if (exemplo?.resposta.eventos === undefined) {
+    throw new Error(`Exemplo inexistente: ${nome}`);
+  }
+  return exemplo.resposta.eventos;
+}
+
+export function buildFluxo(eventos: unknown[]): string {
+  return eventos.map((evento) => `data: ${JSON.stringify(evento)}\n\n`).join('');
+}
+
+export interface AgenteFalso {
+  pedidos: { url: string; opcoes: RequestInit }[];
+  responder: () => Promise<Response>;
+  buscar: typeof fetch;
+}
+
+export function createAgenteFalso(
+  eventos: unknown[] = getEventos('turno_com_compra'),
+): AgenteFalso {
+  const falso: AgenteFalso = {
+    pedidos: [],
+    responder: () =>
+      Promise.resolve(
+        new Response(buildFluxo(eventos), {
+          headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        }),
+      ),
+    buscar: (url, opcoes = {}) => {
+      falso.pedidos.push({ url: url as string, opcoes });
+      return falso.responder();
+    },
+  };
+  return falso;
+}
+
 export interface Cenario {
+  agente: AgenteFalso;
   app: ReturnType<typeof createApp>;
   dynamo: DynamoFalso;
   linhas: string[];
 }
 
-export function createCenario(extra: Partial<Dependencias> = {}): Cenario {
+export function createCenario(
+  extra: Partial<Dependencias> = {},
+  agente: AgenteFalso = createAgenteFalso(),
+): Cenario {
   const dynamo = createDynamoFalso();
   const linhas: string[] = [];
   const app = createApp({
     verificar: createVerificadorFalso(),
     dynamo: dynamo.cliente,
+    invocar: createInvocador({ url: 'http://127.0.0.1:8080', buscar: agente.buscar }),
     escreverLog: (linha) => linhas.push(linha),
     ...extra,
   });
-  return { app, dynamo, linhas };
+  return { app, dynamo, linhas, agente };
 }
 
 export function buildCabecalhos(

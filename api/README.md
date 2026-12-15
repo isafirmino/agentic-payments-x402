@@ -1,6 +1,6 @@
 # api
 
-API autenticada na frente do agente, em Hono: cria a tarefa com o teto que o convidado escolher e mostra o resumo dela. É a única entrada de usuários ([ADR 0015](../docs/adr/0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md), [ADR 0016](../docs/adr/0016-entrar-com-cognito-por-convite-e-mfa.md)). Spec: [`specs/07-api/spec.md`](../specs/07-api/spec.md).
+API autenticada na frente do agente, em Hono: cria a tarefa com o teto que o convidado escolher, leva as mensagens ao agente e mostra o resumo. É a única entrada de usuários ([ADR 0015](../docs/adr/0015-autenticar-na-api-e-levar-so-a-tarefa-adiante.md), [ADR 0016](../docs/adr/0016-entrar-com-cognito-por-convite-e-mfa.md)). Spec: [`specs/07-api/spec.md`](../specs/07-api/spec.md).
 
 | Comando                    | O que faz                                                           |
 | -------------------------- | ------------------------------------------------------------------- |
@@ -16,6 +16,7 @@ API autenticada na frente do agente, em Hono: cria a tarefa com o teto que o con
 | `COGNITO_USER_POOL_ID` | Sim         | Id do user pool, em `us-east-1`. Não é segredo.                                                                                                   |
 | `COGNITO_CLIENT_ID`    | Sim         | Id do cliente público do user pool. Token de outro cliente é recusado. Não é segredo.                                                             |
 | `API_PORT`             | Não         | Porta do servidor local, inteiro de 1 a 65535 (padrão: `3002`). Ignorada na Lambda.                                                               |
+| `AGENTE_URL`           | Não         | Origem do agente (padrão: `http://127.0.0.1:8080`). `https`, ou `http` só em endereço local.                                                      |
 | `ORIGEM_DO_FRONTEND`   | Não         | Única origem aceita pelo CORS. `https`, ou `http` só para `localhost`, sem caminho, credenciais, query ou fragmento. Sem ela, nenhuma é liberada. |
 
 A API se recusa a iniciar se a configuração for inválida. Região e nome da tabela vêm do `buyer/src/config.ts`. Localmente, a tabela é acessada com o perfil da AWS ativo no terminal.
@@ -27,10 +28,11 @@ curl -i -X POST 127.0.0.1:3002/tarefas   # 401: sem token
 
 ## Rotas
 
-| Rota                | O que faz                                                                   |
-| ------------------- | --------------------------------------------------------------------------- |
-| `POST /tarefas`     | Cria a tarefa do usuário, com `{teto?}` em texto decimal (`"0,05"`); `201`  |
-| `GET /tarefas/{id}` | Teto, saldos e compras gravadas da tarefa, sem conferir a blockchain; `200` |
+| Rota                           | O que faz                                                                     |
+| ------------------------------ | ----------------------------------------------------------------------------- |
+| `POST /tarefas`                | Cria a tarefa do usuário, com `{teto?}` em texto decimal (`"0,05"`); `201`    |
+| `POST /tarefas/{id}/mensagens` | Leva `{pergunta}` ao agente e devolve `{resposta, resumo}`, de uma vez; `200` |
+| `GET /tarefas/{id}`            | Teto, saldos e compras gravadas da tarefa, sem conferir a blockchain; `200`   |
 
 Formatos, erros e exemplos verificados nos testes: [`contrato/README.md`](../contrato/README.md#api).
 
@@ -43,6 +45,17 @@ Formatos, erros e exemplos verificados nos testes: [`contrato/README.md`](../con
 A API não importa nada do KMS, do STS nem do x402; `test/fronteira.test.ts` confere todas as importações, inclusive as que passam pelo `buyer/`.
 
 Cada pedido gera uma linha JSON de log com método, rota, status, duração e, se houver, o id da tarefa e o motivo da recusa. Token, usuário, corpo e query nunca entram no log.
+
+## Mensagens
+
+`src/agente.ts` chama `POST /invocations` do agente com a tarefa como id da sessão. O token e o usuário ficam na API.
+
+- **Prazo:** 290 s, abaixo dos 300 s em que o `fetch` do Node desiste sozinho. Passado esse tempo, a API responde `502`, mas o agente pode continuar trabalhando e comprando, dentro do teto.
+- **Sem repetição:** a API nunca repete a chamada, porque ela pode comprar.
+- **Resumo:** vem do buyer, pelo agente. Se ele não vier, a API lê o que está gravado na tabela, sem conferir a blockchain. Só é `null` quando a tabela também falha.
+- **Resposta do agente:** tem tamanho e formato conferidos. Conteúdo fora do contrato vira `502`, sem ser repassado.
+
+Para conversar de verdade, são quatro processos: seller, buyer (`npm run servico`), agente (`agente.app`, com o perfil `x402-agente`) e API (perfil da operadora).
 
 ## Lambda
 

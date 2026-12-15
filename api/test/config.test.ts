@@ -9,21 +9,43 @@ describe('loadConfig', () => {
   it('aceita a configuração mínima, sem origem liberada', () => {
     const esperado = {
       ok: true,
-      config: { userPoolId: 'us-east-1_Exemplo12', clientId: 'cliente1exemplo', porta: 3002 },
+      config: {
+        userPoolId: 'us-east-1_Exemplo12',
+        clientId: 'cliente1exemplo',
+        porta: 3002,
+        agenteUrl: 'http://127.0.0.1:8080',
+      },
     };
     expect(loadConfig(BASE)).toEqual(esperado);
-    expect(loadConfig({ ...BASE, API_PORT: '', ORIGEM_DO_FRONTEND: '' })).toEqual(esperado);
+    expect(loadConfig({ ...BASE, API_PORT: '', AGENTE_URL: '', ORIGEM_DO_FRONTEND: '' })).toEqual(
+      esperado,
+    );
   });
 
   it('aceita porta e origem configuradas', () => {
     const resultado = loadConfig({
       ...BASE,
-      API_PORT: '8080',
+      API_PORT: '3003',
+      AGENTE_URL: 'http://localhost:9090/',
       ORIGEM_DO_FRONTEND: 'http://localhost:5173/',
     });
     expect(resultado.ok && resultado.config).toMatchObject({
-      porta: 8080,
+      porta: 3003,
+      agenteUrl: 'http://localhost:9090',
       origemDoFrontend: 'http://localhost:5173',
+    });
+  });
+
+  it.each([
+    'http://agente.exemplo.com',
+    'https://a:b@exemplo.com',
+    'https://exemplo.com/x',
+    'agente',
+  ])('recusa AGENTE_URL %s', (url) => {
+    const resultado = loadConfig({ ...BASE, AGENTE_URL: url });
+    expect(resultado).toMatchObject({
+      ok: false,
+      erros: [expect.stringContaining('AGENTE_URL precisa ser uma origem https')],
     });
   });
 

@@ -10,7 +10,12 @@ vi.mock('../src/token.js', async (importar) => ({
 }));
 
 const ORIGEM = 'https://viagens.exemplo.com';
-const CONFIG = { userPoolId: USER_POOL_ID, clientId: CLIENT_ID, porta: 3002 };
+const CONFIG = {
+  userPoolId: USER_POOL_ID,
+  clientId: CLIENT_ID,
+  porta: 3002,
+  agenteUrl: 'http://127.0.0.1:8080',
+};
 
 describe('createAppDaConfig', () => {
   beforeEach(() => {

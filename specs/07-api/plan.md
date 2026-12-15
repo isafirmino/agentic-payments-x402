@@ -47,3 +47,13 @@ Guia de implementação; o contrato é o [`spec.md`](spec.md).
 - **Log:** a rota aparece como modelo (`/tarefas/{id}`), e o id da tarefa só entra se for um UUID. Caminho livre, query, `sub` e token ficam fora.
 - **Para a Unidade 9:** limitar a quantidade de pedidos, porque a biblioteca não faz pausa quando a busca do JWKS falha, e tokens forjados prenderiam a execução por alguns segundos cada; e conferir que o gateway barra cabeçalho com caractere de controle, que o adaptador da Lambda registraria no log.
 - **CORS:** a requisição prévia (`OPTIONS`) é respondida antes da autenticação, porque o navegador não manda o token nela. Sem `ORIGEM_DO_FRONTEND`, nenhum cabeçalho de CORS é enviado.
+
+## Notas da #140
+
+- A rota confere, nesta ordem: token, `Content-Type`, tamanho, dono da tarefa e corpo. Só então chama o agente.
+- O resumo do agente vem do buyer, com a blockchain conferida. Quando falta, a API relê a tarefa e as reservas depois do turno, para não mostrar o saldo de antes da compra, e avisa que ele não foi conferido na blockchain.
+- O prazo de 290 s vale localmente; o `fetch` do Node desiste aos 300 s, com outro erro. O limite da AWS e o streaming ficam para a Unidade 9.
+- Se o turno falha depois de escrever parte do texto, esse trecho é descartado: a resposta traz só o erro e o resumo.
+- **Para a Unidade 9:** o AgentCore não é só outra `AGENTE_URL`: pede caminho com o ARN do runtime e assinatura SigV4. Trocar o invocador (`InvocarAgente`), rever o mapa de status (um `429` hoje vira `resposta_invalida`) e tornar o endereço obrigatório na Lambda, sem o padrão local. Se o limite de tempo da AWS exigir streaming ou processamento assíncrono, o contrato muda e pede ADR.
+- `contrato/agente.json` é verificado dos dois lados: o `agent/` gera os eventos, e o `api/` os lê.
+- O agente continua aceitando chamadas de qualquer processo da máquina até a Unidade 9 (ADR 0015).
