@@ -64,7 +64,7 @@ O `POST /tarefas` não é idempotente: cada pedido cria uma tarefa. Criar uma ta
 
 ### Resposta em fluxo
 
-Com `Accept: text/event-stream`, o `POST` de mensagem responde em SSE ([ADR 0021](../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)), um JSON por linha `data:`:
+Com `Accept: text/event-stream`, o `POST` de mensagem responde em SSE ([ADR 0021](../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)), um JSON por linha `data:`, com exemplo em [`fluxo.json`](fluxo.json):
 
 | Evento                  | Conteúdo                                                            |
 | ----------------------- | ------------------------------------------------------------------- |
@@ -80,7 +80,7 @@ Falha antes do primeiro evento usa os status da tabela acima. Fluxo sem `fim` fo
 
 [`agente.json`](agente.json) é o contrato entre a API e o container do agente (`POST /invocations`). O vitest da API e o pytest do agente conferem os exemplos. A resposta é um fluxo SSE: trechos de texto, eventos `{etapa}`, um evento `{erro}` se o turno falhar e, no fim, `{resumo}`. Fluxo sem `resumo` no fim foi cortado e conta como falha, exceto em `turno_em_andamento`.
 
-Cada `etapa` tem `id` (a ordem no turno), `acao` (`catalogo`, `agenda`, `bilheteria` ou `mobilidade`), `consulta` (só parâmetros no formato conhecido) e `situacao`. A mesma etapa chega duas vezes: `iniciada` e depois o desfecho. `valor` e `reservaId` vêm quando o buyer registrou a compra.
+Cada `etapa` tem `id` (a ordem no turno), `acao` (`catalogo`, `agenda`, `bilheteria` ou `mobilidade`), `consulta` (só parâmetros no formato conhecido) e `situacao`. A etapa chega como `iniciada` e depois com o desfecho; consultas pedidas juntas recebem o desfecho juntas. Uma etapa ainda `iniciada` quando o fluxo acaba não teve desfecho conhecido: o cliente a trata como incerta e olha o resumo. `valor` e `reservaId` vêm quando o buyer registrou a compra.
 
 | `situacao`  | Quando                                                     |
 | ----------- | ---------------------------------------------------------- |
@@ -90,7 +90,7 @@ Cada `etapa` tem `id` (a ordem no turno), `acao` (`catalogo`, `agenda`, `bilhete
 | `incerta`   | Houve ou pode ter havido assinatura, sem confirmação ainda |
 | `bloqueada` | Recusada pelo teto, antes da assinatura                    |
 | `repetida`  | Mesma consulta já feita na conversa; nada foi pago de novo |
-| `falhou`    | Nada foi pago                                              |
+| `falhou`    | Não concluída, sem compra registrada                       |
 
 ## Catálogo do seller
 

@@ -121,7 +121,7 @@ async function streamTurno(
     startFluxo('fluxo');
   });
   const inicio = await Promise.race([primeiroEvento, turno]);
-  if (inicio !== 'fluxo') {
+  if (inicio !== 'fluxo' && !inicio.ok) {
     return respondTurno(c, dynamo, inicio);
   }
   c.set(

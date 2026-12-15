@@ -30,11 +30,11 @@ curl -i -X POST 127.0.0.1:3002/tarefas   # 401: sem token
 
 ## Rotas
 
-| Rota                           | O que faz                                                                     |
-| ------------------------------ | ----------------------------------------------------------------------------- |
-| `POST /tarefas`                | Cria a tarefa do usuário, com `{teto?}` em texto decimal (`"0,05"`); `201`    |
-| `POST /tarefas/{id}/mensagens` | Leva `{pergunta}` ao agente e devolve `{resposta, resumo}`, de uma vez; `200` |
-| `GET /tarefas/{id}`            | Teto, saldos e compras gravadas da tarefa, sem conferir a blockchain; `200`   |
+| Rota                           | O que faz                                                                                                                   |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `POST /tarefas`                | Cria a tarefa do usuário, com `{teto?}` em texto decimal (`"0,05"`); `201`                                                  |
+| `POST /tarefas/{id}/mensagens` | Leva `{pergunta}` ao agente e devolve `{resposta, resumo}`, ou o fluxo com as etapas a quem pede `text/event-stream`; `200` |
+| `GET /tarefas/{id}`            | Teto, saldos e compras gravadas da tarefa, sem conferir a blockchain; `200`                                                 |
 
 Formatos, erros e exemplos verificados nos testes: [`contrato/README.md`](../contrato/README.md#api).
 

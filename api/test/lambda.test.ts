@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Writable } from 'node:stream';
-import { CLIENT_ID, USER_POOL_ID } from './apoio.js';
+import { CLIENT_ID, TAREFA, USER_POOL_ID, buildCabecalhos, createCenario } from './apoio.js';
 
 const EVENTO = {
   version: '2.0',
@@ -69,6 +69,31 @@ describe('handler da Lambda', () => {
     await handler(EVENTO, saida, {});
     expect(metadados[0]?.statusCode).toBe(401);
     expect(JSON.parse(readTexto())).toMatchObject({ erro: { tipo: 'nao_autenticado' } });
+  });
+
+  it('repassa o fluxo da mensagem até o resumo', async () => {
+    const { streamHandle } = await import('@hono/aws-lambda');
+    const { app, linhas } = createCenario();
+    const { saida, readTexto } = createSaida();
+    const caminho = `/tarefas/${TAREFA}/mensagens`;
+    const evento = {
+      ...EVENTO,
+      rawPath: caminho,
+      headers: { ...EVENTO.headers, ...buildCabecalhos(), accept: 'text/event-stream' },
+      body: '{"pergunta":"Barco hoje?"}',
+      requestContext: {
+        ...EVENTO.requestContext,
+        http: { ...EVENTO.requestContext.http, path: caminho },
+      },
+    };
+    await (streamHandle(app) as unknown as HandlerEmFluxo)(evento, saida, {});
+    expect(metadados[0]).toMatchObject({
+      statusCode: 200,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+    });
+    expect(readTexto()).toContain('"etapa"');
+    expect(readTexto()).toContain('"fim"');
+    expect(linhas).toHaveLength(1);
   });
 
   it('não inicia com configuração inválida', async () => {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { TAMANHO_MAXIMO_DO_FLUXO, createInvocador } from '../src/agente.js';
 import { AVISO_SEM_CONFERENCIA } from '../src/mensagens.js';
@@ -34,6 +35,12 @@ const FLUXO_VALIDO = buildFluxo(['Oi', { resumo: RESUMO }]);
 function createRespostaDoAgente(fluxo: string, opcoes: ResponseInit = {}): Response {
   return new Response(fluxo, { headers: { 'Content-Type': 'text/event-stream' }, ...opcoes });
 }
+
+const EXEMPLO_DO_FLUXO = (
+  JSON.parse(readFileSync(new URL('../../contrato/fluxo.json', import.meta.url), 'utf8')) as {
+    exemplos: { eventos: unknown[] }[];
+  }
+).exemplos[0]?.eventos;
 
 function createRespostaDoAgenteAberta(
   start: (controle: ReadableStreamDefaultController<Uint8Array>) => void,
@@ -347,13 +354,7 @@ describe('resposta em fluxo', () => {
     expect(resposta.status).toBe(200);
     expect(resposta.headers.get('Content-Type')).toContain('text/event-stream');
     expect(resposta.headers.get('Cache-Control')).toBe('no-store');
-    const [inicio, fim] = getEventos('turno_com_compra');
-    expect(parseEventos(await resposta.text())).toEqual([
-      inicio,
-      fim,
-      { texto: 'Há vagas às 15h.' },
-      { fim: { erro: null, resumo: RESUMO } },
-    ]);
+    expect(parseEventos(await resposta.text())).toEqual(EXEMPLO_DO_FLUXO);
     expect(linhas).toHaveLength(1);
     expect(JSON.parse(linhas[0] ?? '')).toMatchObject({ status: 200, tarefaId: TAREFA });
   });
@@ -386,6 +387,13 @@ describe('resposta em fluxo', () => {
       { texto: 'Oi' },
       { fim: { erro: null, resumo: RESUMO } },
     ]);
+  });
+
+  it('envia só o fim quando o agente conclui sem texto nem etapa', async () => {
+    const { app } = createCenario({}, createAgenteFalso([{ resumo: RESUMO }]));
+    const resposta = await app.request(CAMINHO, buildPostEmFluxo());
+    expect(resposta.status).toBe(200);
+    expect(parseEventos(await resposta.text())).toEqual([{ fim: { erro: null, resumo: RESUMO } }]);
   });
 
   it('avisa no fim quando a resposta falha depois de começar', async () => {

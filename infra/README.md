@@ -146,7 +146,7 @@ Coloca seller, buyer, agente e API na AWS, por cima da base do passo a passo ant
    npx cdk deploy -c sellerPayTo="$SELLER_PAY_TO" -c tagAgente="$TAG"
    ```
 
-**Publicar uma versão nova:** repita do passo 1 ao 4. Sem mudança no `agent/`, use no passo 4 a tag que já está publicada e pule o 3.
+**Publicar uma versão nova:** repita do passo 1 ao 4. O agente e a API trocam um contrato e sobem juntos no passo 4. Sem mudança no `agent/`, use no passo 4 a tag que já está publicada e pule o 3.
 
 **Se algo falhar:**
 

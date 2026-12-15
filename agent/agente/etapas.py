@@ -16,6 +16,7 @@ ACOES: dict[str, Acao] = {
     "comprar_bilheteria": "bilheteria",
     "comprar_trajeto": "mobilidade",
 }
+SITUACOES_DO_ERRO: dict[str, Situacao] = {"compra_incerta": "incerta", "compra_em_andamento": "repetida"}
 MOTIVOS_DO_TETO = ("saldo_insuficiente", "compras_desativadas")
 TEXTOS_DA_CONSULTA = ("data", "de", "ate", "atracao", "origem", "destino", "saida")
 SITUACOES_DA_COMPRA: dict[EstadoDaCompra, Situacao] = {
@@ -52,19 +53,19 @@ def parse_resultado(bloco: dict[str, Any]) -> dict[str, Any] | None:
     return resultado if isinstance(resultado, dict) else None
 
 
-def classify_resultado(acao: Acao, resultado: dict[str, Any] | None, compra: Compra | None) -> Situacao:
-    if resultado is None:
-        return "falhou"
-    if "repetida" in resultado:
-        return "repetida"
+def classify_resultado(acao: Acao, resultado: dict[str, Any] | None, compra: Compra | None, pedida: bool) -> Situacao:
     if compra is not None:
         return SITUACOES_DA_COMPRA[compra.estado]
+    if resultado is None:
+        return "incerta" if pedida else "falhou"
+    if "repetida" in resultado:
+        return "repetida"
     erro = resultado.get("erro")
     if not isinstance(erro, dict):
         return "concluida" if acao == "catalogo" else "falhou"
     if erro.get("tipo") == "orcamento" and resultado.get("motivo") in MOTIVOS_DO_TETO:
         return "bloqueada"
-    return "incerta" if erro.get("tipo") == "compra_incerta" else "falhou"
+    return SITUACOES_DO_ERRO.get(str(erro.get("tipo")), "falhou")
 
 
 class RegistroDeEtapas:
@@ -96,6 +97,8 @@ class RegistroDeEtapas:
         if etapa is None:
             return
         compra = self.compras.por_chamada.pop(uso_id, None)
-        situacao = classify_resultado(etapa["acao"], parse_resultado(bloco), compra)
+        pedida = uso_id in self.compras.pedidas
+        self.compras.pedidas.discard(uso_id)
+        situacao = classify_resultado(etapa["acao"], parse_resultado(bloco), compra, pedida)
         extra = {} if compra is None else {"valor": compra.valor, "reservaId": compra.reserva_id}
         yield {**etapa, "situacao": situacao, **extra}

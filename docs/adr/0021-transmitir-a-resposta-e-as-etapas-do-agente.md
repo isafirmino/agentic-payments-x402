@@ -10,7 +10,9 @@ Um turno pode levar minutos, entre o modelo e até duas compras confirmadas na b
 
 ## Decisão
 
-- O agente emite, no fluxo SSE que já tinha, um evento `etapa` quando começa e quando termina cada ferramenta: o que consultou, a situação (`paga`, `incerta`, `bloqueada`, `repetida`...) e, se houve compra, o valor e o id da reserva.
+Esta decisão altera o ADR 0020, que mantinha a resposta da API sem streaming.
+
+- O agente emite, no fluxo SSE que já tinha, um evento `etapa` quando começa cada ferramenta e quando recebe o resultado dela: o que consultou, a situação (`paga`, `incerta`, `bloqueada`, `repetida`...) e, se houve compra, o valor e o id da reserva.
 - **A etapa é montada por código, a partir da resposta do buyer, e nunca do texto do modelo.** `paga` só aparece com a compra `confirmada` pelo buyer. Os parâmetros da consulta, que o modelo escolhe, só passam se estiverem no formato conhecido.
 - `POST /tarefas/{id}/mensagens` responde em SSE a quem pede `Accept: text/event-stream`. Sem esse cabeçalho, a resposta continua sendo um JSON único, e a CLI não muda.
 - O último evento traz o resumo do buyer, que continua sendo a fonte do gasto. Fluxo sem ele foi cortado: o cliente consulta o `GET` e nunca reenvia a pergunta.

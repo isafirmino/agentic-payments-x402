@@ -59,6 +59,7 @@ def test_situacao_da_compra_vem_do_estado_do_buyer(estado: str, situacao: str) -
         ("comprar_agenda", {"erro": {"tipo": "orcamento"}, "motivo": "tarefa_inexistente"}, "falhou"),
         ("comprar_agenda", {"erro": {"tipo": "compra_incerta"}}, "incerta"),
         ("comprar_agenda", {"erro": {"tipo": "oferta_recusada"}}, "falhou"),
+        ("comprar_agenda", {"erro": {"tipo": "compra_em_andamento"}}, "repetida"),
         ("comprar_agenda", {"dado": {}, "repetida": "Mesma consulta."}, "repetida"),
         ("comprar_agenda", {"dado": {}}, "falhou"),
     ],
@@ -98,6 +99,7 @@ def test_consulta_so_leva_parametros_no_formato() -> None:
     assert clean_consulta(
         {
             "data": "2026-12-15",
+            "de": "2026-12-15\n",
             "atracao": "<script>",
             "origem": "museu-historico",
             "saida": "25:00",
@@ -107,3 +109,15 @@ def test_consulta_so_leva_parametros_no_formato() -> None:
             "extra": "x",
         }
     ) == {"data": "2026-12-15", "origem": "museu-historico", "meio": "carro"}
+
+
+def test_resultado_ilegivel_depois_do_pedido_fica_incerto_ou_com_o_estado_da_compra() -> None:
+    compras = ComprasDaConversa()
+    compras.pedidas.update({"a", "b"})
+    compras.por_chamada["b"] = build_compra("confirmada")
+    registro = RegistroDeEtapas(compras)
+    for uso in ("a", "b"):
+        list(registro.read_mensagem(build_uso("comprar_trajeto", {}, uso)))
+    fins = [next(iter(registro.read_mensagem(build_saida("Error: falhou", uso)))) for uso in ("a", "b")]
+    assert [fim["situacao"] for fim in fins] == ["incerta", "paga"]
+    assert compras.pedidas == set()
