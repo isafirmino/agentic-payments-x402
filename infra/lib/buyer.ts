@@ -44,7 +44,7 @@ export class Buyer extends Construct {
       nome: NOME_DO_BUYER,
       descricao: 'Aplica o teto, valida a oferta e assina o pagamento no KMS.',
       role: carteira.rolePagamento,
-      prazo: Duration.seconds(90),
+      prazo: Duration.seconds(120),
       memoriaMb: 1024,
       ambiente: { SELLER_PAY_TO: props.payTo, SELLER_URL: props.sellerUrl },
       ...(props.raizDosPacotes !== undefined && { raizDosPacotes: props.raizDosPacotes }),

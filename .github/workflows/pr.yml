@@ -152,10 +152,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run synth
       - name: Gerar os bundles das Lambdas
-        run: |
-          for pacote in buyer seller api; do
-            (cd "../$pacote" && npm ci --ignore-scripts && npm run build:lambda)
-          done
+        run: npm run bundles
       - name: Synth da aplicação completa
         run: npm run synth -- -c sellerPayTo=0x000000000000000000000000000000000000dEaD -c tagAgente=ci
       - name: Upload cdk-nag report

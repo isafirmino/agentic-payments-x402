@@ -1,6 +1,7 @@
 import { Stack, Tags } from 'aws-cdk-lib';
 import type { StackProps } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
+import { isAddress, zeroAddress } from 'viem';
 import { Acesso } from './acesso.js';
 import { Agente, RepositorioDoAgente } from './agente.js';
 import { Api } from './api.js';
@@ -19,12 +20,13 @@ export interface AgenticPaymentsStackProps extends StackProps {
   readonly raizDosPacotes?: string;
 }
 
-const FORMATO_DO_ENDERECO = /^0x(?!0{40}$)[0-9a-fA-F]{40}$/;
 const FORMATO_DA_TAG = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
 
 function validateAplicacao({ sellerPayTo, tagAgente }: AgenticPaymentsStackProps): void {
-  if (sellerPayTo !== undefined && !FORMATO_DO_ENDERECO.test(sellerPayTo)) {
-    throw new Error('sellerPayTo deve ser um endereço EVM não nulo: 0x e 40 hexadecimais.');
+  if (sellerPayTo !== undefined && (!isAddress(sellerPayTo) || sellerPayTo === zeroAddress)) {
+    throw new Error(
+      'sellerPayTo deve ser um endereço EVM não nulo, com o checksum correto ou todo em minúsculas.',
+    );
   }
   if (tagAgente !== undefined && !FORMATO_DA_TAG.test(tagAgente)) {
     throw new Error('tagAgente deve ser uma tag de imagem válida, com até 128 caracteres.');

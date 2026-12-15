@@ -12,7 +12,7 @@ export const PERFIL_DE_INFERENCIA = `us.${MODELO_DE_BASE}`;
 export const REGIOES_DO_MODELO = ['us-east-1', 'us-east-2', 'us-west-2'];
 
 const ACOES_DO_MODELO = ['bedrock:InvokeModel', 'bedrock:InvokeModelWithResponseStream'];
-const IMAGENS_GUARDADAS = 3;
+const IMAGENS_GUARDADAS = 10;
 
 export class RepositorioDoAgente extends Construct {
   readonly repositorio: ecr.Repository;

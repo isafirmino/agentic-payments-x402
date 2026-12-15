@@ -18,6 +18,7 @@ interface Declaracao {
 
 type Propriedades = Record<string, unknown>;
 
+const MODELO = 'us.anthropic.claude-haiku-4-5-20251001-v1:0';
 const COMPLETA = { sellerPayTo: PAY_TO, tagAgente: TAG };
 
 function buildArn(resto: string): unknown {
@@ -99,7 +100,7 @@ describe('etapas do deploy', () => {
     ]);
   });
 
-  it.each(['0x123', `0x${'0'.repeat(40)}`, `${PAY_TO} `, 'eu'])(
+  it.each(['0x123', `0x${'0'.repeat(40)}`, `${PAY_TO} `, PAY_TO.replace('dEaD', 'DEaD'), 'eu'])(
     'recusa %s como sellerPayTo',
     (sellerPayTo) => {
       expect(() => buildStack({ sellerPayTo })).toThrow(/sellerPayTo deve ser um endereço EVM/);
@@ -117,7 +118,7 @@ describe('etapas do deploy', () => {
   it('explica como gerar o bundle que falta', () => {
     const raizDosPacotes = createPacotesFalsos(['seller']);
     expect(() => buildStack({ sellerPayTo: PAY_TO, raizDosPacotes })).toThrow(
-      /Falta o bundle de buyer\/: rode npm ci e npm run build:lambda/,
+      /Falta o bundle de buyer\/: rode npm run bundles/,
     );
   });
 });
@@ -127,7 +128,7 @@ describe('funções', () => {
 
   it.each([
     ['Seller', NOME_DO_SELLER, 60, 'NONE'],
-    ['Buyer', NOME_DO_BUYER, 90, 'AWS_IAM'],
+    ['Buyer', NOME_DO_BUYER, 120, 'AWS_IAM'],
     ['Api', NOME_DA_API, 300, 'NONE'],
   ])('%s tem nome, prazo, logs de 7 dias e URL com o acesso certo', (id, nome, prazo, acesso) => {
     expect(findRecurso(template, 'AWS::Lambda::Function', id)[1]).toMatchObject({
@@ -281,6 +282,47 @@ describe('menor privilégio', () => {
     ]);
   });
 
+  it('o agente invoca só o Claude Haiku 4.5, pelo perfil de inferência dos EUA', () => {
+    const perfil = buildArn(`bedrock:us-east-1:${CONTA}:inference-profile/${MODELO}`);
+    const doModelo = getPermissoes(template, 'AgenteRole').filter((d) =>
+      [d.Action].flat().includes('bedrock:InvokeModel'),
+    );
+    expect(doModelo.map((d) => [d.Resource, d.Condition])).toEqual([
+      [perfil, undefined],
+      [
+        ['us-east-1', 'us-east-2', 'us-west-2'].map((regiao) =>
+          buildArn(`bedrock:${regiao}::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0`),
+        ),
+        { StringEquals: { 'bedrock:InferenceProfileArn': perfil } },
+      ],
+    ]);
+  });
+
+  it('o agente escreve só nos logs do próprio runtime', () => {
+    const grupo = `logs:us-east-1:${CONTA}:log-group:/aws/bedrock-agentcore/runtimes/agentic_payments_agente-*`;
+    const dosLogs = getPermissoes(template, 'AgenteRole').filter((d) =>
+      [d.Action].flat().some((acao) => acao.startsWith('logs:')),
+    );
+    expect(dosLogs.map((d) => [d.Sid, d.Resource])).toEqual([
+      ['PrepararOsLogs', buildArn(grupo)],
+      ['ListarGruposDeLogs', buildArn(`logs:us-east-1:${CONTA}:log-group:*`)],
+      ['EscreverOsLogs', buildArn(`${grupo}:log-stream:*`)],
+    ]);
+  });
+
+  it('a API alcança só a tabela do orçamento e o runtime do agente', () => {
+    const runtime = {
+      'Fn::GetAtt': [expect.stringMatching(/^AgenteRuntime/) as unknown, 'AgentRuntimeArn'],
+    };
+    const recursos = getPermissoes(template, 'ApiRole')
+      .filter((d) => d.Sid !== undefined)
+      .map((d) => [d.Sid, d.Resource]);
+    expect(recursos).toEqual([
+      ['CriarELerTarefas', { 'Fn::GetAtt': ['OrcamentoTabelaE90CAC79', 'Arn'] }],
+      ['ChamarOAgente', [runtime, { 'Fn::Join': ['', [runtime, '/runtime-endpoint/DEFAULT']] }]],
+    ]);
+  });
+
   it('o agente chama só o buyer, e só pela URL', () => {
     const chamadas = getPermissoes(template, 'AgenteRole').filter((d) =>
       String(d.Action).startsWith('lambda:'),
@@ -321,6 +363,7 @@ describe('agente', () => {
       NetworkConfiguration: { NetworkMode: 'PUBLIC' },
       ProtocolConfiguration: 'HTTP',
       EnvironmentVariables: {
+        MODEL_ID: MODELO,
         SELLER_URL: { 'Fn::GetAtt': [expect.stringMatching(/^SellerFuncao/), 'FunctionUrl'] },
         BUYER_URL: { 'Fn::GetAtt': [expect.stringMatching(/^BuyerFuncao/), 'FunctionUrl'] },
       },

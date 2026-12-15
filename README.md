@@ -124,7 +124,7 @@ A key policy é explícita; a padrão do CDK, que dá `kms:*` à conta, não é 
 | Role `AgenticPayments-Pagamento` | `kms:Sign` e `kms:GetPublicKey`; ler e atualizar itens da tabela do orçamento | Criar itens por `PutItem`, apagar itens ou administrar a tabela; nenhuma outra permissão de IAM |
 | Qualquer outro principal | — | `kms:Sign`, por um `Deny` explícito, mesmo com `kms:Sign` ou `kms:*` por IAM |
 
-A role de pagamento só pode ser assumida por sessões da role SSO do conjunto de permissões informado no deploy (`-c pagadorLocal=<ARN>`, nunca versionado). Essa role é do conjunto de permissões, não da pessoa: quem receber o mesmo conjunto nesta conta também consegue assumir a role de pagamento. Na conta do desafio, só a usuária tem esse conjunto. Sem o contexto, a trust policy só tem um `Deny`. A sessão dura no máximo 1 hora; o script de compra pede 15 minutos.
+A role de pagamento só pode ser assumida por sessões da role SSO do conjunto de permissões informado no deploy (`-c pagadorLocal=<ARN>`, nunca versionado). Essa role é do conjunto de permissões, não da pessoa: quem receber o mesmo conjunto nesta conta também consegue assumir a role de pagamento. Na conta do desafio, só a usuária tem esse conjunto. Sem o contexto, nenhuma pessoa assume a role; com a aplicação publicada, ela é a role da Lambda do buyer, e outra Lambda não consegue assinar com ela ([ADR 0020](docs/adr/0020-publicar-servicos-com-function-urls-e-agentcore.md)). A sessão dura no máximo 1 hora; o script de compra pede 15 minutos.
 
 Caminho de uma compra: login SSO → `AssumeRole` na role de pagamento → `kms:Sign` sobre o hash da autorização EIP-3009 → o facilitador liquida a transferência de USDC na Base Sepolia.
 

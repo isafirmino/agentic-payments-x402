@@ -26,9 +26,7 @@ export interface FuncaoProps {
 function getPastaDoBundle(pacote: Pacote, raiz: string): string {
   const pasta = join(raiz, pacote, 'dist-lambda');
   if (!existsSync(join(pasta, 'index.cjs'))) {
-    throw new Error(
-      `Falta o bundle de ${pacote}/: rode npm ci e npm run build:lambda em ${pacote}/ antes do synth.`,
-    );
+    throw new Error(`Falta o bundle de ${pacote}/: rode npm run bundles em infra/ antes do synth.`);
   }
   return pasta;
 }
