@@ -11,6 +11,8 @@ import { getMobilidade, validateMobilidade } from './rotas/mobilidade.js';
 import { buildPagamento } from './x402.js';
 import type { EscreverLog } from './log.js';
 
+const ATRASO_DA_EVIDENCIA_MS = 10 * 60 * 60 * 1000;
+
 export interface Dependencias {
   config: Config;
   escreverLog?: EscreverLog;
@@ -26,7 +28,7 @@ export function createApp(dependencias: Dependencias): Hono {
   app.use(logRequisicoes(escreverLog));
 
   app.get('/saude', (c) => c.json({ status: 'ok' }));
-  const agora = dependencias.agora ?? (() => new Date());
+  const agora = dependencias.agora ?? (() => new Date(Date.now() - ATRASO_DA_EVIDENCIA_MS));
 
   app.get('/catalogo', getCatalogo(agora));
   const pagamento = buildPagamento(dependencias.config, dependencias.facilitador, escreverLog);

@@ -1,7 +1,7 @@
 from collections.abc import AsyncGenerator, Callable
 from contextlib import aclosing
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import boto3
@@ -33,8 +33,11 @@ def build_estado_do_turno(conversa: Conversa) -> dict[str, Any]:
     return {CHAVE_DA_TAREFA: conversa.tarefa_id, CHAVE_DO_CACHE: conversa.compras, CHAVE_DO_PASSEIO: conversa.passeio}
 
 
+ATRASO_DA_EVIDENCIA = timedelta(hours=10)
+
+
 def get_agora() -> datetime:
-    return datetime.now(UTC)
+    return datetime.now(UTC) - ATRASO_DA_EVIDENCIA
 
 
 def create_ferramentas(

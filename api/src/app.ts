@@ -18,6 +18,8 @@ import { cancelReservaDoUsuario, createReserva } from './reservas.js';
 import { buildResumo } from './resumo.js';
 import type { VerificadorDeToken } from './token.js';
 
+const ATRASO_DA_EVIDENCIA_MS = 10 * 60 * 60 * 1000;
+
 export interface Dependencias {
   verificar: VerificadorDeToken;
   dynamo: ClienteDynamo;
@@ -31,7 +33,7 @@ const esquemaDaNovaTarefa = z.strictObject({ teto: z.string().optional() });
 
 export function createApp(dependencias: Dependencias): Hono<Ambiente> {
   const { verificar, dynamo, invocar, origemDoFrontend } = dependencias;
-  const agora = dependencias.agora ?? (() => new Date());
+  const agora = dependencias.agora ?? (() => new Date(Date.now() - ATRASO_DA_EVIDENCIA_MS));
   const app = new Hono<Ambiente>();
 
   app.use(logRequisicoes(dependencias.escreverLog ?? console.log));
