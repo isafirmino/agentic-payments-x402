@@ -461,3 +461,90 @@ body {
   font-size: 0.8rem;
   color: var(--astra-texto-suave);
 }
+
+.opcoes-avancadas,
+.opcoes-travadas {
+  margin: 0 0 0.85rem;
+  border: 1px solid var(--astra-borda);
+  border-radius: 0.65rem;
+  background: var(--astra-fundo);
+}
+
+.opcoes-alternar {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--astra-marinho);
+  cursor: pointer;
+}
+
+.opcoes-resumo {
+  font-weight: 500;
+  color: var(--astra-texto-suave);
+}
+
+.opcoes-corpo {
+  padding: 0.75rem 0.9rem 0.9rem;
+  border-top: 1px solid var(--astra-borda);
+  display: grid;
+  gap: 0.45rem;
+}
+
+.opcoes-rotulo {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--astra-texto);
+}
+
+.opcoes-input {
+  max-width: 11rem;
+  font: inherit;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--astra-borda);
+  background: var(--astra-superficie);
+  color: var(--astra-texto);
+}
+
+.opcoes-ajuda {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--astra-texto-suave);
+}
+
+.opcoes-nota-zero {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--astra-aviso-texto);
+}
+
+.opcoes-erro {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--astra-erro-texto);
+}
+
+.opcoes-travadas {
+  padding: 0.65rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.opcoes-travadas-titulo {
+  font-size: 0.88rem;
+  color: var(--astra-marinho);
+}
+
+.opcoes-travadas-nota {
+  font-size: 0.78rem;
+  color: var(--astra-texto-suave);
+}

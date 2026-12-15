@@ -14,9 +14,11 @@ import type { ArmazenamentoDeSessao, GerarBytes } from './autenticacao/pkce.js';
 import { CartaoViagem } from './componentes/CartaoViagem.js';
 import { Chat } from './componentes/Chat.js';
 import type { MensagemDoChat } from './componentes/Chat.js';
+import { OpcoesAvancadas } from './componentes/OpcoesAvancadas.js';
 import { TelaEntrada } from './componentes/TelaEntrada.js';
 import { readConfig } from './config.js';
 import type { ResultadoDaConfig } from './config.js';
+import { TETO_PADRAO_TEXTO, parseTeto } from './dominio/teto.js';
 
 export interface DependenciasDoApp {
   readonly config?: ResultadoDaConfig;
@@ -66,6 +68,7 @@ export function App({
   const [erroLogin, setErroLogin] = useState<string | null>(config.ok ? null : config.erro);
 
   const [resumo, setResumo] = useState<Resumo | null>(null);
+  const [tetoTexto, setTetoTexto] = useState(TETO_PADRAO_TEXTO);
   const [mensagens, setMensagens] = useState<readonly MensagemDoChat[]>([]);
   const [pergunta, setPergunta] = useState('');
   const [enviando, setEnviando] = useState(false);
@@ -144,6 +147,7 @@ export function App({
     setToken(null);
     setSessaoExpirada(false);
     setResumo(null);
+    setTetoTexto(TETO_PADRAO_TEXTO);
     setMensagens([]);
     setPergunta('');
     setErroChat(null);
@@ -165,6 +169,7 @@ export function App({
       return;
     }
     setResumo(null);
+    setTetoTexto(TETO_PADRAO_TEXTO);
     setMensagens([]);
     setPergunta('');
     setErroChat(null);
@@ -176,14 +181,22 @@ export function App({
       return;
     }
 
+    let tarefaAtual = resumo?.tarefaId ?? null;
+    if (tarefaAtual === null) {
+      const validacao = parseTeto(tetoTexto);
+      if (!validacao.ok) {
+        setErroChat(validacao.erro);
+        return;
+      }
+    }
+
     setEnviando(true);
     setErroChat(null);
 
     const cliente = createClienteDaApi(enviar, config.config.apiUrl, token);
-    let tarefaAtual = resumo?.tarefaId ?? null;
 
     if (tarefaAtual === null) {
-      const criada = await cliente.createTarefa(undefined);
+      const criada = await cliente.createTarefa(tetoTexto.trim());
       if (!criada.ok) {
         setEnviando(false);
         if (criada.motivo === 'nao_autenticado') {
@@ -289,6 +302,14 @@ export function App({
           erro={erroChat}
           sessaoExpirada={sessaoExpirada}
           podeIniciarNovaConversa={resumo !== null || mensagens.length > 0}
+          opcoesAvancadas={
+            <OpcoesAvancadas
+              tetoTexto={tetoTexto}
+              tetoTravado={resumo === null ? null : resumo.teto}
+              desabilitado={enviando || sessaoExpirada}
+              onTetoChange={setTetoTexto}
+            />
+          }
           onPerguntaChange={setPergunta}
           onEnviar={() => {
             void sendPergunta();
