@@ -38,7 +38,7 @@ O mesmo app roda na Lambda pelo handler exportado em `src/lambda.ts`.
 
 Preços, rede (`eip155:84532`) e ativo (USDC na Base Sepolia) ficam em `src/ofertas.ts`, a mesma constante que o middleware x402 lê, para que o catálogo e o `402` nunca divirjam.
 
-Os parâmetros de cada oferta são publicados como JSON Schema gerado do mesmo schema zod que valida o pedido (`src/parametros.ts`), incluindo as regras de "um ou outro" em `oneOf`. Assim o catálogo nunca anuncia um parâmetro que a rota recusa.
+Os parâmetros de cada oferta são publicados como JSON Schema gerado do mesmo schema zod que valida o pedido (`src/parametros.ts`), incluindo as regras de combinação em `oneOf` e `not`. Assim o catálogo nunca anuncia um parâmetro que a rota recusa.
 
 ## Agenda
 
@@ -73,7 +73,7 @@ curl 'localhost:3000/agenda/cotacoes?data=2026-12-12&tipo=barco'
 | `tipo`    | Todas as atrações do tipo.                                                           |
 | `pessoas` | Opcional, inteiro de 1 a 999: só vêm as sessões com vagas para o grupo inteiro.      |
 
-Sem `pessoas`, vêm todas as sessões do dia, inclusive as lotadas (`vagas: 0`). Não filtra pelo relógio: uma sessão que já passou continua na resposta, porque o horário que importa é o informado pelo viajante. A atração pedida aparece mesmo sem sessão que comporte o grupo (`sessoes: []`). `atualizadoEm` é o instante da consulta.
+Sem `atracao` nem `tipo`, vêm todas as atrações, pelo mesmo preço. Sem `pessoas`, vêm todas as sessões do dia, inclusive as lotadas (`vagas: 0`). Não filtra pelo relógio: uma sessão que já passou continua na resposta, porque o horário que importa é o informado pelo viajante. A atração pedida aparece mesmo sem sessão que comporte o grupo (`sessoes: []`). `atualizadoEm` é o instante da consulta.
 
 Erros, além dos da agenda (`parametros_invalidos` e `tipo_nao_coberto`, com a mesma precedência): `404 atracao_inexistente` para id que não é de atração (inclusive ponto de partida).
 

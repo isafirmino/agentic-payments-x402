@@ -90,6 +90,13 @@ def test_nao_pergunta_a_atracao_quando_o_tipo_basta() -> None:
     assert "pesquise pelo tipo, sem perguntar qual atração" in PROMPT
 
 
+def test_pesquisa_todos_os_passeios_sem_perguntar_o_tipo() -> None:
+    assert "Se o viajante não disse o tipo, não pergunte: pesquise todos." in PROMPT
+    assert "a saída é às 12:00: não pergunte o horário" in PROMPT
+    assert "Nunca mande o viajante voltar mais tarde" in PROMPT
+    assert "compre a agenda de amanhã (2026-12-15)" in PROMPT
+
+
 def test_sessao_que_comeca_antes_da_chegada_nao_e_oferecida() -> None:
     assert "Se a chegada é depois do início, não dá tempo" in PROMPT
     assert "nunca apresente a sessão como possível, nem como apertada" in PROMPT

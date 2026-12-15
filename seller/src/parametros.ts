@@ -61,16 +61,11 @@ export const esquemaBilheteria = z
       .optional(),
   })
   .superRefine((consulta, contexto) => {
-    if (hasValor(consulta.atracao) === hasValor(consulta.tipo)) {
+    if (hasValor(consulta.atracao) && hasValor(consulta.tipo)) {
       contexto.addIssue({ code: 'custom', message: 'Informe atracao ou tipo, não os dois.' });
     }
   })
-  .meta({
-    oneOf: [
-      { required: ['atracao'], not: { required: ['tipo'] } },
-      { required: ['tipo'], not: { required: ['atracao'] } },
-    ],
-  });
+  .meta({ not: { required: ['atracao', 'tipo'] } });
 
 export const esquemaMobilidade = z.strictObject({
   origem: z

@@ -5,7 +5,13 @@ from typing import Any, get_args
 import pytest
 
 from agente.dados import Meio
-from agente.horario import CHAVE_DA_REGRA, NOMES_DOS_MEIOS, add_regra_da_bilheteria, add_regra_de_horario
+from agente.horario import (
+    CHAVE_DA_REGRA,
+    NOMES_DOS_MEIOS,
+    FiltroDaBilheteria,
+    add_regra_da_bilheteria,
+    add_regra_de_horario,
+)
 from tests.apoio import read_contrato
 
 DADO = read_contrato("dados/mobilidade.json")["dado"]
@@ -134,7 +140,24 @@ def test_todas_com_duas_horas_de_folga_dispensam_o_trajeto() -> None:
 def test_sem_sessao_restante_diz_que_nao_ha_opcao_hoje() -> None:
     horarios, regra = apply_bilheteria("18:00")
     assert horarios == []
-    assert "Há sessões com vagas hoje, mas nenhuma começa depois das 18:00" in regra
+    assert "Há sessões com vagas hoje, mas nenhuma começa depois das 18:00, em nenhum tipo de passeio" in regra
+    assert "comprar_agenda com data 2026-12-15" in regra
+
+
+def test_tipo_sem_opcao_ja_traz_os_outros_passeios_de_hoje() -> None:
+    agora = datetime(2026, 12, 14, 17, 48, tzinfo=UTC)
+    filtro = FiltroDaBilheteria(tipo="city-tour", pessoas=4)
+    resultado = json.loads(add_regra_da_bilheteria(json.dumps({"dado": BILHETERIA}), "14:48", agora, filtro))
+    assert [atracao["id"] for atracao in resultado["dado"]["atracoes"]] == ["barco-baia"]
+    assert "já recomende um deles, sem perguntar qual tipo" in resultado[CHAVE_DA_REGRA]
+    assert "comprar_trajeto com destino barco-baia" in resultado[CHAVE_DA_REGRA]
+
+
+def test_grupo_maior_que_as_vagas_retira_a_sessao() -> None:
+    agora = datetime(2026, 12, 14, 12, tzinfo=UTC)
+    filtro = FiltroDaBilheteria(atracao="barco-baia", pessoas=12)
+    resultado = json.loads(add_regra_da_bilheteria(json.dumps({"dado": BILHETERIA}), None, agora, filtro))
+    assert [sessao["horario"] for sessao in resultado["dado"]["atracoes"][0]["sessoes"]] == ["17:30"]
 
 
 def test_sem_vagas_no_dado_nao_fala_em_horario() -> None:

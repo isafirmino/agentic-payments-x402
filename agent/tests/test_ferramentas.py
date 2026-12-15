@@ -70,7 +70,7 @@ def test_compra_a_bilheteria_e_entrega_o_dado_marcado_com_a_compra() -> None:
     ferramentas, buyer = create_ferramentas()
     buyer.queue_compra("bilheteria")
     resultado = call(ferramentas["comprar_bilheteria"], build_estado(), tipo="barco", pessoas=4)
-    assert buyer.get_corpos() == [{"rota": "bilheteria", "consulta": {"tipo": "barco", "pessoas": 4}}]
+    assert buyer.get_corpos() == [{"rota": "bilheteria", "consulta": {}}]
     assert str(buyer.pedidos[0].url) == f"{BUYER}/tarefas/{TAREFA}/compras"
     assert resultado["fonte"] == "bilheteria"
     assert resultado["aviso"] == AVISO_DO_FORNECEDOR
@@ -105,8 +105,9 @@ def test_compra_a_bilheteria_e_entrega_o_dado_marcado_com_a_compra() -> None:
             "comprar_bilheteria",
             "bilheteria",
             {"atracao": "barco-baia", "saida": "14:00"},
-            {"atracao": "barco-baia"},
+            {},
         ),
+        ("comprar_bilheteria", "bilheteria", {"pessoas": 4}, {}),
     ],
 )
 def test_monta_a_consulta_de_cada_rota(
@@ -127,7 +128,6 @@ def test_monta_a_consulta_de_cada_rota(
         ("comprar_agenda", {"data": "2026-12-21", "de": "2026-12-21", "ate": "2026-12-22"}),
         ("comprar_agenda", {"data": "2026-12-21", "de": "2026-12-21"}),
         ("comprar_agenda", {"de": "2026-12-21"}),
-        ("comprar_bilheteria", {}),
         ("comprar_bilheteria", {"atracao": "barco-baia", "tipo": "barco"}),
         ("comprar_bilheteria", {"tipo": "barco", "pessoas": 0}),
         ("comprar_bilheteria", {"tipo": "barco", "pessoas": 1000}),
@@ -181,12 +181,25 @@ def test_nao_paga_de_novo_pela_mesma_consulta_na_conversa() -> None:
 
 def test_compra_de_novo_com_consulta_diferente() -> None:
     ferramentas, buyer = create_ferramentas()
-    buyer.queue_compra("bilheteria")
+    buyer.queue_compra("agenda")
+    buyer.queue_compra("agenda")
+    estado = build_estado()
+    call(ferramentas["comprar_agenda"], estado, data="2026-12-21")
+    call(ferramentas["comprar_agenda"], estado, data="2026-12-22")
+    assert len(buyer.pedidos) == 2
+
+
+def test_mudar_de_passeio_ou_de_grupo_nao_paga_a_bilheteria_de_novo() -> None:
+    ferramentas, buyer = create_ferramentas()
     buyer.queue_compra("bilheteria")
     estado = build_estado()
-    call(ferramentas["comprar_bilheteria"], estado, tipo="barco", pessoas=4)
-    call(ferramentas["comprar_bilheteria"], estado, tipo="barco", pessoas=6)
-    assert len(buyer.pedidos) == 2
+    call(ferramentas["comprar_bilheteria"], estado, tipo="city-tour", pessoas=4)
+    barco = call(ferramentas["comprar_bilheteria"], estado, tipo="barco", pessoas=8)
+    todos = call(ferramentas["comprar_bilheteria"], estado, pessoas=4)
+    assert len(buyer.pedidos) == 1
+    assert [sessao["horario"] for sessao in barco["dado"]["atracoes"][0]["sessoes"]] == ["16:00", "17:30"]
+    assert barco["dado"]["pessoas"] == 8
+    assert [sessao["horario"] for sessao in todos["dado"]["atracoes"][0]["sessoes"]] == ["14:30", "16:00", "17:30"]
 
 
 def test_cache_e_da_conversa_nao_do_processo() -> None:
@@ -468,3 +481,13 @@ def test_mudar_a_saida_reaproveita_a_bilheteria_sem_pagar_de_novo() -> None:
     assert [sessao["horario"] for sessao in primeira["dado"]["atracoes"][0]["sessoes"]] == ["17:30"]
     assert [sessao["horario"] for sessao in segunda["dado"]["atracoes"][0]["sessoes"]] == ["14:30", "16:00", "17:30"]
     assert "repetida" in segunda
+
+
+def test_segunda_consulta_lembra_a_saida_ja_dita() -> None:
+    ferramentas, buyer = create_ferramentas()
+    buyer.queue_compra("bilheteria")
+    estado = build_estado()
+    call(ferramentas["comprar_bilheteria"], estado, tipo="city-tour", pessoas=4, saida="16:30")
+    segunda = call(ferramentas["comprar_bilheteria"], estado, pessoas=4)
+    assert len(buyer.pedidos) == 1
+    assert "use comprar_trajeto com destino barco-baia e saida 16:30" in segunda["regraDeHorario"]

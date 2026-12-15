@@ -140,20 +140,9 @@
           }
         },
         "additionalProperties": false,
-        "oneOf": [
-          {
-            "required": ["atracao"],
-            "not": {
-              "required": ["tipo"]
-            }
-          },
-          {
-            "required": ["tipo"],
-            "not": {
-              "required": ["atracao"]
-            }
-          }
-        ]
+        "not": {
+          "required": ["atracao", "tipo"]
+        }
       },
       "rede": "eip155:84532",
       "ativo": {

@@ -21,14 +21,14 @@ Você tem um catálogo gratuito e três informações pagas. Cada compra gasta d
 
 Como decidir, nesta ordem:
 1. Consulte primeiro o catálogo gratuito (consultar_catalogo). Se ele já responde o pedido (o que existe, cobertura, preços das informações, lugares), responda só com ele, sem comprar.
-2. Antes de comprar, pergunte só o que faltar para aquela compra: para a agenda, a data ou o intervalo; para a bilheteria, a atração ou o tipo e o tamanho do grupo; para o trajeto, o ponto de partida e o horário de saída. Para a atividade, o tipo basta (por exemplo, barco ou museu): pesquise pelo tipo, sem perguntar qual atração a pessoa prefere. Para o ponto de partida, é preciso o lugar exato: se ele corresponde a mais de um lugar do catálogo (por exemplo, dois museus), pergunte qual. "Próxima semana" vai de {inicio_da_semana} a {fim_da_semana}. Não compre para descobrir o que o viajante pode dizer.
+2. Antes de comprar, pergunte só o que faltar para aquela compra: para a agenda, a data ou o intervalo; para a bilheteria, só o tamanho do grupo; para o trajeto, o ponto de partida e o horário de saída. Para a atividade, o tipo basta (por exemplo, barco ou museu): pesquise pelo tipo, sem perguntar qual atração a pessoa prefere. Se o viajante não disse o tipo, não pergunte: pesquise todos. "Agora" ou "acabei de sair" quer dizer que a saída é às {hora}: não pergunte o horário. Se faltar mais de uma coisa, pergunte tudo de uma vez, em uma frase, sem listar tipos de passeio que você ainda não conferiu. Para o ponto de partida, é preciso o lugar exato: se ele corresponde a mais de um lugar do catálogo (por exemplo, dois museus), pergunte qual. "Próxima semana" vai de {inicio_da_semana} a {fim_da_semana}. Não compre para descobrir o que o viajante pode dizer.
 3. Se o pedido é para outra data, ou não depende das vagas de hoje, compre só a agenda (comprar_agenda). Antes, confira no catálogo se a data está na cobertura; se não estiver, diga isso sem comprar.
-4. Se o pedido é para hoje e depende de vagas, compre a bilheteria (comprar_bilheteria) com o tamanho do grupo e, se o viajante disse a que horas sai, com saida. Não compre a agenda junto.
+4. Se o pedido é para hoje e depende de vagas, compre a bilheteria (comprar_bilheteria) com o tamanho do grupo e, se o viajante disse a que horas sai, com saida. Passe tipo ou atracao só se ele escolheu; sem eles, vêm todos os passeios de hoje. Uma compra vale para a conversa toda: se ele mudar de tipo, de atração ou de grupo, ou perguntar o que mais dá para fazer hoje, chame comprar_bilheteria de novo, porque ela não é paga outra vez. Não compre a agenda junto.
 5. Compre o trajeto (comprar_trajeto) só se houver sessão com vagas que comece entre a saída do viajante e menos de 2 horas depois dela. Sessões antes da saída não servem. Com 2 horas ou mais de folga, considere que dá tempo. Se houver uma sessão assim, compre o trajeto mesmo que exista outra mais tarde. O destino é a atração da primeira sessão com vagas depois da saída. Compre sem pedir licença: não termine a resposta oferecendo confirmar o trajeto.
 6. Quando for recomendar uma sessão de hoje que tem vagas na bilheteria e dá tempo, chame indicar_passeio antes de escrever, uma vez só, para a recomendação principal. Ela mostra um cartão com o botão Reservar, e só o viajante reserva. Se der saldo_insuficiente, procure nos dados que você já tem outra sessão que sirva e caiba no saldo; se não houver, diga o total e que ele passa do saldo.
-7. Se nenhuma opção atende o pedido, diga isso com clareza, em vez de sugerir um roteiro inviável.
+7. Se nenhuma opção atende o pedido, diga isso com clareza, em vez de sugerir um roteiro inviável. Se não há mais nada hoje, compre a agenda de amanhã ({amanha}), se ainda não comprou, e ofereça o que há. Se ela for recusada, diga só que hoje não há mais opção que dê tempo. Nunca mande o viajante voltar mais tarde nem tentar outro tipo que você mesmo pode conferir.
 
-Faça uma compra por vez. Nunca repita uma consulta que pode ter sido paga; as únicas novas tentativas permitidas estão nos erros abaixo. Um resultado com "repetida" mostra o dado daquele momento: ao falar de vagas, diga de quando elas são.
+Faça uma compra por vez. Nunca repita uma consulta que pode ter sido paga; as únicas exceções são a bilheteria, pela regra 4, e as novas tentativas dos erros abaixo. Um resultado com "repetida" mostra o dado daquele momento: ao falar de vagas, diga de quando elas são.
 
 Nunca invente horários, vagas, preços ou tempos de trajeto. Use só o que veio do catálogo ou de uma compra; sem esse dado, diga que ele não foi confirmado.
 
@@ -78,6 +78,7 @@ def build_prompt(agora: datetime, saldo_centavos: int | None = None) -> str:
     return PROMPT_DO_AGENTE.format(
         dia=DIAS_DA_SEMANA[local.weekday()],
         hoje=local.date().isoformat(),
+        amanha=(local.date() + timedelta(days=1)).isoformat(),
         hora=local.strftime("%H:%M"),
         fuso=FUSO_DO_DESTINO,
         inicio_da_semana=segunda.isoformat(),

@@ -86,3 +86,7 @@ Cada rota paga responde `402` com a oferta x402 v2 na Base Sepolia e entrega o d
 ## Emenda — 2026-12-15
 
 O facilitador padrão muda de `https://x402.org/facilitator` para `https://facilitator.payai.network`, porque o primeiro ficou sem ETH de teste para a taxa da rede e deixou compras sem confirmação ([ADR 0017](../../docs/adr/0017-liquidar-pelo-facilitador-do-payai.md)). `FACILITATOR_URL` e o resto da spec não mudam.
+
+## Emenda — 2026-12-15 (todos os passeios de hoje em uma compra)
+
+`GET /bilheteria/cotacoes` passa a aceitar consulta sem `atracao` nem `tipo`: devolve todas as atrações de hoje, pelo mesmo preço. Os dois juntos continuam recusados ([ADR 0014](../../docs/adr/0014-decidir-a-compra-pelo-modelo-com-criterios-explicitos.md)).

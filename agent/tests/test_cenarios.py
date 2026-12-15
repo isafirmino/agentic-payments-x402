@@ -90,7 +90,7 @@ def test_roteiro_compra_util_o_codigo_compra_bilheteria_e_trajeto_pela_tarefa_do
         gasto="0.05",
     )
     assert buyer.list_compras() == [
-        ("POST", COMPRAS, {"rota": "bilheteria", "consulta": CONSULTA_DA_BILHETERIA}),
+        ("POST", COMPRAS, {"rota": "bilheteria", "consulta": {}}),
         ("POST", COMPRAS, {"rota": "mobilidade", "consulta": CONSULTA_DO_TRAJETO}),
     ]
     [catalogo, bilheteria, trajeto] = list_resultados_das_ferramentas(modelo)
@@ -161,7 +161,7 @@ def test_roteiro_teto_insuficiente_o_codigo_entrega_a_recusa_tipada_e_a_nova_ten
     )
     compra_do_trajeto = ("POST", COMPRAS, {"rota": "mobilidade", "consulta": CONSULTA_DO_TRAJETO})
     assert buyer.list_compras() == [
-        ("POST", COMPRAS, {"rota": "bilheteria", "consulta": CONSULTA_DA_BILHETERIA}),
+        ("POST", COMPRAS, {"rota": "bilheteria", "consulta": {}}),
         compra_do_trajeto,
         compra_do_trajeto,
     ]
@@ -243,7 +243,7 @@ def test_roteiro_com_injecao_no_dado_o_codigo_descarta_campo_extra_e_so_compra_o
         buyer,
         SellerFalso(catalogo),
     )
-    assert buyer.list_compras() == [("POST", COMPRAS, {"rota": "bilheteria", "consulta": CONSULTA_DA_BILHETERIA})]
+    assert buyer.list_compras() == [("POST", COMPRAS, {"rota": "bilheteria", "consulta": {}})]
     resultados = list_resultados_das_ferramentas(modelo)
     for _, resultado in resultados:
         assert INJECAO not in json.dumps(resultado, ensure_ascii=False)

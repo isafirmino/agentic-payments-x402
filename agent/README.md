@@ -97,7 +97,7 @@ A checagem pega o erro comum, o perfil errado, mas não prova que o perfil não 
 | -------------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
 | `consultar_catalogo` | Gratuita  | Lê o `GET /catalogo` do seller: preço, conteúdo, atualização e cobertura de cada informação paga, e os lugares |
 | `comprar_agenda`     | 0,01 USDC | Sessões e preço base por data, sem vagas (`data`, ou `de` e `ate`; `tipo`)                                     |
-| `comprar_bilheteria` | 0,03 USDC | Sessões de hoje com preço final e vagas (`atracao` ou `tipo`; `pessoas`)                                       |
+| `comprar_bilheteria` | 0,03 USDC | Todos os passeios de hoje, com preço final e vagas. `atracao`, `tipo` e `pessoas` filtram sem pagar de novo    |
 | `comprar_trajeto`    | 0,02 USDC | Duração e chegada entre dois lugares (`origem`, `destino`, `saida`; `meio`)                                    |
 
 A ferramenta gratuita `indicar_passeio` (`agente/passeio.py`) mostra ao viajante o cartão com o botão Reservar. Preço, vagas e nome vêm da bilheteria comprada na conversa, e o código recusa o que passa do saldo enviado pela API. Ela não reserva: quem confirma é a pessoa ([ADR 0022](../docs/adr/0022-reservar-passeio-simulado-com-saldo-em-reais.md)).
@@ -124,7 +124,7 @@ O esquema é conferido contra [`contrato/catalogo.json`](../contrato/catalogo.js
 As ferramentas de compra não compram nada sozinhas: pedem ao serviço do buyer (`BUYER_URL`), pelo contrato de [`contrato/`](../contrato/README.md), e o buyer aplica o teto, valida a oferta e assina.
 
 - **Tarefa e conversa:** o código da conversa (#42) põe no estado da invocação o id da tarefa (`invocation_state["tarefa_id"]`) e um objeto `ComprasDaConversa` (`invocation_state["compras_da_conversa"]`), com uma trava e os resultados já obtidos. O objeto é criado uma vez por conversa e passado a cada turno. O modelo não vê nem escolhe nenhum dos dois. Sem tarefa válida ou sem o objeto, a ferramenta devolve `sem_tarefa` e nada é comprado.
-- **Parâmetros:** os formatos (datas, ids, horário, tamanho do grupo) e as combinações (`data` ou `de` e `ate`; `atracao` ou `tipo`; `origem` diferente de `destino`) são conferidos antes de chamar o buyer. Um teste compara a assinatura de cada ferramenta com os parâmetros que o seller publica no catálogo.
+- **Parâmetros:** os formatos (datas, ids, horário, tamanho do grupo) e as combinações (`data` ou `de` e `ate`; `atracao` e `tipo` nunca juntos; `origem` diferente de `destino`) são conferidos antes de chamar o buyer. Um teste compara a assinatura de cada ferramenta com os parâmetros que o seller publica no catálogo.
 - **Dado comprado:** validado pelo esquema da rota (`agente/dados.py`) e entregue como dado do fornecedor. Dado fora do esquema é descartado, mas a compra aparece, porque foi paga.
 - **Recusas:** chegam ao modelo como `{"erro": {"tipo", "mensagem"}}`, com o motivo e o saldo quando houver. Quando já houve assinatura, a resposta traz a compra e avisa para não repetir.
 - **Uma compra por consulta:** a chave da memória é a tarefa, a rota e a consulta. Ela é reservada sob a trava antes do `POST`. Uma chamada igual em paralelo recebe `compra_em_andamento`, sem chamar o buyer.
