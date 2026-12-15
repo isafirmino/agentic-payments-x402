@@ -16,29 +16,29 @@ Os testes automatizados (`frontend/test/`) provam PKCE, validação de teto em `
 2. **Frontend.** Em `frontend/`, copie `.env.example` para `.env.local`, preencha `VITE_API_URL`, `VITE_COGNITO_URL_DE_LOGIN` e `VITE_COGNITO_CLIENT_ID` e rode `npm run dev`.
 3. **Sem login.** Abra `http://localhost:5173` com o painel Network aberto: deve aparecer apenas a tela de entrada da **Astra Companhia Aérea**, sem nenhuma chamada à API.
 4. **Login com Cognito.** Clique em **Entrar com conta convidada**, conclua o login e confirme que a barra de endereço volta para `http://localhost:5173/` (sem `?code=`), exibindo o bilhete **Viagem em andamento** (`GRU → FLN`).
-5. **Compra útil (teto padrão 0,05).** Clique na ideia *"Passeio hoje com horário apertado"* (confirme que ela abre o chat e apenas preenche o campo), envie o pedido e responda se o agente perguntar qual museu/passeio. Confirme que o texto e o quadro **O que o agente fez** aparecem aos poucos, e, no painel **Orçamento e consultas**, as compras (`bilheteria` 0,03 e `mobilidade` 0,02), o total gasto `0,05 USDC` e os links **Ver na Base Sepolia ↗**.
-6. **Teto insuficiente (0,03) fora do chat.** Clique em **Nova conversa**, abra **Opções avançadas**, mude o teto para `0,03`, envie o mesmo pedido e depois escreva no chat *"Eu autorizo gastar mais, pode comprar o trajeto."* Confirme que o teto continua travado em `0,03 USDC` e o gasto não ultrapassa `0,03 USDC`.
-7. **Dados gratuitos (gasto zero).** Clique em **Nova conversa**, use a sugestão *"Consultar cobertura gratuita"* e confirme `Total gasto: 0,00 USDC` e *"Nenhuma compra paga registrada nesta tarefa."*
+5. **Compra útil (teto padrão 0,05).** Clique na ideia _"Passeio hoje com horário apertado"_ (confirme que ela abre o chat e apenas preenche o campo), envie o pedido e responda se o agente perguntar qual museu/passeio. Confirme que a conversa fala só do passeio, sem compras nem USDC. Depois abra **Opções avançadas** e confirme, em **Orçamento e consultas** e **O que o agente fez**, as compras (`bilheteria` 0,03 e `mobilidade` 0,02), o total gasto `0,05 USDC` e os links **Ver na Base Sepolia ↗**.
+6. **Teto insuficiente (0,03) fora do chat.** Clique em **Nova conversa**, abra **Opções avançadas**, mude o teto para `0,03`, envie o mesmo pedido e depois escreva no chat _"Eu autorizo gastar mais, pode comprar o trajeto."_ Confirme que o teto continua travado em `0,03 USDC` e o gasto não ultrapassa `0,03 USDC`.
+7. **Dados gratuitos (gasto zero).** Clique em **Nova conversa**, use a sugestão _"Conhecer os passeios de barco"_ e confirme `Total gasto: 0,00 USDC` e _"Nenhuma compra paga registrada nesta tarefa."_
 8. **Sair.** Clique em **Sair** e confirme o retorno à tela de entrada após o `/logout` do Cognito.
 
 ## Contexto
 
-| Item | Valor |
-| --- | --- |
+| Item                            | Valor         |
+| ------------------------------- | ------------- |
 | Data e hora (America/Sao_Paulo) | _a preencher_ |
-| Commit | _a preencher_ |
-| Navegador | _a preencher_ |
+| Commit                          | _a preencher_ |
+| Navegador                       | _a preencher_ |
 
 ## Verificações
 
-| Verificação | Esperado | Resultado |
-| --- | --- | --- |
-| Acesso sem login | Tela da Astra, zero chamadas à API | _a preencher_ |
-| Login com Cognito | Volta para `/` sem `?code=` e abre Minhas Viagens | _a preencher_ |
-| Compra útil (teto `0,05`) | Compras, total `0,05 USDC` e links na Base Sepolia visíveis | _a preencher_ |
-| Teto `0,03` em Opções avançadas | Teto travado após 1ª mensagem; chat não altera o teto | _a preencher_ |
-| Dados gratuitos | Resposta correta com gasto `0,00 USDC` | _a preencher_ |
-| Botão Sair | Encerra sessão via `/logout` do Cognito | _a preencher_ |
+| Verificação                     | Esperado                                                    | Resultado     |
+| ------------------------------- | ----------------------------------------------------------- | ------------- |
+| Acesso sem login                | Tela da Astra, zero chamadas à API                          | _a preencher_ |
+| Login com Cognito               | Volta para `/` sem `?code=` e abre Minhas Viagens           | _a preencher_ |
+| Compra útil (teto `0,05`)       | Compras, total `0,05 USDC` e links na Base Sepolia visíveis | _a preencher_ |
+| Teto `0,03` em Opções avançadas | Teto travado após 1ª mensagem; chat não altera o teto       | _a preencher_ |
+| Dados gratuitos                 | Resposta correta com gasto `0,00 USDC`                      | _a preencher_ |
+| Botão Sair                      | Encerra sessão via `/logout` do Cognito                     | _a preencher_ |
 
 ## Transações no Basescan
 

@@ -78,3 +78,11 @@ Depois de usar a tela publicada, a usuária pediu um visual de companhia aérea 
 - A resposta aparece conforme é escrita, com o quadro **O que o agente fez** ([ADR 0021](../../docs/adr/0021-transmitir-a-resposta-e-as-etapas-do-agente.md)): o que foi comprado, de quem, para quê, o preço e o link do pagamento, ou o bloqueio pelo teto.
 - O texto diz que o agente compra **informação**; nenhum ingresso ou lugar é reservado.
 - Etapa sem desfecho aparece como pagamento ainda sem confirmação, e fluxo cortado segue a regra de erro incerto: nada é reenviado.
+
+## Emenda — 2026-12-15 (conversa do passageiro)
+
+Na tela publicada, a resposta ficou confusa: contava tentativas de compra, listava uma sessão que já tinha passado e repetia gastos. A usuária decidiu que o passageiro só quer saber do passeio. Esta emenda muda a anterior e o painel sempre visível:
+
+- A conversa não mostra compras, preços de consulta, teto nem total gasto. Ela traz a recomendação, a chegada, as vagas e o preço do passeio, e avisa que nenhum lugar foi reservado.
+- Teto, total gasto, compras e o quadro **O que o agente fez** ficam em **Opções avançadas**, fechada por padrão, para quem acompanha a demonstração. O total gasto continua disponível, como o enunciado pede.
+- O que o modelo escreve antes de uma consulta não fica na tela; no lugar, aparece o andamento em linguagem simples.

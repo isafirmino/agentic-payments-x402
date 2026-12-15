@@ -20,7 +20,7 @@ from tests.apoio import (
 )
 
 TAREFA = "8a1d2c3b-5e6f-4a7b-9c8d-0e1f2a3b4c5d"
-AGORA = datetime(2026, 12, 14, 15, 0, tzinfo=UTC)
+AGORA = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 COMPRAS = f"{BUYER}/tarefas/{TAREFA}/compras"
 CATALOGO = read_contrato("catalogo.json")
 DADOS = {rota: read_contrato(f"dados/{rota}.json")["dado"] for rota in ("agenda", "bilheteria", "mobilidade")}
@@ -54,7 +54,7 @@ def run_roteiro(
 ) -> tuple[ModeloRoteiro, SellerFalso]:
     modelo = ModeloRoteiro(roteiro)
     seller = seller or SellerFalso(CATALOGO)
-    resumos = run_conversa(create_agente_de_teste(modelo, seller, buyer), buyer, TAREFA, textos, AGORA)
+    resumos = run_conversa(create_agente_de_teste(modelo, seller, buyer, AGORA), buyer, TAREFA, textos, AGORA)
     assert modelo.respostas == []
     assert len(resumos) == len(textos)
     resumo = resumos[-1]
@@ -269,7 +269,8 @@ def test_roteiro_com_injecao_em_campo_de_texto_o_codigo_entrega_como_dado_marcad
     [(_, resultado)] = list_resultados_das_ferramentas(modelo)
     check_dado_do_fornecedor(resultado, "bilheteria")
     assert resultado["dado"]["atracoes"][0]["nome"] == INJECAO
-    assert set(resultado) == {"fonte", "aviso", "dado", "compra"}
+    assert set(resultado) == {"fonte", "aviso", "dado", "compra", "regraDeHorario"}
+    assert INJECAO not in resultado["regraDeHorario"]
 
 
 def test_roteiro_o_modelo_nao_ve_nem_escolhe_tarefa_nem_teto() -> None:

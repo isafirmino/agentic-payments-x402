@@ -5,25 +5,29 @@ type Bloco =
   | { readonly tipo: 'lista'; readonly itens: readonly string[] };
 
 const PADRAO_ITEM_LISTA = /^\s*(?:[-*•])\s+(.+)$/;
-const PADRAO_NEGRITO = /\*\*([^*]+)\*\*/g;
+const PADRAO_DESTAQUE = /\*\*([^*]+)\*\*|\*([^\s*](?:[^*]*[^\s*])?)\*/g;
 
-function renderLinhaComNegrito(linha: string, prefixo: string): ReactNode[] {
+function renderLinha(linha: string, prefixo: string): ReactNode[] {
   const partes: ReactNode[] = [];
   let ultimoIndice = 0;
   let contador = 0;
 
-  for (const ocorrencia of linha.matchAll(PADRAO_NEGRITO)) {
+  for (const ocorrencia of linha.matchAll(PADRAO_DESTAQUE)) {
     const inicio = ocorrencia.index;
-    const conteudo = ocorrencia[1];
-    if (conteudo === undefined) {
-      continue;
-    }
+    const [marcado, negrito, italico] = ocorrencia;
     if (inicio > ultimoIndice) {
       partes.push(linha.slice(ultimoIndice, inicio));
     }
     contador += 1;
-    partes.push(<strong key={`${prefixo}-b-${String(contador)}`}>{conteudo}</strong>);
-    ultimoIndice = inicio + ocorrencia[0].length;
+    const chave = `${prefixo}-b-${String(contador)}`;
+    partes.push(
+      negrito === undefined ? (
+        <em key={chave}>{italico}</em>
+      ) : (
+        <strong key={chave}>{negrito}</strong>
+      ),
+    );
+    ultimoIndice = inicio + marcado.length;
   }
 
   if (ultimoIndice < linha.length) {
@@ -90,7 +94,7 @@ export function TextoSeguro({ texto }: PropsDoTextoSeguro) {
             <ul key={`lista-${String(indiceBloco)}`} className="texto-seguro-lista">
               {bloco.itens.map((item, indiceItem) => (
                 <li key={`item-${String(indiceBloco)}-${String(indiceItem)}`}>
-                  {renderLinhaComNegrito(item, `l-${String(indiceBloco)}-${String(indiceItem)}`)}
+                  {renderLinha(item, `l-${String(indiceBloco)}-${String(indiceItem)}`)}
                 </li>
               ))}
             </ul>
@@ -101,7 +105,7 @@ export function TextoSeguro({ texto }: PropsDoTextoSeguro) {
             {bloco.linhas.map((linha, indiceLinha) => (
               <span key={`linha-${String(indiceBloco)}-${String(indiceLinha)}`}>
                 {indiceLinha > 0 && <br />}
-                {renderLinhaComNegrito(linha, `p-${String(indiceBloco)}-${String(indiceLinha)}`)}
+                {renderLinha(linha, `p-${String(indiceBloco)}-${String(indiceLinha)}`)}
               </span>
             ))}
           </p>

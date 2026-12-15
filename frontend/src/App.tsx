@@ -15,6 +15,7 @@ import { CartaoViagem } from './componentes/CartaoViagem.js';
 import { ChamadaDoAgente } from './componentes/ChamadaDoAgente.js';
 import { Chat } from './componentes/Chat.js';
 import type { MensagemDoChat } from './componentes/Chat.js';
+import { EtapasDoAgente } from './componentes/EtapasDoAgente.js';
 import { Marca } from './componentes/Marca.js';
 import { OpcoesAvancadas } from './componentes/OpcoesAvancadas.js';
 import { Paisagem } from './componentes/Paisagem.js';
@@ -23,7 +24,7 @@ import { TelaEntrada } from './componentes/TelaEntrada.js';
 import { readConfig } from './config.js';
 import type { ResultadoDaConfig } from './config.js';
 import { closeEtapas } from './dominio/etapa.js';
-import { TETO_PADRAO_TEXTO, formatUsdc, parseTeto } from './dominio/teto.js';
+import { TETO_PADRAO_TEXTO, parseTeto } from './dominio/teto.js';
 
 export interface DependenciasDoApp {
   readonly config?: ResultadoDaConfig;
@@ -51,11 +52,13 @@ function sendFetchPadrao(entrada: string, opcoes: RequestInit): Promise<Response
 }
 
 const AVISO_EM_ANDAMENTO =
-  'O agente pode ainda estar trabalhando e comprando, dentro do teto. Use Atualizar resumo em instantes.';
+  'O assistente pode ainda estar terminando a consulta. Espere alguns instantes antes de pedir de novo.';
 
-function describeGasto({ gastoConfirmado, teto, reservado }: Resumo): string {
-  const pendente = reservado > 0n ? ` · ${formatUsdc(reservado)} USDC aguardando confirmação` : '';
-  return `Gasto confirmado até aqui: ${formatUsdc(gastoConfirmado)} de ${formatUsdc(teto)} USDC${pendente}`;
+const AVISO_DE_COMPRA = 'Confira no resumo se houve compra.';
+const ERRO_SEM_TEXTO = 'Não consegui escrever a resposta. Pergunte de novo, por favor.';
+
+function cleanMensagem(mensagem: string): string {
+  return mensagem.replace(AVISO_DE_COMPRA, '').trim();
 }
 
 function redirectPadrao(url: string): void {
@@ -336,8 +339,10 @@ export function App({
           autor: 'agente',
           texto: resposta,
           etapas,
-          ...(resumoFinal === null ? {} : { gasto: describeGasto(resumoFinal) }),
         });
+        if (resposta === '') {
+          setErroChat(ERRO_SEM_TEXTO);
+        }
         if (resumoFinal !== null) {
           setResumo(resumoFinal);
           setErroResumo(null);
@@ -354,7 +359,11 @@ export function App({
 
       if (resultado.motivo === 'agente') {
         const semResumo = resultado.resumo === null && resultado.emAndamento;
-        setErroChat(semResumo ? `${resultado.mensagem} ${AVISO_EM_ANDAMENTO}` : resultado.mensagem);
+        setErroChat(
+          semResumo
+            ? `${cleanMensagem(resultado.mensagem)} ${AVISO_EM_ANDAMENTO}`
+            : cleanMensagem(resultado.mensagem),
+        );
         if (resultado.resumo !== null) {
           setResumo(resultado.resumo);
           setErroResumo(resultado.emAndamento ? AVISO_EM_ANDAMENTO : null);
@@ -365,7 +374,11 @@ export function App({
       }
 
       const incerto = resultado.motivo === 'incerto';
-      setErroChat(incerto ? `${resultado.mensagem} ${AVISO_EM_ANDAMENTO}` : resultado.mensagem);
+      setErroChat(
+        incerto
+          ? `${cleanMensagem(resultado.mensagem)} ${AVISO_EM_ANDAMENTO}`
+          : cleanMensagem(resultado.mensagem),
+      );
       if (incerto) {
         await syncResumo(cliente, tarefaAtual, geracao);
       }
@@ -413,21 +426,12 @@ export function App({
           <div className="area-trabalho">
             <Chat
               mensagens={mensagens}
-              compras={resumo?.compras ?? []}
               pergunta={pergunta}
               enviando={enviando}
               erro={erroChat}
               sessaoExpirada={sessaoExpirada}
               processandoLogin={processandoLogin}
               podeIniciarNovaConversa={resumo !== null || mensagens.length > 0}
-              opcoesAvancadas={
-                <OpcoesAvancadas
-                  tetoTexto={tetoTexto}
-                  tetoTravado={resumo === null ? null : resumo.teto}
-                  desabilitado={enviando || sessaoExpirada}
-                  onTetoChange={setTetoTexto}
-                />
-              }
               onPerguntaChange={setPergunta}
               onEnviar={() => {
                 void sendPergunta();
@@ -437,17 +441,30 @@ export function App({
                 void startEntrada();
               }}
             />
-            <PainelOrcamento
-              resumo={resumo}
+            <OpcoesAvancadas
               tetoTexto={tetoTexto}
-              atualizando={atualizandoResumo}
-              erroAtualizacao={erroResumo}
-              respondendo={enviando}
+              tetoTravado={resumo === null ? null : resumo.teto}
               desabilitado={enviando || sessaoExpirada}
-              onAtualizar={() => {
-                void refreshResumo();
-              }}
-            />
+              onTetoChange={setTetoTexto}
+            >
+              <PainelOrcamento
+                resumo={resumo}
+                tetoTexto={tetoTexto}
+                atualizando={atualizandoResumo}
+                erroAtualizacao={erroResumo}
+                respondendo={enviando}
+                desabilitado={enviando || sessaoExpirada}
+                onAtualizar={() => {
+                  void refreshResumo();
+                }}
+              />
+              <EtapasDoAgente
+                etapas={mensagens
+                  .flatMap(({ etapas }) => etapas ?? [])
+                  .map((etapa, indice) => ({ ...etapa, id: indice + 1 }))}
+                compras={resumo?.compras ?? []}
+              />
+            </OpcoesAvancadas>
           </div>
         ) : (
           <ChamadaDoAgente

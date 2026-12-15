@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
-import type { ReactNode, SyntheticEvent } from 'react';
+import type { SyntheticEvent } from 'react';
 import { LIMITE_DA_PERGUNTA } from '../api/cliente.js';
-import type { Compra, EtapaDoAgente } from '../api/cliente.js';
-import { EtapasDoAgente } from './EtapasDoAgente.js';
+import type { EtapaDoAgente } from '../api/cliente.js';
+import { describeAndamento } from '../dominio/etapa.js';
 import { TextoSeguro } from './TextoSeguro.js';
 
 export interface MensagemDoChat {
@@ -10,7 +10,6 @@ export interface MensagemDoChat {
   readonly autor: 'voce' | 'agente';
   readonly texto: string;
   readonly etapas?: readonly EtapaDoAgente[];
-  readonly gasto?: string;
   readonly interrompida?: boolean;
 }
 
@@ -23,14 +22,12 @@ export interface SugestaoDePedido {
 
 export interface PropsDoChat {
   readonly mensagens: readonly MensagemDoChat[];
-  readonly compras: readonly Compra[];
   readonly pergunta: string;
   readonly enviando: boolean;
   readonly erro: string | null;
   readonly sessaoExpirada: boolean;
   readonly processandoLogin: boolean;
   readonly podeIniciarNovaConversa: boolean;
-  readonly opcoesAvancadas?: ReactNode;
   readonly onPerguntaChange: (valor: string) => void;
   readonly onEnviar: () => void;
   readonly onNovaConversa: () => void;
@@ -52,23 +49,21 @@ export const SUGESTOES_DE_PEDIDO: readonly SugestaoDePedido[] = [
     tema: 'agenda',
   },
   {
-    titulo: 'Consultar cobertura gratuita',
-    texto: 'Quais passeios de barco vocês cobrem e até que data?',
-    selo: 'Sem gastar nada',
+    titulo: 'Conhecer os passeios de barco',
+    texto: 'Quais passeios de barco vocês têm e até que data?',
+    selo: 'Para conhecer',
     tema: 'gratis',
   },
 ];
 
 export function Chat({
   mensagens,
-  compras,
   pergunta,
   enviando,
   erro,
   sessaoExpirada,
   processandoLogin,
   podeIniciarNovaConversa,
-  opcoesAvancadas,
   onPerguntaChange,
   onEnviar,
   onNovaConversa,
@@ -87,6 +82,9 @@ export function Chat({
     onEnviar();
   }
 
+  const visiveis = mensagens.filter(
+    ({ autor, texto, interrompida }) => autor === 'voce' || texto !== '' || interrompida === true,
+  );
   const podeEnviar = !enviando && !sessaoExpirada && pergunta.trim().length > 0;
 
   return (
@@ -150,7 +148,7 @@ export function Chat({
           </div>
         ) : (
           <ol className="lista-mensagens">
-            {mensagens.map((mensagem) => (
+            {visiveis.map((mensagem) => (
               <li
                 key={mensagem.id}
                 className={
@@ -162,14 +160,19 @@ export function Chat({
                 </p>
                 {mensagem.autor === 'agente' ? (
                   <>
-                    <EtapasDoAgente etapas={mensagem.etapas ?? []} compras={compras} />
                     {mensagem.texto !== '' && <TextoSeguro texto={mensagem.texto} />}
                     {mensagem.interrompida === true && (
-                      <p className="mensagem-gasto">Resposta interrompida antes do fim.</p>
+                      <p className="mensagem-nota">Resposta interrompida antes do fim.</p>
                     )}
-                    {mensagem.gasto !== undefined && (
-                      <p className="mensagem-gasto">{mensagem.gasto}</p>
-                    )}
+                    {mensagem.etapas?.some(
+                      ({ acao, situacao }) =>
+                        acao === 'bilheteria' && (situacao === 'paga' || situacao === 'repetida'),
+                    ) === true &&
+                      mensagem.texto !== '' && (
+                        <p className="mensagem-nota">
+                          Vagas e preços consultados nesta conversa. Nenhum lugar foi reservado.
+                        </p>
+                      )}
                   </>
                 ) : (
                   <p className="mensagem-texto">{mensagem.texto}</p>
@@ -182,7 +185,7 @@ export function Chat({
 
       <p role="status" className={enviando ? 'chat-espera' : 'leitor-de-tela'}>
         {enviando
-          ? 'O agente está trabalhando no seu pedido. Isso pode levar alguns instantes.'
+          ? describeAndamento(mensagens.at(-1)?.etapas ?? [])
           : mensagens.at(-1)?.autor === 'agente' &&
             erro === null &&
             'A resposta do agente está pronta.'}
@@ -193,8 +196,6 @@ export function Chat({
           {erro}
         </div>
       )}
-
-      {opcoesAvancadas}
 
       <form className="chat-formulario" onSubmit={handleSubmit}>
         <label htmlFor="campo-pergunta" className="leitor-de-tela">

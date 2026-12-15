@@ -114,7 +114,7 @@ describe('createClienteDaApi', () => {
     const rPrazo = await cliente.sendMensagem(TAREFA_ID, 'Oi');
     expect(rPrazo.ok).toBe(false);
     if (!rPrazo.ok && rPrazo.motivo === 'incerto') {
-      expect(rPrazo.mensagem).toContain('não respondeu a tempo');
+      expect(rPrazo.mensagem).toContain('demorou demais');
     }
   });
 });

@@ -514,9 +514,11 @@ button:disabled {
 
 .area-trabalho {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 20rem;
-  align-items: start;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  width: 100%;
+  max-width: 52rem;
+  margin: 0 auto;
 }
 
 .cartao-chat,
@@ -635,13 +637,10 @@ button:disabled {
   white-space: pre-wrap;
 }
 
-.mensagem-gasto {
-  margin-top: 0.8rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--borda);
-  font-size: 0.9rem;
-  font-weight: 700;
-  color: var(--marinho);
+.mensagem-nota {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--suave);
 }
 
 .texto-seguro-paragrafo,
@@ -887,7 +886,6 @@ button:disabled {
   background: transparent;
 }
 
-.opcoes-resumo,
 .opcoes-ajuda,
 .opcoes-nota-zero,
 .opcoes-travadas-nota {
@@ -898,7 +896,7 @@ button:disabled {
 
 .opcoes-corpo {
   display: grid;
-  gap: 0.45rem;
+  gap: 1rem;
   padding: 0.25rem 1rem 1rem;
 }
 
@@ -1030,7 +1028,6 @@ button:disabled {
 }
 
 @media (max-width: 60rem) {
-  .area-trabalho,
   .entrada-conteudo {
     grid-template-columns: minmax(0, 1fr);
   }

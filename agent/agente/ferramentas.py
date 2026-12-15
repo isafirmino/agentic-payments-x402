@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from strands import ToolContext, tool
 from strands.types.tools import AgentTool
@@ -23,7 +24,7 @@ from agente.buyer import (
 )
 from agente.dados import Meio, TipoDeAtracao, parse_dado
 from agente.fornecedor import AVISO_DO_FORNECEDOR, build_erro_da_ferramenta, wrap_dado_do_fornecedor
-from agente.horario import add_regra_de_horario
+from agente.horario import FUSO_DO_DESTINO, add_regra_da_bilheteria, add_regra_de_horario
 
 CHAVE_DA_TAREFA = "tarefa_id"
 CHAVE_DO_CACHE = "compras_da_conversa"
@@ -186,7 +187,8 @@ def run_compra(
     if invalido is not None:
         return build_erro_da_ferramenta("pedido_invalido", f"O parâmetro {invalido} está fora do formato esperado.")
     filtrada = {nome: valor for nome, valor in consulta.items() if valor is not None}
-    chave = json.dumps([tarefa_id, rota, filtrada], sort_keys=True)
+    dia = agora().astimezone(ZoneInfo(FUSO_DO_DESTINO)).date().isoformat()
+    chave = json.dumps([tarefa_id, rota, dia, filtrada], sort_keys=True)
     with conversa.trava:
         if chave in conversa.resultados:
             anterior = conversa.resultados[chave]
@@ -247,6 +249,7 @@ def create_ferramentas_de_compra(
         atracao: str | None = None,
         tipo: TipoDeAtracao | None = None,
         pessoas: int | None = None,
+        saida: str | None = None,
     ) -> str:
         """Compra a bilheteria (0,03 USDC): sessões de hoje com preço final por pessoa e vagas no momento.
 
@@ -254,12 +257,16 @@ def create_ferramentas_de_compra(
             atracao: Id de uma atração (ver lugares no catálogo). Use atracao ou tipo, nunca os dois.
             tipo: Tipo de atração.
             pessoas: Tamanho do grupo, de 1 a 999; só vêm sessões com vagas para todos.
+            saida: Horário em que o viajante sai para o passeio (HH:MM), se ele disse. Não vai para o fornecedor.
         """
         if (atracao is None) == (tipo is None):
             return build_erro_da_ferramenta("pedido_invalido", "Informe atracao ou tipo, nunca os dois.")
-        return run_compra(
+        if find_parametro_invalido({"saida": saida}) is not None:
+            return build_erro_da_ferramenta("pedido_invalido", "O parâmetro saida está fora do formato esperado.")
+        resultado = run_compra(
             cliente, tool_context, "bilheteria", {"atracao": atracao, "tipo": tipo, "pessoas": pessoas}, agora
         )
+        return add_regra_da_bilheteria(resultado, saida, agora())
 
     @tool(name="comprar_trajeto", context=True)
     def comprar_trajeto(

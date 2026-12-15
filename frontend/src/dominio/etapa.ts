@@ -169,6 +169,18 @@ export function describeEtapa(etapa: EtapaDoAgente, compras: readonly Compra[]):
   };
 }
 
+const ANDAMENTOS: Record<Acao, string> = {
+  catalogo: 'Procurando passeios para você...',
+  agenda: 'Vendo os horários e preços por dia...',
+  bilheteria: 'Vendo as vagas e os preços de hoje...',
+  mobilidade: 'Calculando o tempo até o passeio...',
+};
+
+export function describeAndamento(etapas: readonly EtapaDoAgente[]): string {
+  const atual = etapas.findLast(({ situacao }) => situacao === 'iniciada');
+  return atual === undefined ? 'Preparando sua resposta...' : ANDAMENTOS[atual.acao];
+}
+
 export function closeEtapas(etapas: readonly EtapaDoAgente[]): EtapaDoAgente[] {
   return etapas.map((etapa) =>
     etapa.situacao === 'iniciada'
