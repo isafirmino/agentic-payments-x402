@@ -20,7 +20,7 @@ from tests.apoio import (
 )
 
 TAREFA = "8a1d2c3b-5e6f-4a7b-9c8d-0e1f2a3b4c5d"
-AGORA = datetime(2026, 12, 14, 15, 0, tzinfo=UTC)
+AGORA = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 COMPRAS = f"{BUYER}/tarefas/{TAREFA}/compras"
 CATALOGO = read_contrato("catalogo.json")
 DADOS = {rota: read_contrato(f"dados/{rota}.json")["dado"] for rota in ("agenda", "bilheteria", "mobilidade")}
@@ -54,7 +54,7 @@ def run_roteiro(
 ) -> tuple[ModeloRoteiro, SellerFalso]:
     modelo = ModeloRoteiro(roteiro)
     seller = seller or SellerFalso(CATALOGO)
-    resumos = run_conversa(create_agente_de_teste(modelo, seller, buyer), buyer, TAREFA, textos, AGORA)
+    resumos = run_conversa(create_agente_de_teste(modelo, seller, buyer, AGORA), buyer, TAREFA, textos, AGORA)
     assert modelo.respostas == []
     assert len(resumos) == len(textos)
     resumo = resumos[-1]

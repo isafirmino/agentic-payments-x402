@@ -136,13 +136,13 @@ class BuyerDoRoteiro:
         ]
 
 
-def create_agente_de_teste(modelo: Model, seller: SellerFalso, buyer: BuyerDoRoteiro) -> Agent:
+def create_agente_de_teste(modelo: Model, seller: SellerFalso, buyer: BuyerDoRoteiro, agora: datetime) -> Agent:
     def responder(pedido: httpx.Request) -> httpx.Response:
         servico = seller if str(pedido.url).startswith(SELLER) else buyer
         return servico.responder(pedido)
 
     config = Config(regiao=REGIAO, modelo="modelo-falso", url_do_seller=SELLER, url_do_buyer=BUYER)
-    return create_agente(modelo, create_ferramentas(config, create_cliente(responder)))
+    return create_agente(modelo, create_ferramentas(config, create_cliente(responder), lambda: agora))
 
 
 def run_conversa(

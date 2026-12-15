@@ -54,6 +54,13 @@ function sendFetchPadrao(entrada: string, opcoes: RequestInit): Promise<Response
 const AVISO_EM_ANDAMENTO =
   'O assistente pode ainda estar terminando a consulta. Espere alguns instantes antes de pedir de novo.';
 
+const AVISO_DE_COMPRA = 'Confira no resumo se houve compra.';
+const ERRO_SEM_TEXTO = 'Não consegui escrever a resposta. Pergunte de novo, por favor.';
+
+function cleanMensagem(mensagem: string): string {
+  return mensagem.replace(AVISO_DE_COMPRA, '').trim();
+}
+
 function redirectPadrao(url: string): void {
   window.location.assign(url);
 }
@@ -333,6 +340,9 @@ export function App({
           texto: resposta,
           etapas,
         });
+        if (resposta === '') {
+          setErroChat(ERRO_SEM_TEXTO);
+        }
         if (resumoFinal !== null) {
           setResumo(resumoFinal);
           setErroResumo(null);
@@ -349,7 +359,11 @@ export function App({
 
       if (resultado.motivo === 'agente') {
         const semResumo = resultado.resumo === null && resultado.emAndamento;
-        setErroChat(semResumo ? `${resultado.mensagem} ${AVISO_EM_ANDAMENTO}` : resultado.mensagem);
+        setErroChat(
+          semResumo
+            ? `${cleanMensagem(resultado.mensagem)} ${AVISO_EM_ANDAMENTO}`
+            : cleanMensagem(resultado.mensagem),
+        );
         if (resultado.resumo !== null) {
           setResumo(resultado.resumo);
           setErroResumo(resultado.emAndamento ? AVISO_EM_ANDAMENTO : null);
@@ -360,7 +374,11 @@ export function App({
       }
 
       const incerto = resultado.motivo === 'incerto';
-      setErroChat(incerto ? `${resultado.mensagem} ${AVISO_EM_ANDAMENTO}` : resultado.mensagem);
+      setErroChat(
+        incerto
+          ? `${cleanMensagem(resultado.mensagem)} ${AVISO_EM_ANDAMENTO}`
+          : cleanMensagem(resultado.mensagem),
+      );
       if (incerto) {
         await syncResumo(cliente, tarefaAtual, geracao);
       }

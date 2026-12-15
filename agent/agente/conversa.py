@@ -31,11 +31,17 @@ def build_estado_do_turno(conversa: Conversa) -> dict[str, Any]:
     return {CHAVE_DA_TAREFA: conversa.tarefa_id, CHAVE_DO_CACHE: conversa.compras}
 
 
-def create_ferramentas(config: Config, cliente_http: httpx.Client) -> list[AgentTool]:
+def get_agora() -> datetime:
+    return datetime.now(UTC)
+
+
+def create_ferramentas(
+    config: Config, cliente_http: httpx.Client, relogio: Callable[[], datetime] = get_agora
+) -> list[AgentTool]:
     cliente_do_buyer = ClienteDoBuyer(config.url_do_buyer, cliente_http)
     return [
         create_consultar_catalogo(config.url_do_seller, cliente_http),
-        *create_ferramentas_de_compra(cliente_do_buyer),
+        *create_ferramentas_de_compra(cliente_do_buyer, relogio),
     ]
 
 
@@ -45,10 +51,6 @@ def create_agente(modelo: Model, ferramentas: list[AgentTool]) -> Agent:
 
 def create_modelo(config: Config, sessao: boto3.Session) -> BedrockModel:
     return BedrockModel(model_id=config.modelo, temperature=TEMPERATURA, boto_session=sessao)
-
-
-def get_agora() -> datetime:
-    return datetime.now(UTC)
 
 
 async def stream_turno(

@@ -165,11 +165,12 @@ export function Chat({
                       <p className="mensagem-nota">Resposta interrompida antes do fim.</p>
                     )}
                     {mensagem.etapas?.some(
-                      ({ acao, situacao }) => acao === 'bilheteria' && situacao === 'paga',
+                      ({ acao, situacao }) =>
+                        acao === 'bilheteria' && (situacao === 'paga' || situacao === 'repetida'),
                     ) === true &&
                       mensagem.texto !== '' && (
                         <p className="mensagem-nota">
-                          Vagas e preços de agora há pouco. Nenhum lugar foi reservado.
+                          Vagas e preços consultados nesta conversa. Nenhum lugar foi reservado.
                         </p>
                       )}
                   </>

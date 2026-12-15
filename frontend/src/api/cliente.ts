@@ -209,9 +209,7 @@ function classifyFalha(resultado: RespostaHttp): FalhaDaApi {
       ok: false,
       motivo: 'incerto',
       mensagem:
-        resultado.motivo === 'prazo'
-          ? 'A API não respondeu a tempo. Confira no resumo se houve compra.'
-          : 'A conexão com a API falhou. Confira no resumo se houve compra.',
+        resultado.motivo === 'prazo' ? 'A resposta demorou demais.' : 'A conexão com a API falhou.',
     };
   }
   if (resultado.status === 401) {
@@ -309,7 +307,6 @@ async function readFluxo(
   let pendente = '';
   let texto = '';
   let etapas: readonly EtapaDoAgente[] = [];
-  let narracao = '';
   const desfecho: { resultado: ResultadoDaMensagem | null } = { resultado: null };
 
   function readBloco(bloco: string): void {
@@ -321,8 +318,7 @@ async function readFluxo(
       texto += evento.texto;
     } else if ('etapa' in evento) {
       etapas = replaceEtapa(etapas, evento.etapa);
-      if (evento.etapa.situacao === 'iniciada' && cleanTexto(texto) !== '') {
-        narracao = texto;
+      if (evento.etapa.situacao === 'iniciada') {
         texto = '';
       }
     } else {
@@ -332,7 +328,7 @@ async function readFluxo(
         erro === null
           ? {
               ok: true,
-              resposta: { resposta: cleanTexto(texto) || cleanTexto(narracao), resumo: limpo },
+              resposta: { resposta: cleanTexto(texto), resumo: limpo },
             }
           : {
               ok: false,

@@ -91,7 +91,13 @@ def apply_bilheteria(saida: str | None, hora_em_utc: int = 15, dia: int = 14) ->
 def test_retira_as_sessoes_que_ja_comecaram_hoje() -> None:
     assert apply_bilheteria(None)[0] == ["14:30", "16:00", "17:30"]
     assert apply_bilheteria(None, hora_em_utc=17)[0] == ["16:00", "17:30"]
-    assert apply_bilheteria(None, hora_em_utc=17, dia=15)[0] == ["14:30", "16:00", "17:30", "10:00"]
+
+
+def test_vagas_de_outro_dia_nao_sao_oferecidas() -> None:
+    horarios, regra = apply_bilheteria("08:00", hora_em_utc=10, dia=15)
+    assert horarios == []
+    assert "não são de hoje" in regra
+    assert "dá tempo" not in regra
 
 
 def test_saida_as_16h_retira_a_das_16h_e_manda_confirmar_o_trajeto_da_proxima() -> None:
@@ -101,19 +107,41 @@ def test_saida_as_16h_retira_a_das_16h_e_manda_confirmar_o_trajeto_da_proxima() 
     assert "comprar_trajeto com destino barco-baia" in regra
 
 
-def test_com_duas_horas_de_folga_nao_pede_o_trajeto() -> None:
+def test_sessao_a_menos_de_duas_horas_pede_o_trajeto() -> None:
     horarios, regra = apply_bilheteria("15:30")
     assert horarios == ["16:00", "17:30"]
     assert "menos de 2 horas" in regra
-    horarios, regra = apply_bilheteria("14:30", hora_em_utc=19)
-    assert horarios == ["17:30"]
+    horarios, regra = apply_bilheteria("14:00", hora_em_utc=12)
+    assert "A sessão das 14:30" in regra
+    horarios, regra = apply_bilheteria("14:30", hora_em_utc=12)
+    assert horarios == ["16:00", "17:30"]
+    assert "menos de 2 horas" in regra
+
+
+def test_folga_conta_da_hora_atual_quando_a_saida_ja_passou() -> None:
+    horarios, regra = apply_bilheteria("14:00", hora_em_utc=18)
+    assert horarios == ["16:00", "17:30"]
+    assert "A sessão das 16:00 de barco-baia começa menos de 2 horas" in regra
+    assert "saida 15:48" in regra
+
+
+def test_todas_com_duas_horas_de_folga_dispensam_o_trajeto() -> None:
+    horarios, regra = apply_bilheteria("07:30", hora_em_utc=9)
+    assert horarios[-1] == "10:00"
     assert "dá tempo, e o trajeto não é necessário" in regra
 
 
 def test_sem_sessao_restante_diz_que_nao_ha_opcao_hoje() -> None:
     horarios, regra = apply_bilheteria("18:00")
     assert horarios == []
-    assert "Não há mais sessão com vagas hoje" in regra
+    assert "Há sessões com vagas hoje, mas nenhuma começa depois das 18:00" in regra
+
+
+def test_sem_vagas_no_dado_nao_fala_em_horario() -> None:
+    vazio = {**BILHETERIA, "atracoes": []}
+    agora = datetime(2026, 12, 14, 15, tzinfo=UTC)
+    regra = json.loads(add_regra_da_bilheteria(json.dumps({"dado": vazio}), "14:00", agora))[CHAVE_DA_REGRA]
+    assert "Não há sessão com vagas hoje" in regra
 
 
 def test_bilheteria_que_falhou_passa_sem_mudanca() -> None:

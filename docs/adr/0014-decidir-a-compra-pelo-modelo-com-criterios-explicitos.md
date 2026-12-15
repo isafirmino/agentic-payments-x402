@@ -47,9 +47,10 @@ Na execução real, o modelo comprou certo, mas errou ao comparar a chegada com 
 
 No uso real, o modelo listou uma sessão que já tinha passado, chamou de "apertada" a que começava na hora da saída e ofereceu confirmar o trajeto em vez de confirmar. O código passa a tratar também o resultado da bilheteria:
 
+- conta a partir da saída ou da hora atual, a que for mais tarde;
 - retira as sessões que já começaram e as que começam até a hora da saída, informada pelo modelo em um parâmetro que não vai para o fornecedor;
 - diz, em `regraDeHorario`, se a próxima sessão está a menos de 2 horas da saída e pede o trajeto antes da resposta. A compra continua sendo uma chamada do modelo, dentro do teto.
 
-O dado retirado não é comprado de novo se a saída mudar: o resultado completo fica na conversa.
+O dado retirado não é comprado de novo se a saída mudar: o resultado completo fica na conversa. A reutilização vale só para o mesmo dia: vagas de ontem não servem hoje.
 
 O total gasto deixa de ser anexado à conversa do frontend e fica em **Opções avançadas**. Na CLI, ele continua logo após a resposta. O texto do agente fala só do passeio, sem compras nem tentativas.

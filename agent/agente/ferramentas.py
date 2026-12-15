@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from strands import ToolContext, tool
 from strands.types.tools import AgentTool
@@ -23,7 +24,7 @@ from agente.buyer import (
 )
 from agente.dados import Meio, TipoDeAtracao, parse_dado
 from agente.fornecedor import AVISO_DO_FORNECEDOR, build_erro_da_ferramenta, wrap_dado_do_fornecedor
-from agente.horario import add_regra_da_bilheteria, add_regra_de_horario
+from agente.horario import FUSO_DO_DESTINO, add_regra_da_bilheteria, add_regra_de_horario
 
 CHAVE_DA_TAREFA = "tarefa_id"
 CHAVE_DO_CACHE = "compras_da_conversa"
@@ -186,7 +187,8 @@ def run_compra(
     if invalido is not None:
         return build_erro_da_ferramenta("pedido_invalido", f"O parâmetro {invalido} está fora do formato esperado.")
     filtrada = {nome: valor for nome, valor in consulta.items() if valor is not None}
-    chave = json.dumps([tarefa_id, rota, filtrada], sort_keys=True)
+    dia = agora().astimezone(ZoneInfo(FUSO_DO_DESTINO)).date().isoformat()
+    chave = json.dumps([tarefa_id, rota, dia, filtrada], sort_keys=True)
     with conversa.trava:
         if chave in conversa.resultados:
             anterior = conversa.resultados[chave]

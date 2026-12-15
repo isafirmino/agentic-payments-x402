@@ -436,4 +436,38 @@ describe('Fluxo principal completo do frontend', () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(enviar).toHaveBeenCalledTimes(2);
   });
+
+  it('avisa quando a resposta termina sem texto e não fala de compra na falha', async () => {
+    const user = userEvent.setup();
+    const fluxo = createFluxoAberto();
+    const erro = {
+      tipo: 'agente',
+      motivo: 'falha_no_turno',
+      mensagem: 'O agente não conseguiu concluir a resposta. Confira no resumo se houve compra.',
+    };
+    const enviar = vi
+      .fn<FetchHttp>()
+      .mockResolvedValueOnce(createJsonResponse({ access_token: 'tok', token_type: 'Bearer' }, 200))
+      .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 201))
+      .mockResolvedValueOnce(fluxo.resposta)
+      .mockResolvedValueOnce(createJsonResponse({ erro, resumo: RESUMO_VAZIO }, 502));
+    await renderLogado(enviar);
+    const campo = screen.getByLabelText('Descreva seu pedido de roteiro');
+    await user.type(campo, 'Barco hoje?');
+    await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+    fluxo.sendEvento({ texto: 'Vou comprar.' });
+    fluxo.sendEvento({ etapa: ETAPA });
+    fluxo.sendEvento({ fim: { erro: null, resumo: RESUMO_VAZIO } });
+    fluxo.close();
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Pergunte de novo/);
+    expect(screen.queryByText('Vou comprar.')).not.toBeInTheDocument();
+
+    await user.type(campo, 'De novo?');
+    await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        /^O agente não conseguiu concluir a resposta\.$/,
+      );
+    });
+  });
 });

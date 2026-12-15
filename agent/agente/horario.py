@@ -70,19 +70,26 @@ def add_regra_de_horario(resultado: str, destino: str, saida: str, meio: Meio | 
     return json.dumps({**conteudo, CHAVE_DA_REGRA: regra}, ensure_ascii=False)
 
 
-def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], saida: str | None) -> str:
+def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], havia_sessao: bool, partida: int, saida: bool) -> str:
     if not sessoes:
-        return "Não há mais sessão com vagas hoje para este pedido. Diga isso e sugira outro dia ou outra atração."
-    regra = "As sessões que já começaram ou que começam até a hora da saída foram retiradas; não fale delas."
-    if saida is None:
+        motivo = (
+            f"Há sessões com vagas hoje, mas nenhuma começa depois das {format_horario(partida)}"
+            if havia_sessao
+            else "Não há sessão com vagas hoje para este pedido"
+        )
+        return f"{motivo}. Diga isso e sugira outro dia ou outra atração."
+    regra = (
+        f"As sessões que começam até as {format_horario(partida)} foram retiradas, porque não dão tempo. "
+        "Não as ofereça; se o viajante perguntou por uma delas, diga só que não dá tempo."
+    )
+    if not saida:
         return regra
-    limite = parse_minutos(saida) + FOLGA_SEM_TRAJETO_EM_MINUTOS
     inicio, atracao = sessoes[0]
-    if inicio < limite:
+    if inicio < partida + FOLGA_SEM_TRAJETO_EM_MINUTOS:
         return (
             f"{regra} A sessão das {format_horario(inicio)} de {atracao} começa menos de 2 horas depois da saída: "
-            f"antes de responder, use comprar_trajeto com destino {atracao}, sem perguntar se o viajante quer. "
-            "Se ainda não souber o ponto de partida exato, pergunte só isso."
+            f"antes de responder, use comprar_trajeto com destino {atracao} e saida {format_horario(partida)}, sem "
+            "perguntar se o viajante quer. Se ainda não souber o ponto de partida exato, pergunte só isso."
         )
     return f"{regra} Todas começam 2 horas ou mais depois da saída: dá tempo, e o trajeto não é necessário."
 
@@ -93,15 +100,25 @@ def add_regra_da_bilheteria(resultado: str, saida: str | None, agora: datetime) 
         return resultado
     local = agora.astimezone(ZoneInfo(FUSO_DO_DESTINO))
     dado = conteudo["dado"]
-    corte = -1 if saida is None else parse_minutos(saida)
-    if dado["data"] == local.date().isoformat():
-        corte = max(corte, local.hour * 60 + local.minute)
+    de_hoje = dado["data"] == local.date().isoformat()
+    minuto_atual = local.hour * 60 + local.minute
+    partida = minuto_atual if saida is None else max(minuto_atual, parse_minutos(saida))
     atracoes = [
-        {**atracao, "sessoes": [sessao for sessao in atracao["sessoes"] if parse_minutos(sessao["horario"]) > corte]}
+        {
+            **atracao,
+            "sessoes": [
+                sessao for sessao in atracao["sessoes"] if de_hoje and parse_minutos(sessao["horario"]) > partida
+            ],
+        }
         for atracao in dado["atracoes"]
     ]
     sessoes = sorted(
         (parse_minutos(sessao["horario"]), atracao["id"]) for atracao in atracoes for sessao in atracao["sessoes"]
     )
-    regra = describe_regra_da_bilheteria(sessoes, saida)
+    havia_sessao = any(atracao["sessoes"] for atracao in dado["atracoes"])
+    regra = (
+        describe_regra_da_bilheteria(sessoes, havia_sessao, partida, saida is not None)
+        if de_hoje
+        else "Estas vagas não são de hoje e foram retiradas. Diga que não foi possível confirmar as vagas de hoje."
+    )
     return json.dumps({**conteudo, "dado": {**dado, "atracoes": atracoes}, CHAVE_DA_REGRA: regra}, ensure_ascii=False)

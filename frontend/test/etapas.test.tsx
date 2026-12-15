@@ -79,15 +79,6 @@ describe('leitura do fluxo da API', () => {
     expect(resultado).toMatchObject({ resposta: { resposta: 'Há vagas às 15h.' } });
   });
 
-  it('mantém o texto quando nada é escrito depois da última consulta', async () => {
-    const { resultado } = await sendComFluxo([
-      { texto: 'Há vagas às 15h.' },
-      EVENTOS[0],
-      EVENTOS.at(-1),
-    ]);
-    expect(resultado).toMatchObject({ ok: true, resposta: { resposta: 'Há vagas às 15h.' } });
-  });
-
   it('trata fluxo cortado como incerto e falha no fim como falha do agente', async () => {
     const cortado = await sendComFluxo(EVENTOS.slice(0, 3));
     expect(cortado.resultado).toMatchObject({ ok: false, motivo: 'incerto' });
