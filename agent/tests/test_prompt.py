@@ -96,7 +96,12 @@ def test_pesquisa_todos_os_passeios_sem_perguntar_o_tipo() -> None:
     assert "Nunca mande o viajante voltar mais tarde" in PROMPT
     assert "compre a agenda de amanhã (terça-feira, 2026-12-15)" in PROMPT
     assert "ofereça no máximo três passeios" in PROMPT
-    assert "esse é o ponto de partida: não pergunte de novo" in PROMPT
+
+
+def test_atracao_serve_como_lugar_de_saida() -> None:
+    assert "qualquer lugar do catálogo, inclusive uma atração" in PROMPT
+    assert "use esse lugar: não pergunte de novo nem peça confirmação" in PROMPT
+    assert "compre a bilheteria sem perguntar nada" in PROMPT
 
 
 def test_sessao_que_comeca_antes_da_chegada_nao_e_oferecida() -> None:

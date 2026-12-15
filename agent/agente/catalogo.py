@@ -129,7 +129,8 @@ def create_consultar_catalogo(
     def consultar_catalogo() -> str:
         """Consulta o catálogo gratuito do seller. Traz as três informações pagas (agenda, bilheteria e mobilidade),
         com o preço em USDC, o que cada uma traz, a atualização, os tipos de atividade e as datas cobertas,
-        e a lista de lugares (atrações e pontos de partida) com os ids usados nas compras. Não custa nada."""
+        e a lista de lugares com os ids usados nas compras; qualquer um deles pode ser a saída de um trajeto.
+        Não custa nada."""
         try:
             catalogo = fetch_catalogo(url_do_seller, cliente, relogio)
         except CatalogoIndisponivelError as erro:
