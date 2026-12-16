@@ -300,8 +300,8 @@ def create_ferramentas_de_compra(
             tipo: Tipo de atração, se o viajante escolheu um. Sem atracao nem tipo, vêm todos os passeios de hoje.
             pessoas: Tamanho do grupo, de 1 a 999; só vêm sessões com vagas para todos.
             saida: Horário em que o viajante sai para o passeio (HH:MM), se ele disse. Não vai para o fornecedor.
-            valor_maximo_centavos: Máximo que o viajante quer gastar com o grupo todo, em centavos, se ele disse (R$ 120 é
-                12000). Só vêm sessões que cabem nele. Não vai para o fornecedor.
+            valor_maximo_centavos: Máximo que o viajante quer gastar com o grupo todo, em centavos, se ele disse
+                (R$ 120 é 12000). Só vêm sessões que cabem nele. Não vai para o fornecedor.
         """
         if atracao is not None and tipo is not None:
             return build_erro_da_ferramenta("pedido_invalido", "Informe atracao ou tipo, nunca os dois.")
