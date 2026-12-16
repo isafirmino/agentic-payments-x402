@@ -16,7 +16,7 @@ conversar = "agente.chat:main"
 
 [dependency-groups]
 dev = [
-    "boto3-stubs[dynamodb,sts]==1.44.19",
+    "boto3-stubs[dynamodb,sts]==1.44.21",
     "mypy==2.4.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
