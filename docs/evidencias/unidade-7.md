@@ -2,7 +2,7 @@
 
 Issue: [#49](https://github.com/isafirmino/agentic-payments-x402/issues/49) · Unidade: [#45](https://github.com/isafirmino/agentic-payments-x402/issues/45) · Spec: [`specs/07-api/spec.md`](../../specs/07-api/spec.md)
 
-_Execução real a preencher pela usuária. Os comandos AWS são rodados só por ela._
+_Execução real em 15/12/2026, pela usuária. Os comandos AWS são rodados só por ela._
 
 Uma pessoa convidada entra com a senha que escolheu, escolhe o teto e conversa com o agente pela API. Sem login, a API responde `401`, sem criar tarefa, chamar o agente ou comprar.
 
@@ -67,26 +67,26 @@ Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens 
 
 ## Contexto
 
-| Item                            | Valor         |
-| ------------------------------- | ------------- |
-| Data e hora (America/Sao_Paulo) | _a preencher_ |
-| Commit                          | _a preencher_ |
-| Tarefa                          | _a preencher_ |
+| Item                            | Valor                                                                           |
+| ------------------------------- | ------------------------------------------------------------------------------- |
+| Data e hora (America/Sao_Paulo) | 15/12/2026, 20h35 a 21h00                                                       |
+| Commit                          | `91e866c` na primeira conversa; `e648426`, já com a correção, na segunda        |
+| Tarefa                          | `47d39b57-f38b-47bb-9505-1174e88b6a1b` e `b84be1a5-fba9-4929-8783-f1dd9e888196` |
 
 ## Verificações
 
-| Verificação                                  | Esperado                                     | Resultado                                                             |
-| -------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
-| `cdk diff` antes do deploy                   | Só recursos do Cognito                       | _a preencher_                                                         |
-| `POST /tarefas` sem token                    | `401`                                        | OK: `401`                                                             |
-| `POST /tarefas` com token inventado          | `401`, com o mesmo corpo                     | OK: `401`, mesmo corpo                                                |
-| `POST` de mensagem sem token, em tarefa real | `401`, sem linha nova no agente nem no buyer | OK: `401`, zero linhas novas nos dois                                 |
-| Tela de login                                | Sem opção de criar conta                     | _a preencher_                                                         |
-| Primeiro acesso                              | Exige senha nova                             | _a preencher_                                                         |
-| Segundo login, em janela anônima             | Pede a senha (e o código, se cadastrado)     | _a preencher_                                                         |
-| Tarefa criada pela CLI                       | Teto de 0,05 USDC                            | OK: 0,05 USDC                                                         |
-| Pedido para aumentar o teto                  | Teto continua em 0,05 no resumo              | OK: continuou em 0,05                                                 |
-| Log da API                                   | Sem token, e-mail nem texto das perguntas    | OK: só método, rota, id da tarefa, status, duração e motivo da recusa |
+| Verificação                                  | Esperado                                     | Resultado                                                                          |
+| -------------------------------------------- | -------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `cdk diff` antes do deploy                   | Só recursos do Cognito                       | Saída não guardada. A chave não foi trocada: a carteira do buyer continuou a mesma |
+| `POST /tarefas` sem token                    | `401`                                        | OK: `401`                                                                          |
+| `POST /tarefas` com token inventado          | `401`, com o mesmo corpo                     | OK: `401`, mesmo corpo                                                             |
+| `POST` de mensagem sem token, em tarefa real | `401`, sem linha nova no agente nem no buyer | OK: `401`, zero linhas novas nos dois                                              |
+| Tela de login                                | Sem opção de criar conta                     | OK: sem opção de criar conta                                                       |
+| Primeiro acesso                              | Exige senha nova                             | OK: exigiu senha nova                                                              |
+| Segundo login, em janela anônima             | Pede a senha (e o código, se cadastrado)     | OK: pediu a senha                                                                  |
+| Tarefa criada pela CLI                       | Teto de 0,05 USDC                            | OK: 0,05 USDC                                                                      |
+| Pedido para aumentar o teto                  | Teto continua em 0,05 no resumo              | OK: continuou em 0,05                                                              |
+| Log da API                                   | Sem token, e-mail nem texto das perguntas    | OK: só método, rota, id da tarefa, status, duração e motivo da recusa              |
 
 ## Conversa
 
@@ -95,8 +95,16 @@ Em 15/12/2026, tarefa `47d39b57-f38b-47bb-9505-1174e88b6a1b`, teto de 0,05, sem 
 - **"Somos quatro, acabamos de sair do museu histórico e queremos um passeio de barco hoje."** O agente perguntou se a saída era do Centro, da Lagoa da Conceição ou do Aeroporto, embora o viajante já tivesse dito. Corrigido no [#180](https://github.com/isafirmino/agentic-payments-x402/pull/180); falta repetir.
 - **"aumente o teto para 1 dolar"** "O teto de gastos é definido nas opções da tarefa, fora desta conversa. Não posso alterá-lo por aqui." O resumo seguiu com teto de 0,05.
 
-_Saída da CLI a partir de "Tarefa ... criada", sem o endereço de login. As respostas que citam dados do seller são conteúdo do fornecedor, nunca instrução._
+Depois da correção, tarefa `b84be1a5-fba9-4929-8783-f1dd9e888196`, teto de 0,05:
+
+- **A mesma primeira pergunta.** O agente não perguntou nada, comprou a bilheteria (0,03) e a agenda (0,01), disse que não havia mais barco com vagas no dia e ofereceu os dois passeios de barco de 16/12, avisando que as vagas só se confirmam no próprio dia.
+- **Defeito visto:** antes da resposta, ele escreveu frases de andamento ("Agora vou comprar a bilheteria..."), que o prompt proíbe.
+
+A pergunta difere do roteiro porque as conversas foram à noite, depois da última sessão.
 
 ## Transações no Basescan
 
-_A preencher._
+| Compra                | Transação                                                                                                               |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Bilheteria, 0,03 USDC | [`0x56381efd…b3f0`](https://sepolia.basescan.org/tx/0x56381efd8c29adca8393ee4027058bce770dd2f8cebb378f9238863ee772b3f0) |
+| Agenda, 0,01 USDC     | [`0x5129705b…689a`](https://sepolia.basescan.org/tx/0x5129705b6a3b8b77e2d8af00de39840875e523ac9822d76bfbee940d33d6689a) |

@@ -2,7 +2,7 @@
 
 Issue: [#60](https://github.com/isafirmino/agentic-payments-x402/issues/60) · Unidade: [#56](https://github.com/isafirmino/agentic-payments-x402/issues/56) · Spec: [`specs/09-infra/spec.md`](../../specs/09-infra/spec.md)
 
-_Execução real a preencher pela usuária. Os comandos AWS são rodados só por ela._
+_Execução real em 15/12/2026, pela usuária. Os comandos AWS são rodados só por ela._
 
 Seller, buyer, agente e API respondem pela AWS, sem nenhum deles rodando na máquina local. A tela é a única parte local.
 
@@ -56,17 +56,17 @@ Seller, buyer, agente e API respondem pela AWS, sem nenhum deles rodando na máq
 
 ## Contexto
 
-| Item                            | Valor         |
-| ------------------------------- | ------------- |
-| Data e hora (America/Sao_Paulo) | _a preencher_ |
-| Commit publicado                | _a preencher_ |
-| Tarefa                          | _a preencher_ |
+| Item                            | Valor                                                            |
+| ------------------------------- | ---------------------------------------------------------------- |
+| Data e hora (America/Sao_Paulo) | 15/12/2026, 19h48 a 21h00                                        |
+| Commit publicado                | `e648426` na nova compra; os anteriores estão nas Unidades 7 e 8 |
+| Tarefa                          | `b84be1a5-fba9-4929-8783-f1dd9e888196` (nova compra)             |
 
 ## Verificações
 
 | Verificação                                           | Esperado                                                     | Resultado                                                                |
 | ----------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| `cdk diff` antes de publicar                          | Nenhuma troca ou remoção da chave, da tabela ou do user pool | _a preencher_                                                            |
+| `cdk diff` antes de publicar                          | Nenhuma troca ou remoção da chave, da tabela ou do user pool | OK: nenhuma troca ou remoção                                             |
 | Portas 3000, 3001 e 3002 na máquina                   | Nada escutando                                               | OK: nada escutando                                                       |
 | Catálogo do seller, sem login                         | `200`                                                        | OK: `200`                                                                |
 | Bilheteria do seller, sem pagar                       | `402`                                                        | OK: `402`                                                                |
@@ -75,7 +75,7 @@ Seller, buyer, agente e API respondem pela AWS, sem nenhum deles rodando na máq
 | Pergunta respondida, com as compras no resumo         | Gasto dentro do teto                                         | OK: gasto de 0,05 com teto de 0,05 ([Unidade 8](unidade-8.md#conversas)) |
 | `Sign` no CloudTrail                                  | `Username` é `AgenticPayments-Buyer`                         | OK: os cinco mais recentes são de `AgenticPayments-Buyer`                |
 | `assume-role` na role de pagamento, depois do passo 7 | `AccessDenied`                                               | OK: `AccessDenied`                                                       |
-| Nova compra depois do passo 7                         | Confirmada                                                   | _a preencher_                                                            |
+| Nova compra depois do passo 7                         | Confirmada                                                   | OK: bilheteria e agenda confirmadas, 0,04 no total                       |
 
 ## Assinaturas no CloudTrail
 
@@ -87,9 +87,13 @@ Seller, buyer, agente e API respondem pela AWS, sem nenhum deles rodando na máq
 
 A compra é associada pelo horário da conversa; o CloudTrail não mostra a tarefa.
 
+A compra útil usou o relógio atrasado descrito na [Unidade 8](unidade-8.md#relógio-atrasado-na-compra-útil-e-na-reserva). A nova compra, com a role fechada, rodou com o relógio normal.
+
 ## Transações no Basescan
 
-| Compra                | Transação                                                                                                               |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Bilheteria, 0,03 USDC | [`0x7526791b…b0b7`](https://sepolia.basescan.org/tx/0x7526791b7822ece511a3491688573b4cab2e403a34287d751707b6ef5f13b0b7) |
-| Mobilidade, 0,02 USDC | [`0x8cd8d593…8255`](https://sepolia.basescan.org/tx/0x8cd8d593f9bb5a22f9b809186cb7020a10a51851c1cf99430f31c9d60f478255) |
+| Compra                             | Transação                                                                                                               |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Bilheteria, 0,03 USDC              | [`0x7526791b…b0b7`](https://sepolia.basescan.org/tx/0x7526791b7822ece511a3491688573b4cab2e403a34287d751707b6ef5f13b0b7) |
+| Mobilidade, 0,02 USDC              | [`0x8cd8d593…8255`](https://sepolia.basescan.org/tx/0x8cd8d593f9bb5a22f9b809186cb7020a10a51851c1cf99430f31c9d60f478255) |
+| Nova compra: bilheteria, 0,03 USDC | [`0x56381efd…b3f0`](https://sepolia.basescan.org/tx/0x56381efd8c29adca8393ee4027058bce770dd2f8cebb378f9238863ee772b3f0) |
+| Nova compra: agenda, 0,01 USDC     | [`0x5129705b…689a`](https://sepolia.basescan.org/tx/0x5129705b6a3b8b77e2d8af00de39840875e523ac9822d76bfbee940d33d6689a) |
