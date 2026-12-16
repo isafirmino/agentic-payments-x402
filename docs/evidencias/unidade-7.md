@@ -75,18 +75,18 @@ Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens 
 
 ## Verificações
 
-| Verificação                                  | Esperado                                     | Resultado                   |
-| -------------------------------------------- | -------------------------------------------- | --------------------------- |
-| `cdk diff` antes do deploy                   | Só recursos do Cognito                       | _a preencher_               |
-| `POST /tarefas` sem token                    | `401`                                        | OK: `401`                   |
-| `POST /tarefas` com token inventado          | `401`, com o mesmo corpo                     | OK: `401`; corpo a comparar |
-| `POST` de mensagem sem token, em tarefa real | `401`, sem linha nova no agente nem no buyer | _a preencher_               |
-| Tela de login                                | Sem opção de criar conta                     | _a preencher_               |
-| Primeiro acesso                              | Exige senha nova                             | _a preencher_               |
-| Segundo login, em janela anônima             | Pede a senha (e o código, se cadastrado)     | _a preencher_               |
-| Tarefa criada pela CLI                       | Teto de 0,05 USDC                            | OK: 0,05 USDC               |
-| Pedido para aumentar o teto                  | Teto continua em 0,05 no resumo              | OK: continuou em 0,05       |
-| Log da API                                   | Sem token, e-mail nem texto das perguntas    | _a preencher_               |
+| Verificação                                  | Esperado                                     | Resultado                                                             |
+| -------------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------- |
+| `cdk diff` antes do deploy                   | Só recursos do Cognito                       | _a preencher_                                                         |
+| `POST /tarefas` sem token                    | `401`                                        | OK: `401`                                                             |
+| `POST /tarefas` com token inventado          | `401`, com o mesmo corpo                     | OK: `401`, mesmo corpo                                                |
+| `POST` de mensagem sem token, em tarefa real | `401`, sem linha nova no agente nem no buyer | OK: `401`, zero linhas novas nos dois                                 |
+| Tela de login                                | Sem opção de criar conta                     | _a preencher_                                                         |
+| Primeiro acesso                              | Exige senha nova                             | _a preencher_                                                         |
+| Segundo login, em janela anônima             | Pede a senha (e o código, se cadastrado)     | _a preencher_                                                         |
+| Tarefa criada pela CLI                       | Teto de 0,05 USDC                            | OK: 0,05 USDC                                                         |
+| Pedido para aumentar o teto                  | Teto continua em 0,05 no resumo              | OK: continuou em 0,05                                                 |
+| Log da API                                   | Sem token, e-mail nem texto das perguntas    | OK: só método, rota, id da tarefa, status, duração e motivo da recusa |
 
 ## Conversa
 
