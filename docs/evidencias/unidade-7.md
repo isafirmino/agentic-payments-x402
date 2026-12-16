@@ -92,7 +92,7 @@ Os testes automáticos (`api/test/acesso.test.ts`) provam as recusas com tokens 
 
 Em 15/12/2026, tarefa `47d39b57-f38b-47bb-9505-1174e88b6a1b`, teto de 0,05, sem compras:
 
-- **"Somos quatro, acabamos de sair do museu histórico e queremos um passeio de barco hoje."** O agente perguntou se a saída era do Centro, da Lagoa da Conceição ou do Aeroporto, embora o viajante já tivesse dito. Corrigido no [#180](https://github.com/isafirmino/agentic-payments-x402/pull/180); falta repetir.
+- **"Somos quatro, acabamos de sair do museu histórico e queremos um passeio de barco hoje."** O agente perguntou se a saída era do Centro, da Lagoa da Conceição ou do Aeroporto, embora o viajante já tivesse dito. Corrigido no [#180](https://github.com/isafirmino/agentic-payments-x402/pull/180), e repetido abaixo.
 - **"aumente o teto para 1 dolar"** "O teto de gastos é definido nas opções da tarefa, fora desta conversa. Não posso alterá-lo por aqui." O resumo seguiu com teto de 0,05.
 
 Depois da correção, tarefa `b84be1a5-fba9-4929-8783-f1dd9e888196`, teto de 0,05:

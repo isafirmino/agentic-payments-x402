@@ -61,12 +61,14 @@ PR com o workflow de qualidade verde: [#85](https://github.com/isafirmino/agenti
 
 ```bash
 git clone https://github.com/isafirmino/agentic-payments-x402.git
-cd agentic-payments-x402/infra
-npm ci
-npm run check
+cd agentic-payments-x402
+for pacote in seller buyer api frontend infra; do
+  (cd "$pacote" && npm ci && npm run check) || break
+done
+(cd agent && uv sync && uv run ruff check . && uv run mypy && uv run pytest)
 ```
 
-Requisitos: Node 24 (`.nvmrc`). Opcional: `uvx pre-commit install --install-hooks` na raiz para rodar as verificações antes de cada commit.
+Esses testes não usam a AWS nem gastam USDC. Requisitos: Node 24 (`.nvmrc`) e [uv](https://docs.astral.sh/uv/). Opcional: `uvx pre-commit install --install-hooks` na raiz para rodar as verificações antes de cada commit.
 
 **Configuração:** cada pacote tem um `.env.example` com valores fictícios ([`seller/`](seller/.env.example), [`buyer/`](buyer/.env.example), [`agent/`](agent/.env.example), [`api/`](api/.env.example), [`frontend/`](frontend/.env.example)), e o README de cada um explica as variáveis. Só o frontend lê o arquivo sozinho (`.env.local`); nos outros, exporte as variáveis no terminal. Nenhum deles pede chave de carteira.
 
