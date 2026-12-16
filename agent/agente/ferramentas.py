@@ -57,6 +57,11 @@ ORIENTACAO_DO_TRAJETO = (
     "Nada foi pago. Chame comprar_trajeto de novo agora, com os ids da lista lugares (ou do catálogo, se ela estiver "
     "vazia) e saida em HH:MM. Não pergunte ao viajante sobre ids nem de qual lugar ele saiu, se ele já disse."
 )
+TRAJETO_ANTES_DAS_VAGAS = (
+    "Nada foi pago. O trajeto só vale a pena depois de saber quais sessões de hoje têm vagas. Use primeiro "
+    "comprar_bilheteria, com pessoas e saida, e siga a regraDeHorario: ela diz se precisa do trajeto e para qual "
+    "destino. Se a bilheteria já foi recusada, responda sem o trajeto."
+)
 
 
 def find_parametro_invalido(consulta: dict[str, str | int | None]) -> str | None:
@@ -196,6 +201,29 @@ def execute_compra(
     return build_resultado_da_recusa(resultado, pedido.comprado_em), pago
 
 
+def build_chave(tarefa_id: str, rota: Rota, consulta: dict[str, str | int], agora: datetime) -> str:
+    dia = agora.astimezone(ZoneInfo(FUSO_DO_DESTINO)).date().isoformat()
+    return json.dumps([tarefa_id, rota, dia, consulta], sort_keys=True)
+
+
+def has_vagas_de_hoje(estado: dict[str, Any], agora: datetime) -> bool:
+    conversa = estado.get(CHAVE_DO_CACHE)
+    tarefa_id = estado.get(CHAVE_DA_TAREFA)
+    if not isinstance(conversa, ComprasDaConversa) or not isinstance(tarefa_id, str):
+        return False
+    with conversa.trava:
+        resultado = conversa.resultados.get(build_chave(tarefa_id, "bilheteria", {}, agora))
+    return resultado is not None and "dado" in json.loads(resultado)
+
+
+def filter_meio(resultado: str, meio: Meio | None) -> str:
+    conteudo: dict[str, Any] = json.loads(resultado)
+    if meio is None or "dado" not in conteudo:
+        return resultado
+    trajetos = [item for item in conteudo["dado"]["trajetos"] if item["meio"] == meio]
+    return json.dumps({**conteudo, "dado": {**conteudo["dado"], "trajetos": trajetos}}, ensure_ascii=False)
+
+
 def run_compra(
     cliente: ClienteDoBuyer,
     contexto: ToolContext,
@@ -212,8 +240,7 @@ def run_compra(
     if invalido is not None:
         return build_erro_da_ferramenta("pedido_invalido", f"O parâmetro {invalido} está fora do formato esperado.")
     filtrada = {nome: valor for nome, valor in consulta.items() if valor is not None}
-    dia = agora().astimezone(ZoneInfo(FUSO_DO_DESTINO)).date().isoformat()
-    chave = json.dumps([tarefa_id, rota, dia, filtrada], sort_keys=True)
+    chave = build_chave(tarefa_id, rota, filtrada, agora())
     with conversa.trava:
         if chave in conversa.resultados:
             anterior = conversa.resultados[chave]
@@ -335,6 +362,7 @@ def create_ferramentas_de_compra(
         meio: Meio | None = None,
     ) -> str:
         """Compra o tempo de trajeto (0,02 USDC): duração e hora de chegada entre dois lugares, por meio.
+        Só funciona depois de comprar_bilheteria. Uma compra traz todos os meios: mudar o meio não paga de novo.
 
         Args:
             origem: Id do lugar de onde o viajante sai. Qualquer lugar do catálogo serve, inclusive uma atração.
@@ -345,13 +373,10 @@ def create_ferramentas_de_compra(
         origem, destino = parse_id(origem), parse_id(destino)
         if origem == destino:
             return build_erro_da_ferramenta("pedido_invalido", "Origem e destino precisam ser lugares diferentes.")
-        resultado = run_compra(
-            cliente,
-            tool_context,
-            "mobilidade",
-            {"origem": origem, "destino": destino, "saida": saida, "meio": meio},
-            agora,
-        )
+        consulta: dict[str, str | int | None] = {"origem": origem, "destino": destino, "saida": saida}
+        if find_parametro_invalido(consulta) is None and not has_vagas_de_hoje(tool_context.invocation_state, agora()):
+            return build_erro_da_ferramenta("pedido_invalido", TRAJETO_ANTES_DAS_VAGAS)
+        resultado = filter_meio(run_compra(cliente, tool_context, "mobilidade", consulta, agora), meio)
         conversa = tool_context.invocation_state.get(CHAVE_DO_CACHE)
         duracao = get_duracao_do_trajeto(resultado)
         if isinstance(conversa, ComprasDaConversa) and duracao is not None:

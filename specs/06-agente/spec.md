@@ -113,3 +113,12 @@ A medição do KPI mostrou recomendações sem cartão e frases com dado trocado
 - `comprar_bilheteria` aceita o valor máximo que o viajante quer gastar com o grupo. É um filtro do código sobre o preço do passeio, sem relação com o teto de gasto em USDC. O cartão recusa sessão acima desse valor.
 - O cartão acompanha a recomendação escrita: se o texto recomenda outra sessão, o código troca o cartão ou, se ela não serve, não mostra nenhum.
 - `comprar_trajeto` aceita o nome do lugar; se a consulta é recusada, a ferramenta devolve a lista de lugares do catálogo.
+
+## Emenda — 2026-12-15 (vagas antes do trajeto)
+
+No uso real, o agente comprou a mobilidade duas vezes antes da bilheteria. Com o teto de 0,05, sobrou 0,01, e as vagas não puderam ser conferidas. A ordem estava só no prompt; agora o código a garante:
+
+- `comprar_trajeto` é recusado, sem pagar, enquanto a conversa não tiver as vagas de hoje;
+- a compra traz sempre todos os meios de transporte, pelo mesmo preço, e `meio` vira filtro do código: mudar o meio não gera nova compra.
+
+A decisão de comprar ou não o trajeto, depois das vagas, continua com o modelo ([ADR 0014](../../docs/adr/0014-decidir-a-compra-pelo-modelo-com-criterios-explicitos.md)).
