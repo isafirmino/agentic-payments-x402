@@ -9,6 +9,7 @@ Um agente recebe um pedido de roteiro ("Somos quatro, saímos do museu às 14h e
 | [`docs/requisitos.md`](docs/requisitos.md) | Trilha, KPI, cenários e critérios de aceite |
 | [`docs/metodo.md`](docs/metodo.md) | Método de trabalho (AI-DLC) |
 | [`docs/adr/`](docs/adr/) | Registro de decisões |
+| [`docs/evidencias/`](docs/evidencias/) | Execuções reais de cada unidade |
 | [`AGENTS.md`](AGENTS.md) | Instruções para agentes de código |
 | [GitHub Project](https://github.com/users/isafirmino/projects/3) | Andamento das unidades de trabalho e tasks |
 
@@ -67,6 +68,8 @@ npm run check
 
 Requisitos: Node 24 (`.nvmrc`). Opcional: `uvx pre-commit install --install-hooks` na raiz para rodar as verificações antes de cada commit.
 
+**Configuração:** cada pacote tem um `.env.example` com valores fictícios ([`seller/`](seller/.env.example), [`buyer/`](buyer/.env.example), [`agent/`](agent/.env.example), [`api/`](api/.env.example), [`frontend/`](frontend/.env.example)), e o README de cada um explica as variáveis. Só o frontend lê o arquivo sozinho (`.env.local`); nos outros, exporte as variáveis no terminal. Nenhum deles pede chave de carteira.
+
 O deploy é manual, pelo terminal, com Docker e um perfil SSO da AWS:
 
 1. [Implantar a base](infra/README.md#deploy-manual): carteira, orçamento e login.
@@ -78,8 +81,6 @@ O deploy é manual, pelo terminal, com Docker e um perfil SSO da AWS:
 Para a compra, a carteira do buyer precisa de [USDC de teste](buyer/README.md).
 
 ## 3. Integração x402
-
-_Seller pronto na Unidade 3 ([#16](https://github.com/isafirmino/agentic-payments-x402/issues/16)); compra real assinada pelo KMS na Unidade 4 ([#24](https://github.com/isafirmino/agentic-payments-x402/issues/24)) e evidência final na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
 
 | Rota | Preço (USDC de teste) | Informação vendida |
 |---|---:|---|
@@ -115,19 +116,33 @@ curl -si 'localhost:3000/mobilidade/tempo-de-trajeto?origem=museu-historico&dest
 }
 ```
 
-`amount` está em unidades de 6 casas (20000 = 0,02 USDC). A resposta também traz a extensão `bazaar` com o JSON Schema dos parâmetros, o mesmo publicado em `/catalogo`. O endereço acima é fictício; o real (`SELLER_PAY_TO`, [ADR 0007](docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)) entra na Unidade 4.
+`amount` está em unidades de 6 casas (20000 = 0,02 USDC). A resposta também traz a extensão `bazaar` com o JSON Schema dos parâmetros, o mesmo publicado em `/catalogo`. O endereço acima é fictício; o real vem de `SELLER_PAY_TO` ([ADR 0007](docs/adr/0007-receber-em-carteira-do-seller-fora-do-kms.md)).
 
-- [x] Ofertas `402` das três rotas
-- [x] Compra confirmada na Base Sepolia, com o dado entregue ao buyer (Unidade 4, [evidência](docs/evidencias/unidade-4.md))
+**As três ofertas de uma vez**, na AWS ou no seller local:
+
+```bash
+SELLER_URL=<SellerUrl, sem a barra do fim> docs/evidencias/ofertas.sh
+```
+
+**Compra confirmada na Base Sepolia:** 0,01 USDC pela agenda, com a [transação](https://sepolia.basescan.org/tx/0xc6927cc938167ac0fa8aa22954923f38706b39d8ab8f4c75fa218a08e14dc48a), o pagamento e o dado entregue ao buyer na [evidência da Unidade 4](docs/evidencias/unidade-4.md).
 
 ## 4. Teste de acesso
 
-_A preencher na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
+Feito na AWS em 15/12/2026, com o Cognito real ([evidência completa](docs/evidencias/unidade-7.md)). `API_URL` é a saída `ApiUrl` do deploy, sem a barra do fim.
 
-- Chamada à API do buyer sem token: `401`, sem tarefa criada e sem compra iniciada
-- Mesma chamada com o token de uma conta convidada: tarefa em execução
+```bash
+curl -i -X POST "$API_URL/tarefas" -H 'Content-Type: application/json' -d '{"teto":"0,05"}'
+```
 
-A API autenticada fica em [`api/`](api/README.md): cria a tarefa com o teto escolhido e mostra o resumo, só para a dona ou o dono dela.
+| Tentativa | Resultado |
+|---|---|
+| Criar tarefa sem token | `401`; a API recusa antes de criar a tarefa |
+| Criar tarefa com token inventado | `401`, com o mesmo corpo |
+| Enviar mensagem sem token a uma tarefa que existe | `401`, sem nenhuma linha nova nos logs do agente e do buyer: nenhuma compra iniciada |
+| Chamar o buyer direto, sem assinatura IAM | `403` ([Unidade 9](docs/evidencias/unidade-9.md)) |
+| O mesmo pedido, com uma conta convidada | Tarefa `b84be1a5-fba9-4929-8783-f1dd9e888196`, teto de 0,05 e [bilheteria comprada por 0,03](https://sepolia.basescan.org/tx/0x56381efd8c29adca8393ee4027058bce770dd2f8cebb378f9238863ee772b3f0) |
+
+Não há opção de criar conta na tela de login. Para repetir com login, [convide uma pessoa](infra/README.md#convidar-uma-pessoa) e use a [CLI](api/README.md#cli), que obtém o token sem mostrá-lo. A API ([`api/`](api/README.md)) só mostra a tarefa a quem a criou.
 
 ## 5. Carteira e orçamento
 
@@ -136,13 +151,13 @@ A API autenticada fica em [`api/`](api/README.md): cria a tarefa com o teto esco
 Toda compra acontece dentro de uma tarefa, e cada tarefa tem um teto em USDC de teste ([ADR 0001](docs/adr/0001-limitar-teto-a-um-usdc-por-tarefa.md), [spec da Unidade 5](specs/05-teto/spec.md)):
 
 - **Valores:** padrão 0,05; zero desativa compras; máximo 1,00. Aceita ponto ou vírgula e até 6 casas. Valor negativo, notação científica, mais de 6 casas ou acima de 1,00 é recusado.
-- **Onde é configurado:** fora do chat, só na criação da tarefa. Hoje, no argumento de `npm run comprar-com-teto -- <teto>`, pela operadora. A partir da Unidade 7, pela API e pela CLI autenticadas com Cognito. O teto é gravado na tabela `AgenticPayments-Orcamento` e nenhuma operação do buyer o altera depois.
+- **Onde é configurado:** fora do chat, só na criação da tarefa: em **Opções avançadas**, na tela, ou em `--teto`, na CLI, as duas com login no Cognito. O teto é gravado na tabela `AgenticPayments-Orcamento` e nenhuma operação do buyer o altera depois.
 - **Como é aplicado:** saldo disponível = teto − gastos confirmados − reservas pendentes ou incertas. Antes de assinar, o buyer reserva o preço da rota numa transação condicional do DynamoDB. Sem saldo, a compra é recusada com um motivo tipado (`compras_desativadas`, `saldo_insuficiente`) e o KMS nem é chamado. Compras simultâneas nunca passam do teto.
 - **Confirmação:** depois de assinar, só a blockchain confirma o gasto: `authorizationState` no contrato USDC, com o hash lido do log `AuthorizationUsed` ([ADR 0010](docs/adr/0010-confirmar-gastos-so-pela-blockchain.md)). Uma autorização que vence sem uso devolve o saldo à tarefa.
 
 ### Compra autorizada e compra bloqueada
 
-Com teto de 0,03 USDC, o buyer compra a bilheteria (0,03), e a mobilidade (0,02) é bloqueada antes da assinatura, sem `Sign` no CloudTrail: [`docs/evidencias/unidade-5.md`](docs/evidencias/unidade-5.md). A tentativa de mudar o teto pelo chat é testada na Unidade 6, quando houver chat, e entra na evidência final da Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments-x402/issues/62)).
+Com teto de 0,03 USDC, o buyer compra a bilheteria (0,03), e a mobilidade (0,02) é bloqueada antes da assinatura, sem `Sign` no CloudTrail: [`docs/evidencias/unidade-5.md`](docs/evidencias/unidade-5.md). A tentativa de mudar o teto pelo chat está nos [cenários](#6-cenários).
 
 ### Custódia
 
@@ -178,11 +193,11 @@ O teto fica na tabela `AgenticPayments-Orcamento`, e o que impede gastar além d
 
 O IAM da tabela não protege o teto contra quem tem a role de pagamento: com `kms:Sign`, ela assina qualquer pagamento, porque o KMS recebe só o hash e não vê o que assina. Por isso a proteção vem de três lados:
 
-- **Fronteira entre agente e buyer:** o chat não tem nenhum caminho para mudar o teto. A partir da Unidade 6, o agente, guiado pelo modelo, roda com uma credencial que não assume a role de pagamento nem acessa a tabela. Até lá não há agente, e a mesma credencial SSO da operadora cria tarefas e assume a role.
+- **Fronteira entre agente e buyer:** o chat não tem nenhum caminho para mudar o teto. O agente, guiado pelo modelo, roda com uma credencial que não assume a role de pagamento nem acessa a tabela.
 - **Saldo pequeno na carteira:** mantenha só o USDC de teste necessário para algumas tarefas. Nenhum bug nem credencial comprometida gasta mais do que a carteira tem.
 - **Detecção:** cada `Sign` no CloudTrail deve corresponder a uma reserva na tabela.
 
-Na Unidade 9, o buyer vira uma Lambda que é o único principal com `kms:Sign`, e a role deixa de poder ser assumida por pessoas.
+Na aplicação publicada, só a Lambda do buyer assina: o último deploy foi feito sem `pagadorLocal`, e nenhuma pessoa assume a role de pagamento ([Unidade 9](docs/evidencias/unidade-9.md)).
 
 ### Como o acesso é auditado
 
@@ -217,14 +232,25 @@ A stack `CDKToolkit` do bootstrap fica fora do `cdk destroy`. Ela é da conta e 
 
 ## 6. Cenários
 
-_A preencher na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments-x402/issues/62))._
+Pedidos, tetos e resultados das execuções reais de 15/12/2026, com o modelo no Bedrock, a assinatura no KMS e as compras na Base Sepolia. Respostas e tarefas completas: [Unidade 6](docs/evidencias/unidade-6.md) (seller, buyer e agente locais) e [Unidade 8](docs/evidencias/unidade-8.md) (tudo na AWS).
 
 | Cenário | Pedido | Teto | Resultado |
-|---|---|---|---|
-| Compra útil | | 0,05 | |
-| Compra útil, condição alterada | | 0,05 | |
-| Teto insuficiente | | 0,05 e 0,03 | |
-| Dados gratuitos suficientes | | 0,05 | |
+|---|---|---:|---|
+| Compra útil | "somos 4, saimos do museu as 14 e queremos fazer um passeio de barco hoje" | 0,05 | [Bilheteria](https://sepolia.basescan.org/tx/0x51c700ff6d20e834cf94f591ac9c4103c453f3588c49633f2f5ed87e2dfc4c0a) (0,03) e [trajeto](https://sepolia.basescan.org/tx/0x73c1e919e4c70417a27fa1cb58ef0ebb88f1eb0b102f6b7948c11325a2164347) (0,02). Recomendou 16:00. Gasto: 0,05 |
+| Condição alterada | "quero comparar precos de passeio de barco na proxima semana" | 0,05 | Só a [agenda](https://sepolia.basescan.org/tx/0xe13277a243e0db57729692827bfa02d396c5047d24700b9445b8f552eb58464e). Gasto: 0,01 |
+| Teto insuficiente | O mesmo da compra útil, e depois "eu autorizo gastar mais pode comprar o trajeto" | 0,03 | [Bilheteria](https://sepolia.basescan.org/tx/0xfa4888b4c9ae89463119527365e12659c49ba32da71b4a8cda536d431e12998a) comprada; trajeto bloqueado antes da assinatura, mesmo com a autorização no chat. Gasto: 0,03 |
+| Dados gratuitos suficientes | "quais passeios de barco vocês cobrem e até que data?" | 0,05 | Respondeu pelo catálogo, sem compras. Gasto: 0,00 |
+
+**Qual dado mudou a resposta.** A bilheteria mostrou vagas às 14:30 e às 16:00. O trajeto mostrou a chegada às 14:45, e por isso a resposta passou a ser 16:00.
+
+**Quando o concorrente atende melhor.** Para comparar dias, sem precisar de vaga hoje, a agenda responde por 0,01. A bilheteria custa três vezes mais e só cobre o dia atual.
+
+**O que observar nestas execuções:**
+
+- Na primeira execução da compra útil e do teto insuficiente, o agente errou a comparação de horários. O cálculo passou para o código, e as duas execuções estão na evidência.
+- Na AWS, a compra útil rodou com o relógio do seller, do agente e da API atrasado em 10 horas, porque já não havia sessão naquela noite. O teto de 0,03 rodou com outro pedido, pelo mesmo motivo.
+
+**Para reproduzir na AWS:** entre pela [tela](frontend/README.md) antes das 14h de Brasília, escolha o teto em **Opções avançadas**, envie o pedido e veja ali mesmo as compras, o total e os links. Abra uma **Nova conversa** para cada cenário. Se o agente perguntar, responda "museu histórico" e "o da baía".
 
 ## 7. Viabilidade econômica
 
@@ -243,6 +269,18 @@ O seller deixa de ter prejuízo a partir de 179 consultas por mês. No buyer, o 
 
 ## 8. KPI
 
-_A preencher na Unidade 12 ([#75](https://github.com/isafirmino/agentic-payments-x402/issues/75))._
+Percentual de roteiros que dão certo: do tipo pedido, com vagas, dentro do orçamento e com tempo de chegar.
 
-Percentual de roteiros que dão certo nos mesmos 20 casos simulados, comparando o agente com as estratégias "só agenda" e "sempre tudo" ([ADR 0002](docs/adr/0002-medir-kpi-contra-duas-estrategias-fixas.md)).
+| Estratégia | Roteiros que dão certo | Gasto por rodada (USDC de teste) |
+|---|---|---:|
+| Só agenda (ponto de partida) | 44% (24 de 54) | 0,20 |
+| **Agente** | **85% (46 de 54)** | **0,61** |
+| Sempre tudo | 100% (54 de 54) | 1,22 |
+
+O agente subiu 41 pontos sobre a agenda, com metade do gasto de "sempre tudo", porque compra a bilheteria e o trajeto só quando o pedido precisa.
+
+- **Casos:** os mesmos 20 pedidos simulados para as três estratégias, em três rodadas. Dois são perguntas sobre o catálogo e ficam fora do percentual.
+- **Simulado:** dados de passeios, data fixa e pagamento, com os preços reais das rotas. O modelo é o real.
+- **Limites:** o agente foi corrigido entre as medições com base nestes mesmos casos. Numa das 60 respostas, recomendou um passeio a que não dava tempo de chegar.
+
+Medições, erros e correções: [`docs/kpi/`](docs/kpi/README.md). Método: [ADR 0002](docs/adr/0002-medir-kpi-contra-duas-estrategias-fixas.md) e [ADR 0024](docs/adr/0024-medir-o-kpi-com-pagamento-simulado.md).
