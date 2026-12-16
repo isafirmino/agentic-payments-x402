@@ -9,6 +9,13 @@ from agente.dados import Meio
 FUSO_DO_DESTINO = "America/Sao_Paulo"
 FOLGA_SEM_TRAJETO_EM_MINUTOS = 120
 MINUTOS_DO_DIA = 24 * 60
+REGRA_DA_AGENDA = (
+    "A agenda não traz vagas: não diga quantas vagas há nem que há vagas. O preço é o preço base por pessoa. "
+    "Se a data for outra, diga que as vagas só podem ser confirmadas no próprio dia."
+)
+AVISO_DE_OUTRAS_ATRACOES = (
+    "Essas horas de chegada valem só para esse destino: ao falar de outra atração, não diga hora de chegada."
+)
 LEMBRETE_DO_CARTAO = (
     "Se for recomendar uma sessão de hoje, chame indicar_passeio com ela antes de escrever; se der sessao_invalida, "
     "chame de novo com a sessão que você escolher no lugar."
@@ -65,10 +72,10 @@ def describe_regra_com_trajeto(trajetos: list[dict[str, Any]], destino: str, sai
 def describe_outras_atracoes(partida: int) -> str:
     limite = partida + FOLGA_SEM_TRAJETO_EM_MINUTOS
     if limite >= MINUTOS_DO_DIA:
-        return ""
+        return f" {AVISO_DE_OUTRAS_ATRACOES}"
     return (
-        f" Nas outras atrações, dá tempo para as sessões que começam às {format_horario(limite)} ou depois: "
-        "pode recomendá-las sem comprar outro trajeto."
+        f" {AVISO_DE_OUTRAS_ATRACOES} Nelas, recomende só as sessões que começam às {format_horario(limite)} ou "
+        "depois, dizendo que dá tempo, sem comprar outro trajeto."
     )
 
 
@@ -99,6 +106,13 @@ def add_regra_de_horario(resultado: str, destino: str, saida: str, meio: Meio | 
     else:
         regra = describe_regra_sem_trajeto(destino, saida)
     return json.dumps({**conteudo, CHAVE_DA_REGRA: regra}, ensure_ascii=False)
+
+
+def add_regra_da_agenda(resultado: str) -> str:
+    conteudo: dict[str, Any] = json.loads(resultado)
+    if "dado" not in conteudo:
+        return resultado
+    return json.dumps({**conteudo, CHAVE_DA_REGRA: REGRA_DA_AGENDA}, ensure_ascii=False)
 
 
 def get_duracao_do_trajeto(resultado: str) -> int | None:
@@ -160,7 +174,8 @@ def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], partida: int, s
             "atração; só pergunte se ele não disse."
         )
     return (
-        f"{regra} Todas começam 2 horas ou mais depois da saída: dá tempo, e o trajeto não é necessário. "
+        f"{regra} Todas começam 2 horas ou mais depois da saída: dá tempo. "
+        "Não compre o trajeto nem diga hora de chegada. "
         f"{LEMBRETE_DO_CARTAO}"
     )
 

@@ -11,6 +11,7 @@ from strands.types.tools import AgentTool
 from agente.ferramentas import CHAVE_DO_CACHE, PESSOAS_MAXIMAS, ComprasDaConversa
 from agente.fornecedor import build_erro_da_ferramenta
 from agente.horario import FOLGA_SEM_TRAJETO_EM_MINUTOS, FUSO_DO_DESTINO, parse_minutos
+from agente.recomendacao import parse_recomendacao
 
 CHAVE_DO_PASSEIO = "passeio_da_conversa"
 
@@ -82,6 +83,17 @@ def show_cartao(passeio: PasseioDaConversa, saldo: int, sessao: dict[str, Any] |
         )
     passeio.oferta = {**sessao, "pessoas": pessoas}
     return json.dumps({"cartao": "mostrado", "total": format_reais(total)}, ensure_ascii=False)
+
+
+def show_cartao_do_texto(passeio: PasseioDaConversa, compras: ComprasDaConversa, texto: str, agora: datetime) -> None:
+    if passeio.oferta is not None or passeio.saldo_centavos is None or compras.pessoas is None:
+        return
+    hoje = agora.astimezone(ZoneInfo(FUSO_DO_DESTINO)).date().isoformat()
+    nomes = {atracao["id"]: atracao["nome"] for atracao, _ in list_sessoes_de_hoje(compras, hoje)}
+    atracao, horario = parse_recomendacao(texto, nomes) or (None, "")
+    if atracao is not None:
+        sessao = find_sessao(compras, atracao, horario, agora)
+        show_cartao(passeio, passeio.saldo_centavos, sessao, compras.pessoas)
 
 
 def create_indicar_passeio(agora: Callable[[], datetime] = lambda: datetime.now(UTC)) -> AgentTool:

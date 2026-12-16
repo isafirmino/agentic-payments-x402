@@ -26,7 +26,7 @@ Método: [ADR 0024](../adr/0024-medir-o-kpi-com-pagamento-simulado.md). Casos: [
 
 ## O que a segunda medição mostrou
 
-- **Contra "só agenda":** de 44% para 94%. Nos casos 5, 6, 8, 10, 11 e 14, a decisão que fez diferença foi pagar a bilheteria: a primeira sessão da agenda não tinha vagas, não dava tempo ou passava do orçamento. No caso 2, bastou comparar o preço da própria agenda com o orçamento.
+- **Contra "só agenda":** de 44% para 94%. Nos casos 5, 6, 8, 10, 11, 14, 18 e 20, a decisão que fez diferença foi pagar a bilheteria e, quando preciso, o trajeto: a primeira sessão da agenda não tinha vagas, não dava tempo ou passava do orçamento. No caso 2, bastou comparar o preço da própria agenda com o orçamento.
 - **Contra "sempre tudo":** um acerto a menos, com gasto 41% menor (0,72 contra 1,22). Para outra data, o agente comprou só a agenda; nas perguntas de catálogo, nada.
 - **Erro que restou:** no caso 9, ele perguntou de qual "Centro" o grupo saía, e só existe um.
 

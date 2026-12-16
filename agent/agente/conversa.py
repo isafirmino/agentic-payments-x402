@@ -16,7 +16,7 @@ from agente.catalogo import create_consultar_catalogo
 from agente.config import Config
 from agente.etapas import Etapa, RegistroDeEtapas
 from agente.ferramentas import CHAVE_DA_TAREFA, CHAVE_DO_CACHE, ComprasDaConversa, create_ferramentas_de_compra
-from agente.passeio import CHAVE_DO_PASSEIO, PasseioDaConversa, create_indicar_passeio
+from agente.passeio import CHAVE_DO_PASSEIO, PasseioDaConversa, create_indicar_passeio, show_cartao_do_texto
 from agente.prompt import build_prompt
 
 TEMPERATURA = 0.2
@@ -63,6 +63,7 @@ async def stream_turno(
     agente.system_prompt = build_prompt(relogio(), conversa.passeio.saldo_centavos)
     anteriores = list(agente.messages)
     registro = RegistroDeEtapas(conversa.compras)
+    resposta = ""
     fluxo = agente.stream_async(texto, invocation_state=build_estado_do_turno(conversa))
     try:
         async with aclosing(cast(AsyncGenerator[Any], fluxo)) as eventos:
@@ -71,9 +72,13 @@ async def stream_turno(
                     continue
                 trecho = evento.get("data")
                 if isinstance(trecho, str) and trecho:
+                    resposta += trecho
                     yield trecho
                 for etapa in registro.read_mensagem(evento.get("message")):
+                    if etapa["situacao"] == "iniciada" and etapa["acao"] != "indicacao":
+                        resposta = ""
                     yield etapa
+        show_cartao_do_texto(conversa.passeio, conversa.compras, resposta, relogio())
     except BaseException:
         agente.messages[:] = anteriores
         raise

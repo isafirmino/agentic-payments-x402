@@ -12,7 +12,13 @@ from agente.ferramentas import (
     create_ferramentas_de_compra,
 )
 from agente.horario import get_duracao_do_trajeto
-from agente.passeio import CHAVE_DO_PASSEIO, PasseioDaConversa, create_indicar_passeio, format_reais
+from agente.passeio import (
+    CHAVE_DO_PASSEIO,
+    PasseioDaConversa,
+    create_indicar_passeio,
+    format_reais,
+    show_cartao_do_texto,
+)
 from agente.prompt import build_prompt
 from tests.apoio import BUYER, BuyerDoRoteiro, ContextoFalso, create_cliente, read_contrato
 
@@ -47,6 +53,42 @@ def test_mostra_o_cartao_com_os_dados_comprados_e_nao_os_do_modelo() -> None:
         "vagas": 8,
         "precoPorPessoaCentavos": 13200,
     }
+
+
+def show_do_texto(texto: str, pessoas: int | None = 4, saldo: int | None = 100_000) -> str | None:
+    compras = ComprasDaConversa()
+    compras.resultados["bilheteria"] = json.dumps({"fonte": "bilheteria", "dado": DADO})
+    compras.pessoas = pessoas
+    compras.save_saida("14:00")
+    passeio = PasseioDaConversa(saldo)
+    show_cartao_do_texto(passeio, compras, texto, MEIO_DIA)
+    return None if passeio.oferta is None else passeio.oferta["horario"]
+
+
+def test_recomendacao_sem_ferramenta_tambem_mostra_o_cartao() -> None:
+    assert show_do_texto("Recomendo o **Passeio de barco pela baía às 16:00**.") == "16:00"
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "Há o Passeio de barco pela baía às 16:00.",
+        "Não recomendo o Passeio de barco pela baía às 16:00.",
+        "Recomendo o Passeio de barco pela baía às 14:30.",
+        "Recomendo o das 16:00.",
+        "Recomendo o Museu Imaginário às 16:00.",
+    ],
+)
+def test_texto_sem_recomendacao_valida_nao_mostra_cartao(texto: str) -> None:
+    assert show_do_texto(texto) is None
+
+
+def test_cartao_do_texto_confere_grupo_vagas_e_saldo() -> None:
+    texto = "Recomendo o Passeio de barco pela baía às 16:00."
+    assert show_do_texto(texto, pessoas=None) is None
+    assert show_do_texto(texto, pessoas=9) is None
+    assert show_do_texto(texto, saldo=None) is None
+    assert show_do_texto(texto, saldo=52_799) is None
 
 
 @pytest.mark.parametrize(

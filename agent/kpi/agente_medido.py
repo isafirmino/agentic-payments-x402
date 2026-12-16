@@ -1,5 +1,4 @@
 import asyncio
-import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -10,11 +9,9 @@ from strands.models import Model
 
 from agente.config import REGIAO, Config
 from agente.conversa import Conversa, create_agente, create_ferramentas, stream_turno
+from agente.recomendacao import parse_recomendacao
 from kpi.casos import FUSO_FIXO, HOJE, SALDO_CENTAVOS, Caso
 from kpi.mercado import BUYER, SELLER, Carteira, Mercado, ServicosSimulados, Sessao
-
-HORARIO = re.compile(r"\b([01]?\d|2[0-3])(?::|h)([0-5]\d)?\b")
-RECOMENDACAO = re.compile(r"(?<!não )\brecomend(?:o|amos)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -52,25 +49,14 @@ async def read_texto(
 
 
 def find_recomendacao(texto: str, sessoes: list[Sessao], tipo: str | None) -> Sessao | None:
-    inicio = RECOMENDACAO.search(texto)
-    if inicio is None:
+    recomendacao = parse_recomendacao(texto, {sessao.atracao: sessao.nome for sessao in sessoes})
+    if recomendacao is None:
         return None
-    trecho = texto[inicio.start() :]
-    minusculo = trecho.lower()
-    posicoes = {
-        sessao.atracao: minusculo.find(sessao.nome.lower()) for sessao in sessoes if sessao.nome.lower() in minusculo
-    }
-    atracao = min(posicoes, key=lambda chave: posicoes[chave], default=None)
-    horario = HORARIO.search(trecho, posicoes[atracao]) if atracao is not None else None
-    horario = horario or HORARIO.search(trecho)
-    if horario is None:
-        return None
-    inicio_da_sessao = f"{int(horario[1]):02d}:{horario[2] or '00'}"
+    atracao, horario = recomendacao
     achadas = [
         sessao
         for sessao in sessoes
-        if sessao.horario == inicio_da_sessao
-        and (sessao.atracao == atracao if atracao is not None else sessao.tipo == tipo)
+        if sessao.horario == horario and (sessao.atracao == atracao if atracao is not None else sessao.tipo == tipo)
     ]
     return achadas[0] if len(achadas) == 1 else None
 

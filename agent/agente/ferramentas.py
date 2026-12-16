@@ -27,6 +27,7 @@ from agente.fornecedor import AVISO_DO_FORNECEDOR, build_erro_da_ferramenta, wra
 from agente.horario import (
     FUSO_DO_DESTINO,
     FiltroDaBilheteria,
+    add_regra_da_agenda,
     add_regra_da_bilheteria,
     add_regra_de_horario,
     format_horario,
@@ -50,6 +51,10 @@ FORMATOS: dict[str, re.Pattern[str]] = {
 }
 PESSOAS_MAXIMAS = 999
 COMPRAS_NO_RESUMO_INCERTO = 5
+ORIENTACAO_DO_TRAJETO = (
+    "Nada foi pago. Veja em consultar_catalogo os ids exatos da origem e do destino e tente de novo, com saida em "
+    "HH:MM. Não pergunte ao viajante sobre ids nem de qual lugar ele saiu, se ele já disse."
+)
 
 
 def find_parametro_invalido(consulta: dict[str, str | int | None]) -> str | None:
@@ -73,6 +78,7 @@ class ComprasDaConversa:
         self.por_chamada: dict[str, Compra] = {}
         self.pedidas: set[str] = set()
         self.saida: int | None = None
+        self.pessoas: int | None = None
         self.duracoes: dict[str, int] = {}
 
     def save_saida(self, saida: str) -> None:
@@ -235,6 +241,13 @@ def run_compra(
                 conversa.resultados[chave] = guardar
 
 
+def add_orientacao_do_trajeto(resultado: str) -> str:
+    conteudo: dict[str, Any] = json.loads(resultado)
+    if conteudo.get("erro", {}).get("tipo") not in ("pedido_invalido", "consulta_recusada"):
+        return resultado
+    return json.dumps({**conteudo, "orientacao": ORIENTACAO_DO_TRAJETO}, ensure_ascii=False)
+
+
 def create_ferramentas_de_compra(
     cliente: ClienteDoBuyer,
     agora: Callable[[], datetime] = lambda: datetime.now(UTC),
@@ -257,7 +270,8 @@ def create_ferramentas_de_compra(
         """
         if (data is None) == (de is None or ate is None) or (data is not None and (de or ate)):
             return build_erro_da_ferramenta("pedido_invalido", "Informe data ou o intervalo de e ate, nunca os dois.")
-        return run_compra(cliente, tool_context, "agenda", {"data": data, "de": de, "ate": ate, "tipo": tipo}, agora)
+        consulta: dict[str, str | int | None] = {"data": data, "de": de, "ate": ate, "tipo": tipo}
+        return add_regra_da_agenda(run_compra(cliente, tool_context, "agenda", consulta, agora))
 
     @tool(name="comprar_bilheteria", context=True)
     def comprar_bilheteria(
@@ -284,6 +298,7 @@ def create_ferramentas_de_compra(
         resultado = run_compra(cliente, tool_context, "bilheteria", {}, agora)
         conversa = tool_context.invocation_state.get(CHAVE_DO_CACHE)
         if isinstance(conversa, ComprasDaConversa):
+            conversa.pessoas = pessoas or conversa.pessoas
             if saida is not None:
                 conversa.save_saida(saida)
             elif conversa.saida is not None:
@@ -320,6 +335,6 @@ def create_ferramentas_de_compra(
         if isinstance(conversa, ComprasDaConversa) and duracao is not None:
             conversa.save_saida(saida)
             conversa.duracoes[destino] = duracao
-        return add_regra_de_horario(resultado, destino, saida, meio)
+        return add_orientacao_do_trajeto(add_regra_de_horario(resultado, destino, saida, meio))
 
     return [comprar_agenda, comprar_bilheteria, comprar_trajeto]
