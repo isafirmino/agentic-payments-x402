@@ -17,9 +17,10 @@ from agente.ferramentas import (
     ComprasDaConversa,
     create_ferramentas_de_compra,
     format_usdc,
+    parse_id,
 )
 from agente.fornecedor import AVISO_DO_FORNECEDOR
-from agente.horario import REGRA_DA_AGENDA
+from agente.horario import REGRA_DA_AGENDA, REGRA_DO_VALOR_MAXIMO
 from tests.apoio import ContextoFalso, ModeloRoteiro, build_resposta, create_cliente, read_contrato
 
 BUYER = "http://127.0.0.1:3001"
@@ -436,7 +437,7 @@ def test_parametros_batem_com_o_catalogo_do_seller(nome: str, rota: str) -> None
     ferramentas, _ = create_ferramentas()
     especificacao = ferramentas[nome].tool_spec["inputSchema"]["json"]
     do_seller = get_parametros_do_seller(rota)
-    so_do_agente = {"saida"} if rota == "bilheteria" else set()
+    so_do_agente = {"saida", "valor_maximo_centavos"} if rota == "bilheteria" else set()
     assert set(especificacao["properties"]) == set(do_seller["properties"]) | so_do_agente
     assert set(especificacao.get("required", [])) == set(do_seller.get("required", []))
     for parametro, esquema in do_seller["properties"].items():
@@ -498,10 +499,11 @@ def test_segunda_consulta_lembra_a_saida_ja_dita() -> None:
 def test_trajeto_com_id_errado_orienta_a_ver_o_catalogo() -> None:
     ferramentas, buyer = create_ferramentas()
     resultado = call(
-        ferramentas["comprar_trajeto"], build_estado(), origem="Centro", destino="barco-baia", saida="14:00"
+        ferramentas["comprar_trajeto"], build_estado(), origem="centro (hotel)", destino="barco-baia", saida="14:00"
     )
     assert resultado["erro"]["tipo"] == "pedido_invalido"
     assert resultado["orientacao"] == ORIENTACAO_DO_TRAJETO
+    assert resultado["lugares"] == []
     assert buyer.pedidos == []
 
 
@@ -510,3 +512,34 @@ def test_agenda_avisa_que_nao_traz_vagas() -> None:
     buyer.queue_compra("agenda")
     resultado = call(ferramentas["comprar_agenda"], build_estado(), data="2026-12-21")
     assert resultado["regraDeHorario"] == REGRA_DA_AGENDA
+
+
+@pytest.mark.parametrize(
+    ("nome", "esperado"),
+    [("Centro", "centro"), ("Lagoa da Conceição", "lagoa-da-conceicao"), (" museu-historico ", "museu-historico")],
+)
+def test_nome_do_lugar_vira_id(nome: str, esperado: str) -> None:
+    assert parse_id(nome) == esperado
+
+
+def test_orcamento_do_viajante_retira_sessoes_e_vale_para_as_proximas_consultas() -> None:
+    ferramentas, buyer = create_ferramentas()
+    buyer.queue_compra("bilheteria")
+    estado = build_estado()
+    bilheteria = ferramentas["comprar_bilheteria"]
+    primeira = call(bilheteria, estado, pessoas=4, valor_maximo_centavos=52_800)
+    segunda = call(bilheteria, estado, tipo="barco")
+    for resultado in (primeira, segunda):
+        sessoes = [item for atracao in resultado["dado"]["atracoes"] for item in atracao["sessoes"]]
+        precos = [item["precoFinalCentavos"] for item in sessoes]
+        assert precos
+        assert max(precos) * 4 <= 52_800
+        assert REGRA_DO_VALOR_MAXIMO in resultado["regraDeHorario"]
+    assert buyer.get_corpos() == [{"rota": "bilheteria", "consulta": {}}]
+
+
+def test_orcamento_invalido_nao_compra() -> None:
+    ferramentas, buyer = create_ferramentas()
+    resultado = call(ferramentas["comprar_bilheteria"], build_estado(), valor_maximo_centavos=0)
+    assert resultado["erro"]["tipo"] == "pedido_invalido"
+    assert buyer.pedidos == []

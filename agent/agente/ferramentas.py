@@ -1,6 +1,7 @@
 import json
 import re
 import threading
+import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -50,10 +51,11 @@ FORMATOS: dict[str, re.Pattern[str]] = {
     "saida": re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$"),
 }
 PESSOAS_MAXIMAS = 999
+VALOR_MAXIMO_CENTAVOS = 100_000_000
 COMPRAS_NO_RESUMO_INCERTO = 5
 ORIENTACAO_DO_TRAJETO = (
-    "Nada foi pago. Veja em consultar_catalogo os ids exatos da origem e do destino e tente de novo, com saida em "
-    "HH:MM. Não pergunte ao viajante sobre ids nem de qual lugar ele saiu, se ele já disse."
+    "Nada foi pago. Chame comprar_trajeto de novo agora, com os ids da lista lugares (ou do catálogo, se ela estiver "
+    "vazia) e saida em HH:MM. Não pergunte ao viajante sobre ids nem de qual lugar ele saiu, se ele já disse."
 )
 
 
@@ -79,6 +81,7 @@ class ComprasDaConversa:
         self.pedidas: set[str] = set()
         self.saida: int | None = None
         self.pessoas: int | None = None
+        self.valor_maximo_centavos: int | None = None
         self.duracoes: dict[str, int] = {}
 
     def save_saida(self, saida: str) -> None:
@@ -241,16 +244,23 @@ def run_compra(
                 conversa.resultados[chave] = guardar
 
 
-def add_orientacao_do_trajeto(resultado: str) -> str:
+def parse_id(nome: str) -> str:
+    sem_acento = unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode()
+    return re.sub(r"\s+", "-", sem_acento.strip().lower())
+
+
+def add_orientacao_do_trajeto(resultado: str, list_lugares: Callable[[], list[dict[str, str]]]) -> str:
     conteudo: dict[str, Any] = json.loads(resultado)
     if conteudo.get("erro", {}).get("tipo") not in ("pedido_invalido", "consulta_recusada"):
         return resultado
-    return json.dumps({**conteudo, "orientacao": ORIENTACAO_DO_TRAJETO}, ensure_ascii=False)
+    orientacao = {"orientacao": ORIENTACAO_DO_TRAJETO, "aviso": AVISO_DO_FORNECEDOR, "lugares": list_lugares()}
+    return json.dumps({**conteudo, **orientacao}, ensure_ascii=False)
 
 
 def create_ferramentas_de_compra(
     cliente: ClienteDoBuyer,
     agora: Callable[[], datetime] = lambda: datetime.now(UTC),
+    list_lugares: Callable[[], list[dict[str, str]]] = list,
 ) -> list[AgentTool]:
     @tool(name="comprar_agenda", context=True)
     def comprar_agenda(
@@ -280,6 +290,7 @@ def create_ferramentas_de_compra(
         tipo: TipoDeAtracao | None = None,
         pessoas: int | None = None,
         saida: str | None = None,
+        valor_maximo_centavos: int | None = None,
     ) -> str:
         """Compra a bilheteria (0,03 USDC): sessões de hoje com preço final por pessoa e vagas no momento.
         Uma compra traz todos os passeios de hoje: chamar de novo com outro tipo, atração ou grupo não paga de novo.
@@ -289,21 +300,31 @@ def create_ferramentas_de_compra(
             tipo: Tipo de atração, se o viajante escolheu um. Sem atracao nem tipo, vêm todos os passeios de hoje.
             pessoas: Tamanho do grupo, de 1 a 999; só vêm sessões com vagas para todos.
             saida: Horário em que o viajante sai para o passeio (HH:MM), se ele disse. Não vai para o fornecedor.
+            valor_maximo_centavos: Máximo que o viajante quer gastar com o grupo todo, em centavos, se ele disse
+                (R$ 120 é 12000). Só vêm sessões que cabem nele. Não vai para o fornecedor.
         """
         if atracao is not None and tipo is not None:
             return build_erro_da_ferramenta("pedido_invalido", "Informe atracao ou tipo, nunca os dois.")
         invalido = find_parametro_invalido({"atracao": atracao, "tipo": tipo, "pessoas": pessoas, "saida": saida})
         if invalido is not None:
             return build_erro_da_ferramenta("pedido_invalido", f"O parâmetro {invalido} está fora do formato esperado.")
+        if valor_maximo_centavos is not None and not 1 <= valor_maximo_centavos <= VALOR_MAXIMO_CENTAVOS:
+            return build_erro_da_ferramenta(
+                "pedido_invalido", "O parâmetro valor_maximo_centavos está fora do formato esperado."
+            )
         resultado = run_compra(cliente, tool_context, "bilheteria", {}, agora)
         conversa = tool_context.invocation_state.get(CHAVE_DO_CACHE)
         if isinstance(conversa, ComprasDaConversa):
-            conversa.pessoas = pessoas or conversa.pessoas
+            conversa.pessoas = pessoas = pessoas or conversa.pessoas
+            conversa.valor_maximo_centavos = valor_maximo_centavos = (
+                valor_maximo_centavos or conversa.valor_maximo_centavos
+            )
             if saida is not None:
                 conversa.save_saida(saida)
             elif conversa.saida is not None:
                 saida = format_horario(conversa.saida)
-        return add_regra_da_bilheteria(resultado, saida, agora(), FiltroDaBilheteria(atracao, tipo, pessoas))
+        filtro = FiltroDaBilheteria(atracao, tipo, pessoas, valor_maximo_centavos)
+        return add_regra_da_bilheteria(resultado, saida, agora(), filtro)
 
     @tool(name="comprar_trajeto", context=True)
     def comprar_trajeto(
@@ -321,6 +342,7 @@ def create_ferramentas_de_compra(
             saida: Horário de saída (HH:MM), no fuso America/Sao_Paulo.
             meio: Meio de transporte; sem ele, vêm todos os disponíveis.
         """
+        origem, destino = parse_id(origem), parse_id(destino)
         if origem == destino:
             return build_erro_da_ferramenta("pedido_invalido", "Origem e destino precisam ser lugares diferentes.")
         resultado = run_compra(
@@ -335,6 +357,6 @@ def create_ferramentas_de_compra(
         if isinstance(conversa, ComprasDaConversa) and duracao is not None:
             conversa.save_saida(saida)
             conversa.duracoes[destino] = duracao
-        return add_orientacao_do_trajeto(add_regra_de_horario(resultado, destino, saida, meio))
+        return add_orientacao_do_trajeto(add_regra_de_horario(resultado, destino, saida, meio), list_lugares)
 
     return [comprar_agenda, comprar_bilheteria, comprar_trajeto]

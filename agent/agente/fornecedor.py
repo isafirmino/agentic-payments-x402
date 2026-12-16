@@ -21,6 +21,7 @@ TipoDeErroDaFerramenta = Literal[
     "indicacao_indisponivel",
     "sessao_invalida",
     "sem_vagas",
+    "acima_do_valor_maximo",
     "saldo_insuficiente",
 ]
 

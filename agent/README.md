@@ -237,4 +237,4 @@ Compara o agente com as estratégias "só agenda" e "sempre tudo" em 20 casos ([
    AWS_PROFILE=<perfil> uv run python -m kpi.medir
    ```
 
-O resultado vai para `docs/kpi/resultado.md`. Os casos estão em `kpi/casos.py`.
+São três rodadas dos 20 casos, porque a resposta do modelo varia; `--rodadas 1` mede uma vez só. O resultado vai para `docs/kpi/resultado.md`. Os casos estão em `kpi/casos.py`.

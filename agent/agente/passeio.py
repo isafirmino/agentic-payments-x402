@@ -65,7 +65,9 @@ def find_sessao(compras: ComprasDaConversa, atracao: str, horario: str, agora: d
     return None
 
 
-def show_cartao(passeio: PasseioDaConversa, saldo: int, sessao: dict[str, Any] | None, pessoas: int) -> str:
+def show_cartao(
+    passeio: PasseioDaConversa, saldo: int, sessao: dict[str, Any] | None, pessoas: int, orcamento: int | None = None
+) -> str:
     passeio.oferta = None
     if sessao is None:
         return build_erro_da_ferramenta(
@@ -76,6 +78,11 @@ def show_cartao(passeio: PasseioDaConversa, saldo: int, sessao: dict[str, Any] |
     if sessao["vagas"] < pessoas:
         return build_erro_da_ferramenta("sem_vagas", "Não há vagas para esse grupo nessa sessão.")
     total = pessoas * sessao["precoPorPessoaCentavos"]
+    if orcamento is not None and total > orcamento:
+        return build_erro_da_ferramenta(
+            "acima_do_valor_maximo",
+            f"O total é {format_reais(total)} e o viajante quer gastar até {format_reais(orcamento)}.",
+        )
     if total > saldo:
         return build_erro_da_ferramenta(
             "saldo_insuficiente",
@@ -86,14 +93,15 @@ def show_cartao(passeio: PasseioDaConversa, saldo: int, sessao: dict[str, Any] |
 
 
 def show_cartao_do_texto(passeio: PasseioDaConversa, compras: ComprasDaConversa, texto: str, agora: datetime) -> None:
-    if passeio.oferta is not None or passeio.saldo_centavos is None or compras.pessoas is None:
+    if passeio.saldo_centavos is None or compras.pessoas is None:
         return
     hoje = agora.astimezone(ZoneInfo(FUSO_DO_DESTINO)).date().isoformat()
     nomes = {atracao["id"]: atracao["nome"] for atracao, _ in list_sessoes_de_hoje(compras, hoje)}
     atracao, horario = parse_recomendacao(texto, nomes) or (None, "")
-    if atracao is not None:
+    atual = passeio.oferta and (passeio.oferta["atracao"], passeio.oferta["horario"])
+    if atracao is not None and (atracao, horario) != atual:
         sessao = find_sessao(compras, atracao, horario, agora)
-        show_cartao(passeio, passeio.saldo_centavos, sessao, compras.pessoas)
+        show_cartao(passeio, passeio.saldo_centavos, sessao, compras.pessoas, compras.valor_maximo_centavos)
 
 
 def create_indicar_passeio(agora: Callable[[], datetime] = lambda: datetime.now(UTC)) -> AgentTool:
@@ -116,6 +124,7 @@ def create_indicar_passeio(agora: Callable[[], datetime] = lambda: datetime.now(
             return build_erro_da_ferramenta(
                 "indicacao_indisponivel", "Não é possível mostrar o cartão de reserva nesta conversa."
             )
-        return show_cartao(passeio, passeio.saldo_centavos, find_sessao(compras, atracao, horario, agora()), pessoas)
+        sessao = find_sessao(compras, atracao, horario, agora())
+        return show_cartao(passeio, passeio.saldo_centavos, sessao, pessoas, compras.valor_maximo_centavos)
 
     return indicar_passeio
