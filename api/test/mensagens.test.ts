@@ -404,6 +404,19 @@ describe('resposta em fluxo', () => {
     ]);
   });
 
+  it('descarta da resposta completa o texto escrito antes de uma consulta', async () => {
+    const eventos = [
+      'Vou comprar a bilheteria.',
+      { etapa: { ...ETAPA, situacao: 'iniciada' } },
+      { etapa: ETAPA },
+      'Recomendo o das 16:00.',
+      { resumo: RESUMO },
+    ];
+    const { app } = createCenario({}, createAgenteFalso(eventos));
+    const resposta = await app.request(CAMINHO, buildPost(PERGUNTA));
+    expect(await resposta.json()).toMatchObject({ resposta: 'Recomendo o das 16:00.' });
+  });
+
   it('envia só o fim quando o agente conclui sem texto nem etapa', async () => {
     const { app } = createCenario({}, createAgenteFalso([{ resumo: RESUMO }]));
     const resposta = await app.request(CAMINHO, buildPostEmFluxo());
