@@ -228,11 +228,18 @@ _A preencher na Unidade 10 ([#62](https://github.com/isafirmino/agentic-payments
 
 ## 7. Viabilidade econômica
 
-_A preencher na Unidade 11 ([#70](https://github.com/isafirmino/agentic-payments-x402/issues/70))._
+Simulação da rota de bilheteria (0,03 USDC por consulta) na Base Mainnet, em `us-east-1`, com preços de 15/12/2026. Fontes, hipóteses e cálculo: [`docs/viabilidade.md`](docs/viabilidade.md).
 
-- Fontes, região e hipóteses
-- Custos do seller (liquidação, AWS, dados) e do buyer (consultas, inferência, custódia)
-- Receita, custos, resultado e preço de equilíbrio em dois volumes mensais na Base Mainnet
+| | 100 consultas por mês | 10.000 consultas por mês |
+|---|---|---|
+| Receita do seller | US$ 3,00 | US$ 300,00 |
+| Custo do seller (liquidação, AWS, dados) | US$ 5,20 | US$ 34,27 |
+| **Resultado do seller** | **−US$ 2,20** | **+US$ 265,73** |
+| **Preço de equilíbrio por consulta** | **US$ 0,0520** | **US$ 0,0034** |
+| Custo do buyer (consultas, inferência, custódia e AWS) | US$ 7,76 | US$ 676,96 |
+| Custo do buyer por roteiro | US$ 0,0776 | US$ 0,0677 |
+
+O seller deixa de ter prejuízo a partir de 179 consultas por mês. No buyer, o modelo custa mais do que a consulta.
 
 ## 8. KPI
 
