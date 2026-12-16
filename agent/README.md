@@ -225,3 +225,16 @@ docker run --rm --network host \
 ```
 
 A credencial é copiada uma vez e não se renova: quando expirar, recrie o container. O comando exige bash ou zsh. Com `--network host`, o container usa direto a porta 8080 do host; `APP_HOST=127.0.0.1` impede que ela fique aberta para a rede. O container não confere a credencial como o chat faz: aqui ela vem só do perfil do agente, e no AgentCore vem da role do runtime. O deploy no AgentCore fica para a Unidade 9 ([ADR 0013](../docs/adr/0013-separar-agente-e-buyer-por-contrato-http.md)).
+
+## Medir o KPI
+
+Compara o agente com as estratégias "só agenda" e "sempre tudo" em 20 casos ([ADR 0024](../docs/adr/0024-medir-o-kpi-com-pagamento-simulado.md)). Usa o modelo real no Bedrock; o pagamento é simulado.
+
+1. Na pasta `seller/`, rode `npm ci`.
+2. Na pasta `agent/`, com um perfil da AWS que possa invocar o modelo:
+
+   ```sh
+   AWS_PROFILE=<perfil> uv run python -m kpi.medir
+   ```
+
+O resultado vai para `docs/kpi/resultado.md`. Os casos estão em `kpi/casos.py`.
