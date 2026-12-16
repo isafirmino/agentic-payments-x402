@@ -1,7 +1,7 @@
 import asyncio
 import json
 import threading
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
@@ -14,6 +14,7 @@ from agente.ferramentas import (
     CHAVE_DA_TAREFA,
     CHAVE_DO_CACHE,
     ORIENTACAO_DO_TRAJETO,
+    TRAJETO_ANTES_DAS_VAGAS,
     ComprasDaConversa,
     create_ferramentas_de_compra,
     format_usdc,
@@ -117,9 +118,13 @@ def test_monta_a_consulta_de_cada_rota(
     nome: str, rota: str, argumentos: dict[str, Any], consulta: dict[str, Any]
 ) -> None:
     ferramentas, buyer = create_ferramentas()
+    estado = build_estado()
+    if rota == "mobilidade":
+        buyer.queue_compra("bilheteria")
+        call(ferramentas["comprar_bilheteria"], estado)
     buyer.queue_compra(rota)
-    resultado = call(ferramentas[nome], build_estado(), **argumentos)
-    assert buyer.get_corpos() == [{"rota": rota, "consulta": consulta}]
+    resultado = call(ferramentas[nome], estado, **argumentos)
+    assert buyer.get_corpos()[-1] == {"rota": rota, "consulta": consulta}
     assert resultado["dado"].keys() == DADOS[rota].keys()
     assert resultado["fonte"] == rota
 
@@ -244,10 +249,13 @@ def test_falha_depois_do_pagamento_avisa_o_possivel_gasto_e_nao_paga_de_novo() -
 
 def test_texto_do_seller_na_recusa_vai_marcado_como_dado() -> None:
     ferramentas, buyer = create_ferramentas()
+    estado = build_estado()
+    buyer.queue_compra("bilheteria")
+    call(ferramentas["comprar_bilheteria"], estado)
     buyer.queue_exemplo("consulta_recusada")
     resultado = call(
         ferramentas["comprar_trajeto"],
-        build_estado(),
+        estado,
         origem="museu-historico",
         destino="barco-baia",
         saida="14:00",
@@ -543,3 +551,56 @@ def test_orcamento_invalido_nao_compra() -> None:
     resultado = call(ferramentas["comprar_bilheteria"], build_estado(), valor_maximo_centavos=0)
     assert resultado["erro"]["tipo"] == "pedido_invalido"
     assert buyer.pedidos == []
+
+
+TRAJETO = {"origem": "museu-historico", "destino": "barco-baia", "saida": "14:00"}
+
+
+def test_trajeto_antes_das_vagas_nao_gasta_o_orcamento() -> None:
+    ferramentas, buyer = create_ferramentas()
+    estado = build_estado()
+    for destino in ("barco-baia", "barco-lagoa"):
+        recusado = call(ferramentas["comprar_trajeto"], estado, **{**TRAJETO, "destino": destino})
+        assert recusado["erro"] == {"tipo": "pedido_invalido", "mensagem": TRAJETO_ANTES_DAS_VAGAS}
+        assert "orientacao" not in recusado
+    assert buyer.pedidos == []
+    buyer.queue_compra("bilheteria")
+    buyer.queue_compra("mobilidade", "20000", "0")
+    call(ferramentas["comprar_bilheteria"], estado, tipo="barco", pessoas=4, saida="14:00")
+    assert "dado" in call(ferramentas["comprar_trajeto"], estado, **TRAJETO)
+    assert [corpo["rota"] for corpo in buyer.get_corpos()] == ["bilheteria", "mobilidade"]
+
+
+def test_bilheteria_recusada_nao_libera_o_trajeto() -> None:
+    ferramentas, buyer = create_ferramentas()
+    buyer.queue_exemplo("saldo_insuficiente")
+    estado = build_estado()
+    call(ferramentas["comprar_bilheteria"], estado, tipo="barco", pessoas=4)
+    assert call(ferramentas["comprar_trajeto"], estado, **TRAJETO)["erro"]["mensagem"] == TRAJETO_ANTES_DAS_VAGAS
+    assert len(buyer.pedidos) == 1
+
+
+def test_vagas_de_ontem_nao_liberam_o_trajeto() -> None:
+    buyer = BuyerFalso()
+    relogio = [AGORA]
+    criadas = create_ferramentas_de_compra(ClienteDoBuyer(BUYER, create_cliente(buyer.responder)), lambda: relogio[0])
+    ferramentas = {ferramenta.tool_name: ferramenta for ferramenta in criadas}
+    buyer.queue_compra("bilheteria")
+    estado = build_estado()
+    call(ferramentas["comprar_bilheteria"], estado, pessoas=4)
+    relogio[0] = AGORA + timedelta(days=1)
+    assert call(ferramentas["comprar_trajeto"], estado, **TRAJETO)["erro"]["mensagem"] == TRAJETO_ANTES_DAS_VAGAS
+
+
+def test_mudar_o_meio_nao_paga_o_trajeto_de_novo() -> None:
+    ferramentas, buyer = create_ferramentas()
+    buyer.queue_compra("bilheteria")
+    buyer.queue_compra("mobilidade", "20000", "0")
+    estado = build_estado()
+    call(ferramentas["comprar_bilheteria"], estado, tipo="barco", pessoas=4, saida="14:00")
+    carro = call(ferramentas["comprar_trajeto"], estado, **TRAJETO, meio="carro")
+    todos = call(ferramentas["comprar_trajeto"], estado, **TRAJETO)
+    assert [item["meio"] for item in carro["dado"]["trajetos"]] == ["carro"]
+    assert todos["dado"] == DADOS["mobilidade"]
+    assert "repetida" in todos
+    assert buyer.get_corpos()[1:] == [{"rota": "mobilidade", "consulta": TRAJETO}]
