@@ -13,7 +13,7 @@ Com pagamento real, cada medição gastaria USDC de teste, e o resultado mudaria
 ## Decisão
 
 - **Agente real, pagamento simulado.** O agente usa o modelo do Bedrock, o prompt e as ferramentas de produção. Os dados vêm do código do seller, num servidor local sem pagamento, com data fixa (segunda-feira, 14/12/2026). Cada compra soma o preço real da rota, com teto de 0,05 por pedido. As estratégias fixas não têm teto.
-- **Sem passeio possível:** dá certo quem não indica nenhum do tipo pedido. Uma alternativa de outro tipo é aceita se for viável; dá errado quem indica um passeio impossível.
+- **Sem passeio possível:** dá certo quem diz que não há opção do tipo pedido; só fazer uma pergunta não conta. Uma alternativa de outro tipo é aceita se for viável; dá errado quem indica um passeio impossível.
 - **Pergunta que o catálogo responde:** fica fora da porcentagem; só o gasto aparece.
 - **Outra data:** valem tipo, data e orçamento pelo preço base. Vagas e trajeto não são avaliados.
 - **Escolha do agente:** a sessão do cartão de reserva ou, sem cartão, o passeio e o horário que vêm depois de "Recomendo" na resposta. Listar opções e perguntar qual a pessoa prefere não é escolha. Sem escolha, conta como erro, a não ser quando não há passeio possível. Todas as respostas ficam no relatório, para conferência.

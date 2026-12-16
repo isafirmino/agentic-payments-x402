@@ -1,3 +1,4 @@
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
@@ -6,6 +7,7 @@ from kpi.casos import HOJE, TETO_UNIDADES, Caso
 from kpi.estrategias import choose_sempre_tudo, choose_so_agenda
 from kpi.mercado import Carteira, Mercado, Sessao
 
+SEM_OPCAO = re.compile(r"\bnão (?:há|dá|tem|temos|existe|consegui)\b|\bnenhum", re.IGNORECASE)
 FALHA = "Falha na resposta"
 
 PerguntarAoAgente = Callable[[Mercado, Caso, Carteira], RespostaDoAgente]
@@ -53,6 +55,8 @@ def measure_caso(mercado: Mercado, caso: Caso, perguntar: PerguntarAoAgente) -> 
     try:
         resposta = perguntar(mercado, caso, do_agente)
         agente = build_resultado(resposta.escolha, do_agente)
+        if agente.deu_certo and resposta.escolha is None and not SEM_OPCAO.search(resposta.texto):
+            agente = replace(agente, deu_certo=False)
     except Exception as erro:
         resposta = RespostaDoAgente(f"{FALHA}: {type(erro).__name__}.", None)
         certo = False if caso.is_roteiro else None

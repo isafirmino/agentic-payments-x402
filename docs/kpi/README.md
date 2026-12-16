@@ -8,6 +8,7 @@ Método: [ADR 0024](../adr/0024-medir-o-kpi-com-pagamento-simulado.md). Casos: [
 | 1ª, mesmas respostas com a régua corrigida                              | 44%       | 100%        | 78% (14 de 18)     | 0,74            |
 | [2ª](medicao-2.md), depois das correções (`53920d4`)                    | 44%       | 100%        | **94% (17 de 18)** | 0,72            |
 | [3ª](medicao-3.md), depois de corrigir os textos e o cartão (`a58d66e`) | 44%       | 100%        | 83% (15 de 18)     | 0,65            |
+| [4ª](medicao-4.md), três rodadas (`9c14759`), régua corrigida           | 44%       | 100%        | **85% (46 de 54)** | 0,61 por rodada |
 
 ## O que a primeira medição mostrou
 
@@ -51,6 +52,18 @@ A nota caiu de 94% para 83%. As vagas inventadas sumiram, e o cartão passou de 
 Correções: o valor máximo do viajante vira filtro do código, o cartão acompanha a recomendação do texto, e o trajeto aceita o nome do lugar e, se recusado, devolve a lista de lugares.
 
 Uma rodada só oscila demais para julgar o agente. A partir da quarta medição, são três rodadas, e o número que vale é a média delas.
+
+## Resultado que vale: quarta medição
+
+Em três rodadas dos 20 casos, o agente acertou **85%** (46 de 54), contra 44% de "só agenda", e gastou **metade** de "sempre tudo" (0,61 contra 1,22 por rodada).
+
+O relatório gerado traz 47 de 54 (87%). Na rodada 2, caso 20, o agente só perguntou o tamanho do grupo, que já tinha sido dito, e a régua contou como acerto. Pela regra, acerta quem diz que não há opção; a régua foi corrigida, e o número passou a 46.
+
+- **Erros que se repetiram nas três rodadas:** no caso 5, pergunta qual museu a pessoa prefere; no 9, pergunta qual das duas trilhas. Nos dois, devia conferir as vagas e recomendar.
+- **Erro grave, uma vez em 60 respostas:** na rodada 1, caso 20, recomendou a sessão das 14:00 dizendo que o grupo chegaria às 14:05, "com folga". O código não mostrou o cartão, então a reserva não seria possível.
+- **Hora de chegada trocada:** no caso 18, informou 13:50 para o city tour; o certo é 13:20. A recomendação continua válida.
+- **Cartão de reserva:** nenhum cartão diferente do texto ou acima do valor pedido. Nas alternativas de outro tipo (casos 18 e 19), o cartão não apareceu.
+- Nenhuma quantidade de vagas inventada.
 
 ## Limite desta comparação
 

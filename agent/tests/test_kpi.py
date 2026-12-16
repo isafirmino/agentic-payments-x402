@@ -188,6 +188,7 @@ def test_agente_sem_cartao_so_acerta_quando_nao_recomenda(mercado: Mercado) -> N
 
     assert perguntar("Hoje não há mais opção.") is True
     assert perguntar("Recomendo o passeio das 16:00.") is False
+    assert perguntar("Vocês são nove, certo?") is False
 
 
 def test_le_do_texto_a_escolha_para_outra_data(mercado: Mercado) -> None:
