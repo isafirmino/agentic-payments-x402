@@ -329,6 +329,28 @@ describe('Fluxo principal completo do frontend', () => {
     expect(enviar.mock.calls[2]?.[1].method).toBe('GET');
   });
 
+  it('mantém a resposta escrita antes do cartão quando nada vem depois', async () => {
+    const user = userEvent.setup();
+    const fluxo = createFluxoAberto();
+    const enviar = vi
+      .fn<FetchHttp>()
+      .mockResolvedValueOnce(createJsonResponse(RESUMO_VAZIO, 201))
+      .mockResolvedValueOnce(fluxo.resposta);
+    await renderLogado(enviar);
+    await user.type(screen.getByLabelText('Descreva seu pedido de roteiro'), 'Barco hoje?');
+    await user.click(screen.getByRole('button', { name: 'Enviar pedido' }));
+
+    fluxo.sendEvento({ texto: 'Vou ver as vagas.' });
+    fluxo.sendEvento({ etapa: ETAPA });
+    fluxo.sendEvento({ texto: 'Recomendo o das 16:00.' });
+    fluxo.sendEvento({ etapa: { ...ETAPA, id: 2, acao: 'indicacao', consulta: {} } });
+    fluxo.sendEvento({ fim: { erro: null, resumo: RESUMO_VAZIO } });
+    fluxo.close();
+
+    expect(await screen.findByText('Recomendo o das 16:00.')).toBeInTheDocument();
+    expect(screen.queryByText(/Vou ver as vagas/)).not.toBeInTheDocument();
+  });
+
   it('ignora o que chega depois de sair no meio da resposta', async () => {
     const user = userEvent.setup();
     const fluxo = createFluxoAberto();

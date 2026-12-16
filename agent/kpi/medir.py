@@ -15,7 +15,7 @@ from agente.conversa import create_modelo
 from agente.credencial import CredencialRecusadaError, create_sessao
 from kpi.agente_medido import ask_agente
 from kpi.casos import CASOS, FUSO_FIXO, HOJE
-from kpi.medicao import Medida, measure_caso
+from kpi.medicao import FALHA, Medida, measure_caso
 from kpi.mercado import SELLER, Mercado, MercadoError
 from kpi.relatorio import build_relatorio, build_resumo
 
@@ -67,12 +67,12 @@ def main() -> int:
                 medida = measure_caso(mercado, caso, lambda *pedido: ask_agente(modelo, *pedido))
                 medidas.append(medida)
                 sys.stdout.write(f"caso {caso.numero} de {len(CASOS)} medido\n")
-                if medida.texto.startswith("Falha na resposta"):
-                    sys.stdout.write(f"  {medida.texto}\n")
+                if medida.resposta.texto.startswith(FALHA):
+                    sys.stdout.write(f"  {medida.resposta.texto}\n")
     except (ConfigInvalidaError, CredencialRecusadaError, MercadoError) as erro:
         sys.stderr.write(f"{erro}\n")
         return 1
-    if all(medida.texto.startswith("Falha na resposta") for medida in medidas):
+    if all(medida.resposta.texto.startswith(FALHA) for medida in medidas):
         sys.stderr.write("O agente falhou em todos os casos; o relatório não foi gravado. Confira o login da AWS.\n")
         return 1
     medido_em = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")

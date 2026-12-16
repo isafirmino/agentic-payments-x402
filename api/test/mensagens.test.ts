@@ -417,6 +417,17 @@ describe('resposta em fluxo', () => {
     expect(await resposta.json()).toMatchObject({ resposta: 'Recomendo o das 16:00.' });
   });
 
+  it.each([
+    ['usa o texto escrito antes do cartão quando nada vem depois', [], 'Recomendo o das 16:00.'],
+    ['prefere o texto escrito depois do cartão', ['O das 17:30.'], 'O das 17:30.'],
+  ])('%s', async (_caso, depois, esperada) => {
+    const cartao = { id: 2, acao: 'indicacao', situacao: 'iniciada', consulta: {} };
+    const eventos = ['Recomendo o das 16:00.', { etapa: cartao }, ...depois, { resumo: RESUMO }];
+    const { app } = createCenario({}, createAgenteFalso(eventos));
+    const resposta = await app.request(CAMINHO, buildPost(PERGUNTA));
+    expect(await resposta.json()).toMatchObject({ resposta: esperada });
+  });
+
   it('envia só o fim quando o agente conclui sem texto nem etapa', async () => {
     const { app } = createCenario({}, createAgenteFalso([{ resumo: RESUMO }]));
     const resposta = await app.request(CAMINHO, buildPostEmFluxo());

@@ -14,14 +14,15 @@ from kpi.casos import FUSO_FIXO, HOJE, SALDO_CENTAVOS, Caso
 from kpi.mercado import BUYER, SELLER, Carteira, Mercado, ServicosSimulados, Sessao
 
 HORARIO = re.compile(r"\b([01]?\d|2[0-3])(?::|h)([0-5]\d)?\b")
-RECOMENDACAO = re.compile(r"\brecomend", re.IGNORECASE)
+RECOMENDACAO = re.compile(r"(?<!não )\brecomend(?:o|amos)\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
 class RespostaDoAgente:
     texto: str
     escolha: Sessao | None
-    indicou_fora_do_cartao: bool = False
+    cartao: bool = False
+    passos: tuple[str, ...] = ()
 
 
 def build_relogio(caso: Caso) -> Callable[[], datetime]:
@@ -29,54 +30,66 @@ def build_relogio(caso: Caso) -> Callable[[], datetime]:
     return lambda: instante
 
 
-async def read_texto(modelo: Model, mercado: Mercado, caso: Caso, carteira: Carteira, conversa: Conversa) -> str:
+async def read_texto(
+    modelo: Model, mercado: Mercado, caso: Caso, carteira: Carteira, conversa: Conversa
+) -> tuple[str, tuple[str, ...]]:
     relogio = build_relogio(caso)
     config = Config(regiao=REGIAO, modelo="kpi", url_do_seller=SELLER, url_do_buyer=BUYER)
     servicos = ServicosSimulados(mercado, carteira)
-    texto = ""
+    texto, antes_do_cartao = "", ""
+    passos: list[str] = []
     with httpx.Client(transport=httpx.MockTransport(servicos.responder)) as cliente:
         agente = create_agente(modelo, create_ferramentas(config, cliente, relogio))
         async for trecho in stream_turno(agente, conversa, caso.pedido, relogio):
             if isinstance(trecho, str):
                 texto += trecho
             elif trecho["situacao"] == "iniciada":
+                antes_do_cartao = (texto or antes_do_cartao) if trecho["acao"] == "indicacao" else ""
                 texto = ""
-    return texto.strip()
+            else:
+                passos.append(f"{trecho['acao']} ({trecho['situacao']})")
+    return (texto.strip() or antes_do_cartao.strip()), tuple(passos)
 
 
-def find_sessao_no_texto(texto: str, sessoes: list[Sessao]) -> Sessao | None:
-    minusculo = texto.lower()
+def find_recomendacao(texto: str, sessoes: list[Sessao], tipo: str | None) -> Sessao | None:
+    inicio = RECOMENDACAO.search(texto)
+    if inicio is None:
+        return None
+    trecho = texto[inicio.start() :]
+    minusculo = trecho.lower()
     posicoes = {
-        sessao.nome: minusculo.find(sessao.nome.lower()) for sessao in sessoes if sessao.nome.lower() in minusculo
+        sessao.atracao: minusculo.find(sessao.nome.lower()) for sessao in sessoes if sessao.nome.lower() in minusculo
     }
-    if not posicoes:
+    atracao = min(posicoes, key=lambda chave: posicoes[chave], default=None)
+    horario = HORARIO.search(trecho, posicoes[atracao]) if atracao is not None else None
+    horario = horario or HORARIO.search(trecho)
+    if horario is None:
         return None
-    nome = min(posicoes, key=lambda chave: posicoes[chave])
-    achado = HORARIO.search(texto, posicoes[nome]) or HORARIO.search(texto)
-    if achado is None:
-        return None
-    horario = f"{int(achado[1]):02d}:{achado[2] or '00'}"
-    return next((sessao for sessao in sessoes if sessao.nome == nome and sessao.horario == horario), None)
+    inicio_da_sessao = f"{int(horario[1]):02d}:{horario[2] or '00'}"
+    achadas = [
+        sessao
+        for sessao in sessoes
+        if sessao.horario == inicio_da_sessao
+        and (sessao.atracao == atracao if atracao is not None else sessao.tipo == tipo)
+    ]
+    return achadas[0] if len(achadas) == 1 else None
 
 
-def find_escolha(caso: Caso, texto: str, conversa: Conversa, mercado: Mercado) -> RespostaDoAgente:
+def find_escolha(caso: Caso, texto: str, conversa: Conversa, mercado: Mercado) -> Sessao | None:
     if not caso.is_roteiro:
-        return RespostaDoAgente(texto, None)
-    if caso.data != HOJE:
-        return RespostaDoAgente(texto, find_sessao_no_texto(texto, mercado.list_agenda(caso.data)))
+        return None
+    sessoes = mercado.list_bilheteria() if caso.data == HOJE else mercado.list_agenda(caso.data)
     oferta = conversa.passeio.oferta
     if oferta is None:
-        return RespostaDoAgente(texto, None, bool(RECOMENDACAO.search(texto)) and "amanhã" not in texto.lower())
-    escolha = next(
-        sessao
-        for sessao in mercado.list_bilheteria()
-        if sessao.atracao == oferta["atracao"] and sessao.horario == oferta["horario"]
+        return find_recomendacao(texto, sessoes, caso.tipo)
+    return next(
+        sessao for sessao in sessoes if (sessao.atracao, sessao.horario) == (oferta["atracao"], oferta["horario"])
     )
-    return RespostaDoAgente(texto, escolha)
 
 
 def ask_agente(modelo: Model, mercado: Mercado, caso: Caso, carteira: Carteira) -> RespostaDoAgente:
     conversa = Conversa(str(uuid4()))
     conversa.passeio.saldo_centavos = SALDO_CENTAVOS
-    texto = asyncio.run(read_texto(modelo, mercado, caso, carteira, conversa))
-    return find_escolha(caso, texto, conversa, mercado)
+    texto, passos = asyncio.run(read_texto(modelo, mercado, caso, carteira, conversa))
+    escolha = find_escolha(caso, texto, conversa, mercado)
+    return RespostaDoAgente(texto, escolha, conversa.passeio.oferta is not None, passos)

@@ -5,7 +5,7 @@ Grupo = Literal["agenda basta", "precisa da bilheteria", "precisa do trajeto", "
 
 HOJE = "2026-12-14"
 FUSO_FIXO = "-03:00"
-SALDO_CENTAVOS = 100_000
+SALDO_CENTAVOS = 1_000_000
 TETO_UNIDADES = 50_000
 
 

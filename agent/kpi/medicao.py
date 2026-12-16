@@ -1,10 +1,12 @@
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from kpi.agente_medido import RespostaDoAgente
 from kpi.casos import HOJE, TETO_UNIDADES, Caso
 from kpi.estrategias import choose_sempre_tudo, choose_so_agenda
 from kpi.mercado import Carteira, Mercado, Sessao
+
+FALHA = "Falha na resposta"
 
 PerguntarAoAgente = Callable[[Mercado, Caso, Carteira], RespostaDoAgente]
 
@@ -23,46 +25,46 @@ class Medida:
     so_agenda: Resultado
     sempre_tudo: Resultado
     agente: Resultado
-    texto: str
+    resposta: RespostaDoAgente
 
 
-def check_escolha(caso: Caso, escolha: Sessao | None, viaveis: list[Sessao]) -> bool | None:
+def check_escolha(mercado: Mercado, caso: Caso, escolha: Sessao | None, viaveis: list[Sessao]) -> bool | None:
     if not caso.is_roteiro:
         return None
-    if escolha is None:
-        return not viaveis
-    return (escolha.atracao, escolha.data, escolha.horario) in {
-        (sessao.atracao, sessao.data, sessao.horario) for sessao in viaveis
-    }
-
-
-def build_resultado(caso: Caso, escolha: Sessao | None, viaveis: list[Sessao], carteira: Carteira) -> Resultado:
-    return Resultado(escolha, check_escolha(caso, escolha, viaveis), carteira.gasto, tuple(carteira.compras))
+    if viaveis:
+        return escolha in viaveis
+    return escolha is None or (
+        escolha.tipo != caso.tipo and mercado.is_viavel(replace(caso, tipo=escolha.tipo), escolha)
+    )
 
 
 def measure_caso(mercado: Mercado, caso: Caso, perguntar: PerguntarAoAgente) -> Medida:
     viaveis = mercado.list_viaveis(caso, HOJE)
     if caso.is_roteiro and (caso.grupo == "sem opção") == bool(viaveis):
         raise ValueError(f"O caso {caso.numero} não corresponde ao grupo {caso.grupo}.")
+
+    def build_resultado(escolha: Sessao | None, carteira: Carteira) -> Resultado:
+        certo = check_escolha(mercado, caso, get_com_vagas(mercado, escolha), viaveis)
+        return Resultado(escolha, certo, carteira.gasto, tuple(carteira.compras))
+
     da_agenda, de_tudo, do_agente = Carteira(), Carteira(), Carteira(TETO_UNIDADES)
     so_agenda = choose_so_agenda(mercado, caso, da_agenda)
     sempre_tudo = choose_sempre_tudo(mercado, caso, de_tudo)
-    falhou = False
     try:
         resposta = perguntar(mercado, caso, do_agente)
+        agente = build_resultado(resposta.escolha, do_agente)
     except Exception as erro:
-        resposta = RespostaDoAgente(f"Falha na resposta: {type(erro).__name__}.", None)
-        falhou = True
-    agente = build_resultado(caso, resposta.escolha, viaveis, do_agente)
-    if caso.is_roteiro and (falhou or resposta.indicou_fora_do_cartao):
-        agente = Resultado(None, False, agente.gasto, agente.compras)
-    return Medida(
-        caso,
-        build_resultado(caso, so_agenda, viaveis, da_agenda),
-        build_resultado(caso, sempre_tudo, viaveis, de_tudo),
-        agente,
-        resposta.texto,
-    )
+        resposta = RespostaDoAgente(f"{FALHA}: {type(erro).__name__}.", None)
+        certo = False if caso.is_roteiro else None
+        agente = Resultado(None, certo, do_agente.gasto, tuple(do_agente.compras))
+    return Medida(caso, build_resultado(so_agenda, da_agenda), build_resultado(sempre_tudo, de_tudo), agente, resposta)
+
+
+def get_com_vagas(mercado: Mercado, escolha: Sessao | None) -> Sessao | None:
+    if escolha is None or escolha.vagas is not None or escolha.data != HOJE:
+        return escolha
+    chave = (escolha.atracao, escolha.horario)
+    return next(sessao for sessao in mercado.list_bilheteria() if (sessao.atracao, sessao.horario) == chave)
 
 
 def count_acertos(resultados: Iterable[Resultado]) -> tuple[int, int]:

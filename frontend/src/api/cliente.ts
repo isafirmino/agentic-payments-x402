@@ -352,6 +352,7 @@ async function readFluxo(
   const decodificador = new TextDecoder();
   let pendente = '';
   let texto = '';
+  let textoAntesDoCartao = '';
   let etapas: readonly EtapaDoAgente[] = [];
   const desfecho: { resultado: ResultadoDaMensagem | null } = { resultado: null };
 
@@ -365,6 +366,7 @@ async function readFluxo(
     } else if ('etapa' in evento) {
       etapas = replaceEtapa(etapas, evento.etapa);
       if (evento.etapa.situacao === 'iniciada') {
+        textoAntesDoCartao = evento.etapa.acao === 'indicacao' ? texto || textoAntesDoCartao : '';
         texto = '';
       }
     } else {
@@ -375,7 +377,7 @@ async function readFluxo(
           ? {
               ok: true,
               resposta: {
-                resposta: cleanTexto(texto),
+                resposta: cleanTexto(texto.trim() === '' ? textoAntesDoCartao : texto),
                 resumo: limpo,
                 ...(oferta === undefined ? {} : { oferta }),
               },

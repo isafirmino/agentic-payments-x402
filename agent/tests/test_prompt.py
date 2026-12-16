@@ -98,6 +98,11 @@ def test_pesquisa_todos_os_passeios_sem_perguntar_o_tipo() -> None:
     assert "ofereça no máximo três passeios" in PROMPT
 
 
+def test_recomenda_em_vez_de_devolver_a_pergunta() -> None:
+    assert "recomende-a, sem devolver a escolha em forma de pergunta" in PROMPT
+    assert "só recomende sessão que caiba nesse valor" in PROMPT
+
+
 def test_atracao_serve_como_lugar_de_saida() -> None:
     assert "qualquer lugar do catálogo, inclusive uma atração" in PROMPT
     assert "use esse lugar: não pergunte de novo nem peça confirmação" in PROMPT
