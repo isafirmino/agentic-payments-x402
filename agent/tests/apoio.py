@@ -65,6 +65,10 @@ class ModeloRoteiro(Model):
         yield {"messageStart": {"role": "assistant"}}
         if "ferramenta" in resposta:
             self.contador += 1
+            if "texto" in resposta:
+                yield {"contentBlockStart": {"start": {}}}
+                yield {"contentBlockDelta": {"delta": {"text": resposta["texto"]}}}
+                yield {"contentBlockStop": {}}
             yield {
                 "contentBlockStart": {
                     "start": {"toolUse": {"name": resposta["ferramenta"], "toolUseId": f"uso_{self.contador}"}}

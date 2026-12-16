@@ -125,6 +125,7 @@ class LeitorDoFluxo {
   private pendente = '';
   private tamanho = 0;
   private resposta = '';
+  private respostaAntesDoCartao = '';
   private resumo: ResumoDaTarefa | null | undefined;
   private oferta: OfertaDoAgente | undefined;
   private falha: MotivoDaFalhaDoAgente | undefined;
@@ -156,7 +157,7 @@ class LeitorDoFluxo {
       ? falhar('resposta_invalida')
       : {
           ok: true,
-          resposta: this.resposta,
+          resposta: this.resposta.trim() === '' ? this.respostaAntesDoCartao : this.resposta,
           resumo: this.resumo,
           ...(this.oferta === undefined ? {} : { oferta: this.oferta }),
         };
@@ -174,6 +175,8 @@ class LeitorDoFluxo {
       this.sendParcial({ texto: evento.data });
     } else if ('etapa' in evento.data) {
       if (evento.data.etapa.situacao === 'iniciada') {
+        this.respostaAntesDoCartao =
+          evento.data.etapa.acao === 'indicacao' ? this.resposta || this.respostaAntesDoCartao : '';
         this.resposta = '';
       }
       this.sendParcial({ etapa: evento.data.etapa });

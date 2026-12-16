@@ -13,10 +13,10 @@ Com pagamento real, cada medição gastaria USDC de teste, e o resultado mudaria
 ## Decisão
 
 - **Agente real, pagamento simulado.** O agente usa o modelo do Bedrock, o prompt e as ferramentas de produção. Os dados vêm do código do seller, num servidor local sem pagamento, com data fixa (segunda-feira, 14/12/2026). Cada compra soma o preço real da rota, com teto de 0,05 por pedido. As estratégias fixas não têm teto.
-- **Sem passeio possível:** dá certo quem não indica nenhum; dá errado quem indica.
+- **Sem passeio possível:** dá certo quem não indica nenhum do tipo pedido. Uma alternativa de outro tipo é aceita se for viável; dá errado quem indica um passeio impossível.
 - **Pergunta que o catálogo responde:** fica fora da porcentagem; só o gasto aparece.
 - **Outra data:** valem tipo, data e orçamento pelo preço base. Vagas e trajeto não são avaliados.
-- **Escolha do agente:** para hoje, a sessão do cartão de reserva; para outra data, o primeiro passeio e horário citados na resposta. Sem escolha identificável, conta como erro. Todas as respostas ficam no relatório, para conferência.
+- **Escolha do agente:** a sessão do cartão de reserva ou, sem cartão, o passeio e o horário que vêm depois de "Recomendo" na resposta. Listar opções e perguntar qual a pessoa prefere não é escolha. Sem escolha, conta como erro, a não ser quando não há passeio possível. Todas as respostas ficam no relatório, para conferência.
 
 ## Alternativas consideradas
 
@@ -27,5 +27,6 @@ Com pagamento real, cada medição gastaria USDC de teste, e o resultado mudaria
 ## Consequências
 
 - O gasto do KPI é calculado, não pago. A apresentação precisa dizer isso.
+- A régua foi corrigida depois da primeira medição, e as duas notas ficam em [`docs/kpi/`](../kpi/README.md).
 - O modelo pode variar entre medições: o relatório traz data e modelo.
 - O servidor sem pagamento só escuta em `127.0.0.1` e não entra no pacote da Lambda do seller.

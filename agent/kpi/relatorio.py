@@ -69,7 +69,15 @@ def build_relatorio(medidas: list[Medida], modelo: str, medido_em: str) -> str:
     ]
     linhas += ["", "## Respostas do agente", ""]
     for medida in medidas:
-        compras = ", ".join(medida.agente.compras) or "nenhuma"
-        citacao = "\n".join(f"> {linha}".rstrip() for linha in medida.texto.splitlines()) or "> (sem texto)"
-        linhas += [f"### Caso {medida.caso.numero}", "", f"Compras: {compras}.", "", citacao, ""]
+        passos = ", ".join(medida.resposta.passos) or "nenhum"
+        cartao = "sim" if medida.resposta.cartao else "não"
+        citacao = "\n".join(f"> {linha}".rstrip() for linha in medida.resposta.texto.splitlines()) or "> (sem texto)"
+        linhas += [
+            f"### Caso {medida.caso.numero}",
+            "",
+            f"Passos: {passos}. Cartão de reserva: {cartao}.",
+            "",
+            citacao,
+            "",
+        ]
     return "\n".join(linhas).rstrip() + "\n"

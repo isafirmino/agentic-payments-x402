@@ -9,6 +9,10 @@ from agente.dados import Meio
 FUSO_DO_DESTINO = "America/Sao_Paulo"
 FOLGA_SEM_TRAJETO_EM_MINUTOS = 120
 MINUTOS_DO_DIA = 24 * 60
+LEMBRETE_DO_CARTAO = (
+    "Se for recomendar uma sessão de hoje, chame indicar_passeio com ela antes de escrever; se der sessao_invalida, "
+    "chame de novo com a sessão que você escolher no lugar."
+)
 CHAVE_DA_REGRA = "regraDeHorario"
 ERROS_SEM_CONSULTA = {"pedido_invalido", "consulta_recusada", "sem_tarefa", "compra_em_andamento"}
 NOMES_DOS_MEIOS: dict[Meio, str] = {"carro": "de carro", "onibus": "de ônibus", "a-pe": "a pé"}
@@ -54,7 +58,17 @@ def describe_regra_com_trajeto(trajetos: list[dict[str, Any]], destino: str, sai
     )
     return (
         f"Para {destino}: {por_meio}. Não ofereça as que começam antes das {format_horario(chegadas[0][0])}: "
-        f"não dá tempo {alcance}."
+        f"não dá tempo {alcance}.{describe_outras_atracoes(inicio)} {LEMBRETE_DO_CARTAO}"
+    )
+
+
+def describe_outras_atracoes(partida: int) -> str:
+    limite = partida + FOLGA_SEM_TRAJETO_EM_MINUTOS
+    if limite >= MINUTOS_DO_DIA:
+        return ""
+    return (
+        f" Nas outras atrações, dá tempo para as sessões que começam às {format_horario(limite)} ou depois: "
+        "pode recomendá-las sem comprar outro trajeto."
     )
 
 
@@ -71,7 +85,8 @@ def describe_regra_sem_trajeto(destino: str, saida: str) -> str:
     horario = format_horario(limite)
     return (
         f"O trajeto até {destino} não foi confirmado. Para esse destino, recomende só sessão com vagas que comece "
-        f"às {horario} ou depois. Sobre as que começam entre {saida} e {horario}, {nao_confirmadas}"
+        f"às {horario} ou depois. Sobre as que começam entre {saida} e {horario}, {nao_confirmadas} "
+        f"{LEMBRETE_DO_CARTAO}"
     )
 
 
@@ -144,7 +159,10 @@ def describe_regra_da_bilheteria(sessoes: list[tuple[int, str]], partida: int, s
             "perguntar se o viajante quer. A origem é o lugar de onde o viajante disse que sai, mesmo que seja uma "
             "atração; só pergunte se ele não disse."
         )
-    return f"{regra} Todas começam 2 horas ou mais depois da saída: dá tempo, e o trajeto não é necessário."
+    return (
+        f"{regra} Todas começam 2 horas ou mais depois da saída: dá tempo, e o trajeto não é necessário. "
+        f"{LEMBRETE_DO_CARTAO}"
+    )
 
 
 def add_regra_da_bilheteria(

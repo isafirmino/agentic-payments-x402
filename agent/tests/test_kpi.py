@@ -1,4 +1,5 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
@@ -6,7 +7,7 @@ from typing import Any
 import httpx
 import pytest
 
-from kpi.agente_medido import RespostaDoAgente, ask_agente, build_relogio, find_sessao_no_texto
+from kpi.agente_medido import RespostaDoAgente, ask_agente, build_relogio, find_recomendacao
 from kpi.casos import CASOS, HOJE, TETO_UNIDADES, Caso
 from kpi.estrategias import choose_sempre_tudo, choose_so_agenda
 from kpi.medicao import check_escolha, count_acertos, measure_caso
@@ -128,11 +129,18 @@ def test_sempre_tudo_compra_as_tres_mesmo_sem_candidata(mercado: Mercado) -> Non
 
 def test_escolha_certa_depende_de_haver_opcao(mercado: Mercado) -> None:
     certa = get_sessao(mercado, "16:00")
-    assert check_escolha(CASO, certa, [certa]) is True
-    assert check_escolha(CASO, get_sessao(mercado, "14:30"), [certa]) is False
-    assert check_escolha(CASO, None, [certa]) is False
-    assert check_escolha(SEM_OPCAO, None, []) is True
-    assert check_escolha(CATALOGO, None, []) is None
+    assert check_escolha(mercado, CASO, certa, [certa]) is True
+    assert check_escolha(mercado, CASO, get_sessao(mercado, "14:30"), [certa]) is False
+    assert check_escolha(mercado, CASO, None, [certa]) is False
+    assert check_escolha(mercado, SEM_OPCAO, None, []) is True
+    assert check_escolha(mercado, SEM_OPCAO, certa, []) is False
+    assert check_escolha(mercado, CATALOGO, None, []) is None
+
+
+def test_sem_opcao_aceita_alternativa_de_outro_tipo_so_se_ela_for_viavel(mercado: Mercado) -> None:
+    sem_museu = replace(SEM_OPCAO, tipo="museu", pessoas=4)
+    assert check_escolha(mercado, sem_museu, get_sessao(mercado, "16:00"), []) is True
+    assert check_escolha(mercado, sem_museu, get_sessao(mercado, "14:30"), []) is False
 
 
 def test_mede_o_agente_com_as_ferramentas_reais(mercado: Mercado) -> None:
@@ -143,6 +151,26 @@ def test_mede_o_agente_com_as_ferramentas_reais(mercado: Mercado) -> None:
     assert medida.agente.compras == ("bilheteria", "mobilidade")
     assert medida.so_agenda.deu_certo is False
     assert medida.sempre_tudo.deu_certo is True
+
+
+def test_usa_o_texto_escrito_antes_do_cartao(mercado: Mercado) -> None:
+    modelo = create_modelo_da_compra_util()
+    modelo.respostas[0]["texto"] = "Vou ver as vagas."
+    modelo.respostas[-2]["texto"] = "Recomendo o das 16:00."
+    modelo.respostas[-1] = {"texto": " "}
+    resposta = ask_agente(modelo, mercado, CASO, Carteira(TETO_UNIDADES))
+    assert (resposta.cartao, resposta.texto) == (True, "Recomendo o das 16:00.")
+    assert resposta.passos == ("bilheteria (paga)", "mobilidade (paga)", "indicacao (concluida)")
+
+
+def test_sem_cartao_vale_a_recomendacao_do_texto(mercado: Mercado) -> None:
+    def perguntar(texto: str) -> bool | None:
+        modelo = ModeloRoteiro([{"texto": texto}])
+        return measure_caso(mercado, CASO, lambda *pedido: ask_agente(modelo, *pedido)).agente.deu_certo
+
+    assert perguntar("Recomendo o **Passeio de barco pela baía às 16:00**.") is True
+    assert perguntar("Recomendo o **Passeio de barco pela baía às 14:30**.") is False
+    assert perguntar("Passeio de barco pela baía: 16:00. Qual você prefere?") is False
 
 
 def test_agente_sem_cartao_so_acerta_quando_nao_recomenda(mercado: Mercado) -> None:
@@ -161,9 +189,21 @@ def test_le_do_texto_a_escolha_para_outra_data(mercado: Mercado) -> None:
     assert medida.agente.escolha.horario == "14:30"
     assert medida.agente.deu_certo is True
     sessoes = mercado.list_agenda("2026-12-17")
-    assert find_sessao_no_texto("Às 16:00, vá ao Passeio de barco pela baía.", sessoes) == sessoes[1]
-    for texto in ("Não sei.", "Passeio de barco pela baía", "Passeio de barco pela baía às 12:00"):
-        assert find_sessao_no_texto(texto, sessoes) is None
+    certas = (
+        "Há o das 14:30. Recomendo o horário das 16:00, no Passeio de barco pela baía.",
+        "Recomendamos o horário das 16h.",
+    )
+    for texto in certas:
+        assert find_recomendacao(texto, sessoes, "barco") == sessoes[1]
+    sem_escolha = (
+        "Não sei.",
+        "Passeio de barco pela baía às 16:00",
+        "Não recomendo o Passeio de barco pela baía às 16:00",
+        "Recomendo o Passeio de barco pela baía",
+        "Recomendo o Passeio de barco pela baía às 12:00",
+    )
+    for texto in sem_escolha:
+        assert find_recomendacao(texto, sessoes, "barco") is None
 
 
 def test_pergunta_de_catalogo_fica_fora_do_kpi(mercado: Mercado) -> None:
@@ -179,7 +219,7 @@ def test_falha_do_agente_conta_como_erro(mercado: Mercado) -> None:
 
     medida = measure_caso(mercado, SEM_OPCAO, falhar)
     assert medida.agente.deu_certo is False
-    assert medida.texto == "Falha na resposta: RuntimeError."
+    assert medida.resposta.texto == "Falha na resposta: RuntimeError."
 
 
 def test_caso_fora_do_grupo_declarado_interrompe(mercado: Mercado) -> None:
@@ -198,6 +238,16 @@ def test_compra_simulada_respeita_o_teto_e_repassa_a_recusa(mercado: Mercado) ->
     assert recusada.status_code == 409
     assert json.loads(recusada.read())["erro"]["motivo"] == "saldo_insuficiente"
     assert carteira.gasto == 30_000
+
+
+def test_compras_simultaneas_nao_passam_do_teto(mercado: Mercado) -> None:
+    carteira = Carteira(TETO_UNIDADES)
+    servicos = ServicosSimulados(mercado, carteira)
+    consulta = {"origem": "centro", "destino": "barco-baia", "saida": "14:00"}
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        respostas = list(executor.map(lambda _: servicos.buy("mobilidade", consulta).status_code, range(5)))
+    assert sorted(respostas) == [200, 200, 409, 409, 409]
+    assert carteira.gasto == 40_000
 
 
 def test_relatorio_traz_resumo_casos_e_respostas(mercado: Mercado) -> None:

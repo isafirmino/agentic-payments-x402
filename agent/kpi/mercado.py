@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass, field
+from threading import Lock
 from typing import Any
 from uuid import uuid4
 
@@ -36,13 +37,22 @@ class Sessao:
 class Carteira:
     teto: int | None = None
     compras: list[str] = field(default_factory=list)
+    trava: Lock = field(default_factory=Lock, repr=False)
 
     @property
     def gasto(self) -> int:
         return sum(PRECOS[rota] for rota in self.compras)
 
-    def has_saldo(self, rota: str) -> bool:
-        return self.teto is None or self.gasto + PRECOS[rota] <= self.teto
+    def reserve_compra(self, rota: str) -> bool:
+        with self.trava:
+            if self.teto is not None and self.gasto + PRECOS[rota] > self.teto:
+                return False
+            self.compras.append(rota)
+            return True
+
+    def release_compra(self, rota: str) -> None:
+        with self.trava:
+            self.compras.remove(rota)
 
 
 class Mercado:
@@ -132,7 +142,7 @@ class ServicosSimulados:
         return self.buy(corpo["rota"], corpo["consulta"])
 
     def buy(self, rota: str, consulta: dict[str, Any]) -> httpx.Response:
-        if not self.carteira.has_saldo(rota):
+        if not self.carteira.reserve_compra(rota):
             erro = {
                 "tipo": "orcamento",
                 "motivo": "saldo_insuficiente",
@@ -141,6 +151,7 @@ class ServicosSimulados:
             return build_json(409, {"erro": erro})
         resposta = self.mercado.get_resposta(CAMINHOS[rota], consulta)
         if resposta.status_code != httpx.codes.OK:
+            self.carteira.release_compra(rota)
             erro = {
                 "tipo": "consulta_recusada",
                 "motivo": "parametros",
@@ -148,7 +159,6 @@ class ServicosSimulados:
                 "mensagemDoSeller": resposta.json()["erro"]["mensagem"],
             }
             return build_json(422, {"erro": erro})
-        self.carteira.compras.append(rota)
         compra = {
             "reservaId": str(uuid4()),
             "estado": "confirmada",

@@ -7,6 +7,7 @@ import pytest
 from agente.dados import Meio
 from agente.horario import (
     CHAVE_DA_REGRA,
+    LEMBRETE_DO_CARTAO,
     NOMES_DOS_MEIOS,
     FiltroDaBilheteria,
     add_regra_da_bilheteria,
@@ -40,8 +41,16 @@ def test_com_o_retrato_do_seller_corta_a_sessao_das_14h30() -> None:
     assert get_regra({"dado": DADO}) == (
         "Para barco-baia: de carro, servem as sessões com vagas que começam às 14:45 ou depois; "
         "de ônibus, servem as sessões com vagas que começam às 15:08 ou depois. "
-        "Não ofereça as que começam antes das 14:45: não dá tempo por nenhum meio."
+        "Não ofereça as que começam antes das 14:45: não dá tempo por nenhum meio. "
+        "Nas outras atrações, dá tempo para as sessões que começam às 16:00 ou depois: "
+        f"pode recomendá-las sem comprar outro trajeto. {LEMBRETE_DO_CARTAO}"
     )
+
+
+def test_perto_da_meia_noite_nao_libera_as_outras_atracoes() -> None:
+    regra = get_regra(build_dado(("carro", 45)), saida="22:30") or ""
+    assert "às 23:15 ou depois" in regra
+    assert "outras atrações" not in regra
 
 
 def test_calcula_a_chegada_sem_confiar_na_do_seller_nem_na_ordem() -> None:
@@ -66,7 +75,7 @@ def test_sem_o_trajeto_so_recomenda_sessao_com_2_horas_de_folga(tipo: str) -> No
     assert get_regra({"erro": {"tipo": tipo, "mensagem": "x"}}) == (
         "O trajeto até barco-baia não foi confirmado. Para esse destino, recomende só sessão com vagas que comece "
         "às 16:00 ou depois. Sobre as que começam entre 14:00 e 16:00, diga só que não foi possível confirmar "
-        "se dá tempo. Não as chame de viáveis nem as ofereça como opção."
+        f"se dá tempo. Não as chame de viáveis nem as ofereça como opção. {LEMBRETE_DO_CARTAO}"
     )
 
 
