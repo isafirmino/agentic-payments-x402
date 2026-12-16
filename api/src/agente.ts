@@ -173,6 +173,9 @@ class LeitorDoFluxo {
       this.resposta += evento.data;
       this.sendParcial({ texto: evento.data });
     } else if ('etapa' in evento.data) {
+      if (evento.data.etapa.situacao === 'iniciada') {
+        this.resposta = '';
+      }
       this.sendParcial({ etapa: evento.data.etapa });
     } else if ('oferta' in evento.data) {
       this.oferta = evento.data.oferta;
