@@ -1,0 +1,75 @@
+from collections.abc import Callable
+
+from kpi.casos import HOJE
+from kpi.medicao import Medida, Resultado, count_acertos
+
+ESTRATEGIAS: tuple[tuple[str, Callable[[Medida], Resultado]], ...] = (
+    ("Só agenda", lambda medida: medida.so_agenda),
+    ("Sempre tudo", lambda medida: medida.sempre_tudo),
+    ("Agente", lambda medida: medida.agente),
+)
+
+
+def format_usdc(unidades: int) -> str:
+    return f"{unidades // 1_000_000},{unidades % 1_000_000 // 10_000:02d}"
+
+
+def format_resultado(resultado: Resultado) -> str:
+    if resultado.deu_certo is None:
+        return f"fora do KPI · {format_usdc(resultado.gasto)}"
+    escolha = resultado.escolha
+    descricao = "nenhuma sessão" if escolha is None else f"{escolha.nome}, {escolha.horario}"
+    return f"{'certo' if resultado.deu_certo else 'errado'} · {descricao} · {format_usdc(resultado.gasto)}"
+
+
+def build_linha(celulas: list[str]) -> str:
+    return f"| {' | '.join(celulas)} |"
+
+
+def build_resumo(medidas: list[Medida]) -> list[str]:
+    linhas = [build_linha(["Estratégia", "Roteiros que dão certo", "KPI", "Gasto (USDC)"]), build_linha(["---"] * 4)]
+    for nome, read_resultado in ESTRATEGIAS:
+        resultados = [read_resultado(medida) for medida in medidas]
+        certos, total = count_acertos(resultados)
+        percentual = f"{(certos * 100 + total // 2) // total}%" if total else "sem roteiro"
+        gasto = format_usdc(sum(resultado.gasto for resultado in resultados))
+        linhas.append(build_linha([nome, f"{certos} de {total}", percentual, gasto]))
+    return linhas
+
+
+def build_relatorio(medidas: list[Medida], modelo: str, medido_em: str) -> str:
+    nomes = [nome for nome, _ in ESTRATEGIAS]
+    linhas = [
+        "# Resultado do KPI",
+        "",
+        f"Medido em {medido_em}, com o modelo `{modelo}`. Arquivo gerado por `python -m kpi.medir`; não edite à mão.",
+        "",
+        f"Dados do seller do dia {HOJE}, com pagamento simulado pelos preços reais das rotas. "
+        "O método está no [ADR 0024](../adr/0024-medir-o-kpi-com-pagamento-simulado.md).",
+        "",
+        "## Resumo",
+        "",
+        *build_resumo(medidas),
+        "",
+        "## Casos",
+        "",
+        build_linha(["Nº", "Grupo", "Pedido", *nomes]),
+        build_linha(["---"] * (3 + len(nomes))),
+    ]
+    linhas += [
+        build_linha(
+            [
+                str(medida.caso.numero),
+                medida.caso.grupo,
+                medida.caso.pedido,
+                *(format_resultado(read_resultado(medida)) for _, read_resultado in ESTRATEGIAS),
+            ]
+        )
+        for medida in medidas
+    ]
+    linhas += ["", "## Respostas do agente", ""]
+    for medida in medidas:
+        compras = ", ".join(medida.agente.compras) or "nenhuma"
+        citacao = "\n".join(f"> {linha}".rstrip() for linha in medida.texto.splitlines()) or "> (sem texto)"
+        linhas += [f"### Caso {medida.caso.numero}", "", f"Compras: {compras}.", "", citacao, ""]
+    return "\n".join(linhas).rstrip() + "\n"

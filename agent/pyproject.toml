@@ -47,8 +47,11 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PT", "N", "C4", "RE
 [tool.mypy]
 strict = true
 python_version = "3.12"
-files = ["agente", "tests"]
+files = ["agente", "kpi", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "--strict-markers --cov=agente --cov-branch --cov-report=term-missing --cov-fail-under=90"
+addopts = "--strict-markers --cov=agente --cov=kpi --cov-branch --cov-report=term-missing --cov-fail-under=90"
+
+[tool.coverage.run]
+omit = ["kpi/medir.py"]
