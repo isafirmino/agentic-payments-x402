@@ -49,4 +49,4 @@ Não precisa de ADR: correção de bug, refatoração que não muda contrato nem
 | [0021](0021-transmitir-a-resposta-e-as-etapas-do-agente.md) | Transmitir a resposta e as etapas do agente | aceita |
 | [0022](0022-reservar-passeio-simulado-com-saldo-em-reais.md) | Reservar passeio simulado com saldo em reais e confirmação do passageiro | aceita |
 | [0023](0023-entrar-pelo-cartao-da-astra-direto-no-cognito.md) | Entrar pelo cartão da Astra, direto no Cognito | aceita |
-| [0024](0024-medir-o-kpi-com-pagamento-simulado.md) | Medir o KPI com o agente real e pagamento simulado | proposta |
+| [0024](0024-medir-o-kpi-com-pagamento-simulado.md) | Medir o KPI com o agente real e pagamento simulado | aceita |

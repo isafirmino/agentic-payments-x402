@@ -1,6 +1,6 @@
 # 0024 — Medir o KPI com o agente real e pagamento simulado
 
-Status: proposta
+Status: aceita
 
 Data: 2026-12-15
 

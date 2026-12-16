@@ -163,6 +163,14 @@ def test_usa_o_texto_escrito_antes_do_cartao(mercado: Mercado) -> None:
     assert resposta.passos == ("bilheteria (paga)", "mobilidade (paga)", "indicacao (concluida)")
 
 
+def test_cartao_aparece_mesmo_sem_o_modelo_chamar_a_ferramenta(mercado: Mercado) -> None:
+    modelo = create_modelo_da_compra_util()
+    modelo.respostas.pop(2)
+    resposta = ask_agente(modelo, mercado, CASO, Carteira(TETO_UNIDADES))
+    assert resposta.cartao is True
+    assert resposta.passos == ("bilheteria (paga)", "mobilidade (paga)")
+
+
 def test_sem_cartao_vale_a_recomendacao_do_texto(mercado: Mercado) -> None:
     def perguntar(texto: str) -> bool | None:
         modelo = ModeloRoteiro([{"texto": texto}])

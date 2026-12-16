@@ -102,3 +102,11 @@ A resposta da mensagem passa a ser transmitida, com as etapas do agente, a quem 
 ## Emenda — 2026-12-15 (todos os passeios de hoje em uma compra)
 
 `comprar_bilheteria` compra sempre a lista completa de hoje; `atracao`, `tipo` e `pessoas` viram filtros do código, que não geram nova compra na conversa. Sem opção no que foi pedido, o agente oferece os outros passeios de hoje; sem nenhum, confere a agenda de amanhã ([ADR 0014](../../docs/adr/0014-decidir-a-compra-pelo-modelo-com-criterios-explicitos.md)).
+
+## Emenda — 2026-12-15 (cartão e dados das respostas)
+
+A medição do KPI mostrou recomendações sem cartão e frases com dado trocado ou inventado ([`docs/kpi/`](../../docs/kpi/README.md)).
+
+- Se a resposta recomenda uma sessão de hoje e o modelo não chamou `indicar_passeio`, o código mostra o cartão, com as mesmas conferências de vagas, tempo e saldo. A reserva continua dependendo do toque da pessoa.
+- O resultado da agenda avisa que ela não traz vagas; o do trajeto, que a hora de chegada vale só para o destino comprado.
+- Um trajeto recusado por parâmetro orienta o modelo a conferir os ids no catálogo, em vez de perguntar ao viajante.

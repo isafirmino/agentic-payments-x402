@@ -6,6 +6,7 @@ import pytest
 
 from agente.dados import Meio
 from agente.horario import (
+    AVISO_DE_OUTRAS_ATRACOES,
     CHAVE_DA_REGRA,
     LEMBRETE_DO_CARTAO,
     NOMES_DOS_MEIOS,
@@ -42,15 +43,16 @@ def test_com_o_retrato_do_seller_corta_a_sessao_das_14h30() -> None:
         "Para barco-baia: de carro, servem as sessões com vagas que começam às 14:45 ou depois; "
         "de ônibus, servem as sessões com vagas que começam às 15:08 ou depois. "
         "Não ofereça as que começam antes das 14:45: não dá tempo por nenhum meio. "
-        "Nas outras atrações, dá tempo para as sessões que começam às 16:00 ou depois: "
-        f"pode recomendá-las sem comprar outro trajeto. {LEMBRETE_DO_CARTAO}"
+        f"{AVISO_DE_OUTRAS_ATRACOES} Nelas, recomende só as sessões que começam às 16:00 ou depois, "
+        f"dizendo que dá tempo, sem comprar outro trajeto. {LEMBRETE_DO_CARTAO}"
     )
 
 
 def test_perto_da_meia_noite_nao_libera_as_outras_atracoes() -> None:
     regra = get_regra(build_dado(("carro", 45)), saida="22:30") or ""
     assert "às 23:15 ou depois" in regra
-    assert "outras atrações" not in regra
+    assert AVISO_DE_OUTRAS_ATRACOES in regra
+    assert "Nelas, recomende" not in regra
 
 
 def test_calcula_a_chegada_sem_confiar_na_do_seller_nem_na_ordem() -> None:
@@ -143,7 +145,7 @@ def test_folga_conta_da_hora_atual_quando_a_saida_ja_passou() -> None:
 def test_todas_com_duas_horas_de_folga_dispensam_o_trajeto() -> None:
     horarios, regra = apply_bilheteria("07:30", hora_em_utc=9)
     assert horarios[-1] == "10:00"
-    assert "dá tempo, e o trajeto não é necessário" in regra
+    assert "dá tempo. Não compre o trajeto" in regra
 
 
 def test_sem_sessao_restante_diz_que_nao_ha_opcao_hoje() -> None:

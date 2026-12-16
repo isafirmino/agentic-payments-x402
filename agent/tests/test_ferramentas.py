@@ -13,11 +13,13 @@ from agente.buyer import ClienteDoBuyer
 from agente.ferramentas import (
     CHAVE_DA_TAREFA,
     CHAVE_DO_CACHE,
+    ORIENTACAO_DO_TRAJETO,
     ComprasDaConversa,
     create_ferramentas_de_compra,
     format_usdc,
 )
 from agente.fornecedor import AVISO_DO_FORNECEDOR
+from agente.horario import REGRA_DA_AGENDA
 from tests.apoio import ContextoFalso, ModeloRoteiro, build_resposta, create_cliente, read_contrato
 
 BUYER = "http://127.0.0.1:3001"
@@ -491,3 +493,20 @@ def test_segunda_consulta_lembra_a_saida_ja_dita() -> None:
     segunda = call(ferramentas["comprar_bilheteria"], estado, pessoas=4)
     assert len(buyer.pedidos) == 1
     assert "use comprar_trajeto com destino barco-baia e saida 16:30" in segunda["regraDeHorario"]
+
+
+def test_trajeto_com_id_errado_orienta_a_ver_o_catalogo() -> None:
+    ferramentas, buyer = create_ferramentas()
+    resultado = call(
+        ferramentas["comprar_trajeto"], build_estado(), origem="Centro", destino="barco-baia", saida="14:00"
+    )
+    assert resultado["erro"]["tipo"] == "pedido_invalido"
+    assert resultado["orientacao"] == ORIENTACAO_DO_TRAJETO
+    assert buyer.pedidos == []
+
+
+def test_agenda_avisa_que_nao_traz_vagas() -> None:
+    ferramentas, buyer = create_ferramentas()
+    buyer.queue_compra("agenda")
+    resultado = call(ferramentas["comprar_agenda"], build_estado(), data="2026-12-21")
+    assert resultado["regraDeHorario"] == REGRA_DA_AGENDA
