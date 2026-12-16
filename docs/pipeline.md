@@ -58,7 +58,7 @@ uvx --from semgrep==1.187.0 semgrep --test --config .semgrep/chave-privada.yml .
 ## Exceções: sempre no código, sempre com motivo
 
 - **cdk-nag** (v3): `Validations.of(construct).acknowledge({ id: 'AwsSolutions-IAM5[Resource::...]', reason })`, com o ID granular.
-- **Semgrep**: `// nosemgrep: <rule-id>` na linha, com o motivo no PR.
+- **Semgrep**: `// nosemgrep: <rule-id>` na linha, com o motivo no PR. O achado suprimido sai do SARIF antes do envio e não abre alerta no GitHub.
 - **zizmor**: `# zizmor: ignore[<audit>] <motivo>`.
 - **Dependabot**: majors bloqueados em `ignore`, com o motivo ao lado.
 
