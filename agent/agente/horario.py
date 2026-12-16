@@ -9,6 +9,9 @@ from agente.dados import Meio
 FUSO_DO_DESTINO = "America/Sao_Paulo"
 FOLGA_SEM_TRAJETO_EM_MINUTOS = 120
 MINUTOS_DO_DIA = 24 * 60
+REGRA_DO_VALOR_MAXIMO = (
+    "As sessões em que o total do grupo passa do valor que o viajante quer gastar já foram retiradas: não as ofereça."
+)
 REGRA_DA_AGENDA = (
     "A agenda não traz vagas: não diga quantas vagas há nem que há vagas. O preço é o preço base por pessoa. "
     "Se a data for outra, diga que as vagas só podem ser confirmadas no próprio dia."
@@ -129,9 +132,15 @@ class FiltroDaBilheteria:
     atracao: str | None = None
     tipo: str | None = None
     pessoas: int | None = None
+    valor_maximo_centavos: int | None = None
 
     def has_atracao(self, item: dict[str, Any]) -> bool:
         return self.atracao in (None, item["id"]) and self.tipo in (None, item["tipo"])
+
+    def has_sessao(self, item: dict[str, Any]) -> bool:
+        pessoas = self.pessoas or 1
+        cabe = self.valor_maximo_centavos is None or item["precoFinalCentavos"] * pessoas <= self.valor_maximo_centavos
+        return bool(item["vagas"] >= pessoas and cabe)
 
 
 SEM_FILTRO = FiltroDaBilheteria()
@@ -192,7 +201,7 @@ def add_regra_da_bilheteria(
     minuto_atual = local.hour * 60 + local.minute
     partida = minuto_atual if saida is None else max(minuto_atual, parse_minutos(saida))
     com_vagas = [
-        {**atracao, "sessoes": [item for item in atracao["sessoes"] if item["vagas"] >= (filtro.pessoas or 1)]}
+        {**atracao, "sessoes": [item for item in atracao["sessoes"] if filtro.has_sessao(item)]}
         for atracao in dado["atracoes"]
     ]
     a_tempo = [
@@ -218,6 +227,8 @@ def add_regra_da_bilheteria(
     else:
         amanha = local.date() + timedelta(days=1)
         regra = describe_dia_sem_opcao(bool(list_sessoes(com_vagas)), partida, amanha)
+    if filtro.valor_maximo_centavos is not None:
+        regra = f"{REGRA_DO_VALOR_MAXIMO} {regra}"
     pessoas = dado["pessoas"] if filtro.pessoas is None else filtro.pessoas
     entregue = {**dado, "pessoas": pessoas, "atracoes": pedidas}
     return json.dumps({**conteudo, "dado": entregue, CHAVE_DA_REGRA: regra}, ensure_ascii=False)

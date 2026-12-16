@@ -1,3 +1,4 @@
+import argparse
 import os
 import subprocess
 import sys
@@ -9,6 +10,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import httpx
+from strands.models import Model
 
 from agente.config import ConfigInvalidaError, load_config
 from agente.conversa import create_modelo
@@ -23,6 +25,8 @@ RAIZ = Path(__file__).parents[2]
 TSX = RAIZ / "seller" / "node_modules" / ".bin" / "tsx"
 RELATORIO = RAIZ / "docs" / "kpi" / "resultado.md"
 TENTATIVAS = 50
+RODADAS_PADRAO = 3
+RODADAS_MAXIMAS = 10
 
 
 @contextmanager
@@ -56,29 +60,42 @@ def wait_simulador(cliente: httpx.Client, processo: subprocess.Popen[bytes]) -> 
     raise MercadoError("O simulador do seller não abriu. Confira se a porta 3009 está livre.")
 
 
+def parse_rodadas() -> int:
+    parser = argparse.ArgumentParser(prog="python -m kpi.medir", description="Mede o KPI nos 20 casos simulados.")
+    parser.add_argument("--rodadas", type=int, choices=range(1, RODADAS_MAXIMAS + 1), default=RODADAS_PADRAO)
+    rodadas: int = parser.parse_args().rodadas
+    return rodadas
+
+
+def measure_rodada(mercado: Mercado, modelo: Model, rodada: str) -> list[Medida]:
+    medidas = []
+    for caso in CASOS:
+        medida = measure_caso(mercado, caso, lambda *pedido: ask_agente(modelo, *pedido))
+        medidas.append(medida)
+        sys.stdout.write(f"rodada {rodada}, caso {caso.numero} de {len(CASOS)} medido\n")
+        if medida.resposta.texto.startswith(FALHA):
+            sys.stdout.write(f"  {medida.resposta.texto}\n")
+    return medidas
+
+
 def main() -> int:
+    total = parse_rodadas()
     try:
         config = load_config(os.environ)
         modelo = create_modelo(config, create_sessao(os.environ, config.regiao))
-        medidas: list[Medida] = []
         with httpx.Client(trust_env=False) as cliente, open_simulador(cliente):
             mercado = Mercado(cliente)
-            for caso in CASOS:
-                medida = measure_caso(mercado, caso, lambda *pedido: ask_agente(modelo, *pedido))
-                medidas.append(medida)
-                sys.stdout.write(f"caso {caso.numero} de {len(CASOS)} medido\n")
-                if medida.resposta.texto.startswith(FALHA):
-                    sys.stdout.write(f"  {medida.resposta.texto}\n")
+            rodadas = [measure_rodada(mercado, modelo, f"{numero} de {total}") for numero in range(1, total + 1)]
     except (ConfigInvalidaError, CredencialRecusadaError, MercadoError) as erro:
         sys.stderr.write(f"{erro}\n")
         return 1
-    if all(medida.resposta.texto.startswith(FALHA) for medida in medidas):
+    if all(medida.resposta.texto.startswith(FALHA) for medidas in rodadas for medida in medidas):
         sys.stderr.write("O agente falhou em todos os casos; o relatório não foi gravado. Confira o login da AWS.\n")
         return 1
     medido_em = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%d/%m/%Y às %H:%M")
     RELATORIO.parent.mkdir(parents=True, exist_ok=True)
-    RELATORIO.write_text(build_relatorio(medidas, config.modelo, medido_em), encoding="utf-8")
-    sys.stdout.write("\n".join(["", *build_resumo(medidas), "", f"Relatório: {RELATORIO}", ""]))
+    RELATORIO.write_text(build_relatorio(rodadas, config.modelo, medido_em), encoding="utf-8")
+    sys.stdout.write("\n".join(["", *build_resumo(rodadas), "", f"Relatório: {RELATORIO}", ""]))
     return 0
 
 

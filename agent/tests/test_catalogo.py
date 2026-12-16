@@ -7,7 +7,13 @@ from typing import Any
 import httpx
 import pytest
 
-from agente.catalogo import PRAZO_TOTAL_SEGUNDOS, TAMANHO_MAXIMO_BYTES, create_consultar_catalogo, fetch_catalogo
+from agente.catalogo import (
+    PRAZO_TOTAL_SEGUNDOS,
+    TAMANHO_MAXIMO_BYTES,
+    create_consultar_catalogo,
+    fetch_catalogo,
+    list_lugares_do_catalogo,
+)
 from agente.fornecedor import AVISO_DO_FORNECEDOR
 
 SELLER = "http://127.0.0.1:3000"
@@ -155,6 +161,14 @@ def test_informa_falha_de_rede_sem_detalhes() -> None:
 def test_fetch_catalogo_devolve_o_modelo_validado() -> None:
     catalogo = fetch_catalogo(SELLER, create_cliente_com(RETRATO)[0])
     assert catalogo.ofertas[0].cobertura.tipos_nao_cobertos == ["mergulho"]
+
+
+def test_lista_os_lugares_ou_nada_se_o_catalogo_falhar() -> None:
+    cliente, _ = create_cliente_com(RETRATO)
+    lugares = list_lugares_do_catalogo(SELLER, cliente)
+    assert {"id": "centro", "nome": "Centro"} in lugares
+    fora_do_ar, _ = create_cliente_com({}, status=500)
+    assert list_lugares_do_catalogo(SELLER, fora_do_ar) == []
 
 
 def test_ferramenta_tem_nome_e_descricao_para_o_modelo() -> None:

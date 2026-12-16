@@ -110,3 +110,6 @@ A medição do KPI mostrou recomendações sem cartão e frases com dado trocado
 - Se a resposta recomenda uma sessão de hoje e o modelo não chamou `indicar_passeio`, o código mostra o cartão, com as mesmas conferências de vagas, tempo e saldo. A reserva continua dependendo do toque da pessoa.
 - O resultado da agenda avisa que ela não traz vagas; o do trajeto, que a hora de chegada vale só para o destino comprado.
 - Um trajeto recusado por parâmetro orienta o modelo a conferir os ids no catálogo, em vez de perguntar ao viajante.
+- `comprar_bilheteria` aceita o valor máximo que o viajante quer gastar com o grupo. É um filtro do código sobre o preço do passeio, sem relação com o teto de gasto em USDC. O cartão recusa sessão acima desse valor.
+- O cartão acompanha a recomendação escrita: se o texto recomenda outra sessão, o código troca o cartão ou, se ela não serve, não mostra nenhum.
+- `comprar_trajeto` aceita o nome do lugar; se a consulta é recusada, a ferramenta devolve a lista de lugares do catálogo.

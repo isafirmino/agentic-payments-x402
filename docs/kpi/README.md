@@ -2,11 +2,12 @@
 
 Método: [ADR 0024](../adr/0024-medir-o-kpi-com-pagamento-simulado.md). Casos: [`agent/kpi/casos.py`](../../agent/kpi/casos.py). Os 20 pedidos foram escritos antes da primeira medição e não mudaram.
 
-| Medição                                              | Só agenda | Sempre tudo | Agente             | Gasto do agente |
-| ---------------------------------------------------- | --------- | ----------- | ------------------ | --------------- |
-| [1ª](medicao-1.md), régua original                   | 44%       | 100%        | 56% (10 de 18)     | 0,74            |
-| 1ª, mesmas respostas com a régua corrigida           | 44%       | 100%        | 78% (14 de 18)     | 0,74            |
-| [2ª](medicao-2.md), depois das correções (`53920d4`) | 44%       | 100%        | **94% (17 de 18)** | 0,72            |
+| Medição                                                                 | Só agenda | Sempre tudo | Agente             | Gasto do agente |
+| ----------------------------------------------------------------------- | --------- | ----------- | ------------------ | --------------- |
+| [1ª](medicao-1.md), régua original                                      | 44%       | 100%        | 56% (10 de 18)     | 0,74            |
+| 1ª, mesmas respostas com a régua corrigida                              | 44%       | 100%        | 78% (14 de 18)     | 0,74            |
+| [2ª](medicao-2.md), depois das correções (`53920d4`)                    | 44%       | 100%        | **94% (17 de 18)** | 0,72            |
+| [3ª](medicao-3.md), depois de corrigir os textos e o cartão (`a58d66e`) | 44%       | 100%        | 83% (15 de 18)     | 0,65            |
 
 ## O que a primeira medição mostrou
 
@@ -39,6 +40,18 @@ O KPI avalia a sessão escolhida, não cada frase da resposta. Na leitura das 20
 - **Cartão de reserva:** apareceu em 8 das 12 recomendações para hoje. Faltou nos casos 5, 6, 18 e 19.
 - **Compra dispensável:** nos casos 5 a 8, pagou o trajeto mesmo com 2 horas ou mais de folga.
 
+## O que a terceira medição mostrou
+
+A nota caiu de 94% para 83%. As vagas inventadas sumiram, e o cartão passou de 8 em 12 para 10 em 11 recomendações para hoje, mas:
+
+- **Caso 5:** perguntou qual museu a pessoa preferia, sem conferir as vagas.
+- **Caso 8:** o texto indicou a Trilha das dunas, dentro do orçamento, e o cartão mostrou a Trilha do farol, acima dele.
+- **Caso 12:** o trajeto foi recusado por um id errado, e o agente perguntou ao viajante em vez de corrigir. A mesma recusa aconteceu em 5 dos 20 casos.
+
+Correções: o valor máximo do viajante vira filtro do código, o cartão acompanha a recomendação do texto, e o trajeto aceita o nome do lugar e, se recusado, devolve a lista de lugares.
+
+Uma rodada só oscila demais para julgar o agente. A partir da quarta medição, são três rodadas, e o número que vale é a média delas.
+
 ## Limite desta comparação
 
-As regras do agente foram corrigidas a partir destes erros, e a segunda medição usa os mesmos 20 casos, uma vez cada. Ela mostra que os erros foram resolvidos, mas não prova o mesmo acerto em pedidos novos.
+As regras do agente foram corrigidas a partir destes erros, e as medições seguintes usam os mesmos 20 casos. Elas mostram que os erros foram resolvidos, mas não provam o mesmo acerto em pedidos novos.

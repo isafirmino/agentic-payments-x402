@@ -12,7 +12,7 @@ from strands.models.bedrock import BedrockModel
 from strands.types.tools import AgentTool
 
 from agente.buyer import ClienteDoBuyer
-from agente.catalogo import create_consultar_catalogo
+from agente.catalogo import create_consultar_catalogo, list_lugares_do_catalogo
 from agente.config import Config
 from agente.etapas import Etapa, RegistroDeEtapas
 from agente.ferramentas import CHAVE_DA_TAREFA, CHAVE_DO_CACHE, ComprasDaConversa, create_ferramentas_de_compra
@@ -43,7 +43,9 @@ def create_ferramentas(
     cliente_do_buyer = ClienteDoBuyer(config.url_do_buyer, cliente_http)
     return [
         create_consultar_catalogo(config.url_do_seller, cliente_http),
-        *create_ferramentas_de_compra(cliente_do_buyer, relogio),
+        *create_ferramentas_de_compra(
+            cliente_do_buyer, relogio, lambda: list_lugares_do_catalogo(config.url_do_seller, cliente_http)
+        ),
         create_indicar_passeio(relogio),
     ]
 

@@ -264,10 +264,11 @@ def test_relatorio_traz_resumo_casos_e_respostas(mercado: Mercado) -> None:
         measure_caso(mercado, CASO, lambda *pedido: ask_agente(modelo, *pedido)),
         measure_caso(mercado, CATALOGO, lambda *_: RespostaDoAgente("", None)),
     ]
-    relatorio = build_relatorio(medidas, "modelo-falso", "15/12/2026 às 21:00")
-    assert "| Só agenda | 0 de 1 | 0% | 0,02 |" in relatorio
-    assert "| Sempre tudo | 1 de 1 | 100% | 0,12 |" in relatorio
-    assert "| Agente | 1 de 1 | 100% | 0,05 |" in relatorio
+    relatorio = build_relatorio([medidas, medidas], "modelo-falso", "15/12/2026 às 21:00")
+    assert "| Só agenda | 0 de 2 | 0% | 0,02 |" in relatorio
+    assert "| Sempre tudo | 2 de 2 | 100% | 0,12 |" in relatorio
+    assert "| Agente | 2 de 2 | 100% | 0,05 |" in relatorio
     assert "fora do KPI · 0,00" in relatorio
+    assert "Rodadas: 2. Acertos do agente em cada uma: 1 de 1, 1 de 1." in relatorio
     assert "> Recomendo o **Passeio de barco pela baía às 16:00**." in relatorio
-    assert "sem roteiro" in "\n".join(build_resumo(medidas[1:]))
+    assert "sem roteiro" in "\n".join(build_resumo([medidas[1:]]))

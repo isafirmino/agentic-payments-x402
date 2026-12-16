@@ -55,12 +55,19 @@ def test_mostra_o_cartao_com_os_dados_comprados_e_nao_os_do_modelo() -> None:
     }
 
 
-def show_do_texto(texto: str, pessoas: int | None = 4, saldo: int | None = 100_000) -> str | None:
+def show_do_texto(
+    texto: str,
+    pessoas: int | None = 4,
+    saldo: int | None = 100_000,
+    maximo: int | None = None,
+    antes: str | None = None,
+) -> str | None:
     compras = ComprasDaConversa()
     compras.resultados["bilheteria"] = json.dumps({"fonte": "bilheteria", "dado": DADO})
     compras.pessoas = pessoas
     compras.save_saida("14:00")
-    passeio = PasseioDaConversa(saldo)
+    compras.valor_maximo_centavos = maximo
+    passeio = PasseioDaConversa(saldo, None if antes is None else {"atracao": "barco-baia", "horario": antes})
     show_cartao_do_texto(passeio, compras, texto, MEIO_DIA)
     return None if passeio.oferta is None else passeio.oferta["horario"]
 
@@ -89,6 +96,16 @@ def test_cartao_do_texto_confere_grupo_vagas_e_saldo() -> None:
     assert show_do_texto(texto, pessoas=9) is None
     assert show_do_texto(texto, saldo=None) is None
     assert show_do_texto(texto, saldo=52_799) is None
+    assert show_do_texto(texto, maximo=52_799) is None
+    assert show_do_texto(texto, maximo=52_800) == "16:00"
+
+
+def test_cartao_acompanha_a_recomendacao_do_texto() -> None:
+    texto = "Recomendo o Passeio de barco pela baía às {}."
+    assert show_do_texto(texto.format("16:00"), antes="17:30") == "16:00"
+    assert show_do_texto(texto.format("17:30"), antes="17:30") == "17:30"
+    assert show_do_texto(texto.format("14:30"), antes="17:30") is None
+    assert show_do_texto("Veja o cartão.", antes="17:30") == "17:30"
 
 
 @pytest.mark.parametrize(

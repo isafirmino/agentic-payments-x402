@@ -120,6 +120,14 @@ def fetch_catalogo(
         raise CatalogoIndisponivelError("O catálogo veio fora do formato esperado e foi descartado.") from None
 
 
+def list_lugares_do_catalogo(url_do_seller: str, cliente: httpx.Client) -> list[dict[str, str]]:
+    try:
+        catalogo = fetch_catalogo(url_do_seller, cliente)
+    except CatalogoIndisponivelError:
+        return []
+    return [{"id": lugar.id, "nome": lugar.nome} for lugar in catalogo.lugares]
+
+
 def create_consultar_catalogo(
     url_do_seller: str,
     cliente: httpx.Client,

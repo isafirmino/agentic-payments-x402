@@ -1,4 +1,4 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from kpi.casos import HOJE
 from kpi.medicao import Medida, Resultado, count_acertos
@@ -26,19 +26,40 @@ def build_linha(celulas: list[str]) -> str:
     return f"| {' | '.join(celulas)} |"
 
 
-def build_resumo(medidas: list[Medida]) -> list[str]:
-    linhas = [build_linha(["Estratégia", "Roteiros que dão certo", "KPI", "Gasto (USDC)"]), build_linha(["---"] * 4)]
+def build_resumo(rodadas: Sequence[Sequence[Medida]]) -> list[str]:
+    cabecalho = ["Estratégia", "Roteiros que dão certo", "KPI", "Gasto por rodada (USDC)"]
+    linhas = [build_linha(cabecalho), build_linha(["---"] * len(cabecalho))]
     for nome, read_resultado in ESTRATEGIAS:
-        resultados = [read_resultado(medida) for medida in medidas]
+        resultados = [read_resultado(medida) for medidas in rodadas for medida in medidas]
         certos, total = count_acertos(resultados)
         percentual = f"{(certos * 100 + total // 2) // total}%" if total else "sem roteiro"
-        gasto = format_usdc(sum(resultado.gasto for resultado in resultados))
+        gasto = format_usdc(sum(resultado.gasto for resultado in resultados) // len(rodadas))
         linhas.append(build_linha([nome, f"{certos} de {total}", percentual, gasto]))
     return linhas
 
 
-def build_relatorio(medidas: list[Medida], modelo: str, medido_em: str) -> str:
-    nomes = [nome for nome, _ in ESTRATEGIAS]
+def build_acertos(rodadas: Sequence[Sequence[Medida]]) -> str:
+    acertos = [count_acertos(medida.agente for medida in medidas) for medidas in rodadas]
+    return ", ".join(f"{certos} de {total}" for certos, total in acertos)
+
+
+def build_rodada(numero: int, medidas: Sequence[Medida]) -> list[str]:
+    cabecalho = ["Nº", "Grupo", "Pedido", *(nome for nome, _ in ESTRATEGIAS)]
+    linhas = [f"## Rodada {numero}", "", build_linha(cabecalho), build_linha(["---"] * len(cabecalho))]
+    for medida in medidas:
+        resultados = [format_resultado(read_resultado(medida)) for _, read_resultado in ESTRATEGIAS]
+        linhas.append(build_linha([str(medida.caso.numero), medida.caso.grupo, medida.caso.pedido, *resultados]))
+    linhas += ["", f"### Respostas do agente na rodada {numero}", ""]
+    for medida in medidas:
+        passos = ", ".join(medida.resposta.passos) or "nenhum"
+        cartao = "sim" if medida.resposta.cartao else "não"
+        citacao = "\n".join(f"> {linha}".rstrip() for linha in medida.resposta.texto.splitlines()) or "> (sem texto)"
+        titulo = f"#### Caso {medida.caso.numero} (rodada {numero})"
+        linhas += [titulo, "", f"Passos: {passos}. Cartão de reserva: {cartao}.", "", citacao, ""]
+    return linhas
+
+
+def build_relatorio(rodadas: Sequence[Sequence[Medida]], modelo: str, medido_em: str) -> str:
     linhas = [
         "# Resultado do KPI",
         "",
@@ -49,35 +70,11 @@ def build_relatorio(medidas: list[Medida], modelo: str, medido_em: str) -> str:
         "",
         "## Resumo",
         "",
-        *build_resumo(medidas),
+        *build_resumo(rodadas),
         "",
-        "## Casos",
+        f"Rodadas: {len(rodadas)}. Acertos do agente em cada uma: {build_acertos(rodadas)}.",
         "",
-        build_linha(["Nº", "Grupo", "Pedido", *nomes]),
-        build_linha(["---"] * (3 + len(nomes))),
     ]
-    linhas += [
-        build_linha(
-            [
-                str(medida.caso.numero),
-                medida.caso.grupo,
-                medida.caso.pedido,
-                *(format_resultado(read_resultado(medida)) for _, read_resultado in ESTRATEGIAS),
-            ]
-        )
-        for medida in medidas
-    ]
-    linhas += ["", "## Respostas do agente", ""]
-    for medida in medidas:
-        passos = ", ".join(medida.resposta.passos) or "nenhum"
-        cartao = "sim" if medida.resposta.cartao else "não"
-        citacao = "\n".join(f"> {linha}".rstrip() for linha in medida.resposta.texto.splitlines()) or "> (sem texto)"
-        linhas += [
-            f"### Caso {medida.caso.numero}",
-            "",
-            f"Passos: {passos}. Cartão de reserva: {cartao}.",
-            "",
-            citacao,
-            "",
-        ]
+    for numero, medidas in enumerate(rodadas, start=1):
+        linhas += build_rodada(numero, medidas)
     return "\n".join(linhas).rstrip() + "\n"
